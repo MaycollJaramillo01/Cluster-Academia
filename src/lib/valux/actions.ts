@@ -15,7 +15,7 @@ import { challengeProgress, getChallenge } from './challenges';
 import { applyCoupon, cleanCode } from './coupons';
 import { computePayouts, ensurePerson, grantAccess, revokeSales, subscriptionCanceled, type GrantKind } from './fulfill';
 import { periodYm, slugify } from './money';
-import { cancelPaypalSubscription, paypalConfigured, sendPaypalPayout } from './paypal';
+import { cancelPaypalSubscription, paypalConfigured, readPaypalPayout, readPaypalSubscription, sendPaypalPayout } from './paypal';
 import { bankDetails, createTransfer } from './transfers';
 import { academiaPersonId, clearAcademiaPerson, setAcademiaPerson } from './session';
 import { startLogin, verifyLoginCode, verifyLoginLink } from './login';
@@ -269,9 +269,14 @@ export async function buySubscription(previous: { attempt: number }, formData: F
 async function stopRenewal(gatewayId: string, immediately: boolean) {
   if (!gatewayId) return;
   if (gatewayId.startsWith('I-')) {
-    if (paypalConfigured()) await cancelPaypalSubscription(gatewayId);
+    if (!paypalConfigured()) throw new Error('PayPal no está configurado');
+    const subscription = await readPaypalSubscription(gatewayId);
+    if (!['CANCELLED', 'EXPIRED'].includes(subscription.status)) await cancelPaypalSubscription(gatewayId);
   } else if (gatewayId.startsWith('sub_')) {
-    if (stripeConfigured()) await cancelStripeSubscription(gatewayId, !immediately);
+    if (!stripeConfigured()) throw new Error('Stripe no está configurado');
+    await cancelStripeSubscription(gatewayId, !immediately);
+  } else {
+    throw new Error('Pasarela de suscripción desconocida');
   }
 }
 
@@ -650,7 +655,12 @@ export async function setSubscriptionStatus(formData: FormData) {
     // Cancelar en el panel corta el acceso y el cobro en la pasarela.
     const rows = await sql`SELECT gateway_id FROM valux_subscriptions WHERE id = ${id}`;
     const gatewayId = (rows[0] as { gateway_id?: string } | undefined)?.gateway_id || '';
-    await stopRenewal(gatewayId, true).catch((error) => console.error('[academia] cancelar suscripción:', error));
+    try {
+      await stopRenewal(gatewayId, true);
+    } catch (error) {
+      console.error('[academia] cancelar suscripción:', error);
+      redirect('/dashboard/cursos/suscripcion?error=cancelar');
+    }
   }
   const changed = await sql`UPDATE valux_subscriptions SET status = ${status} WHERE id = ${id} RETURNING person_id`;
   if (status !== 'activa' && changed.length) {
@@ -715,34 +725,60 @@ export async function markPayout(formData: FormData) {
   const id = field(formData, 'id');
   if (!id) return;
   const sql = await crm();
-  const rows = await sql`
-    SELECT y.amount_cents, y.status, p.paypal_email
-    FROM valux_payouts y
-    JOIN valux_people p ON p.id = y.seller_id
-    WHERE y.id = ${id}
-  `;
-  const entry = rows[0] as { amount_cents?: unknown; status?: string; paypal_email?: string | null } | undefined;
-  if (!entry || entry.status === 'transferida') return;
-  const amount = Number(entry.amount_cents) || 0;
-  const paypalEmail = String(entry.paypal_email || '').trim();
-  if (paypalConfigured()) {
-    if (!paypalEmail) {
-      await sql`UPDATE valux_payouts SET notes = 'Falta el correo de PayPal del vendedor.' WHERE id = ${id}`;
-      refresh();
-      return;
-    }
-    const sent = await sendPaypalPayout({ payoutId: id, email: paypalEmail, amountCents: amount });
-    if (!sent) {
-      await sql`UPDATE valux_payouts SET notes = 'PayPal no aceptó el envío.' WHERE id = ${id}`;
-      refresh();
-      return;
-    }
+  if (!paypalConfigured()) {
+    await sql`
+      UPDATE valux_payouts SET status = 'transferida', transferred_at = now(), notes = ${field(formData, 'notes') || null}
+      WHERE id = ${id} AND status = 'pendiente' AND amount_cents > 0
+    `;
+    refresh();
+    return;
   }
-  await sql`
-    UPDATE valux_payouts
-    SET status = 'transferida', transferred_at = now(), notes = ${field(formData, 'notes') || null}
-    WHERE id = ${id}
+
+  // Reservar la fila también impide que un recálculo cambie el importe durante el envío.
+  const rows = await sql`
+    UPDATE valux_payouts y SET status = 'en revisión',
+      notes = 'Envío iniciado. Comprueba el resultado en PayPal antes de volver a pagar.'
+    FROM valux_people p
+    WHERE y.id = ${id} AND y.seller_id = p.id AND y.status = 'pendiente'
+      AND y.amount_cents > 0 AND NULLIF(TRIM(p.paypal_email), '') IS NOT NULL
+    RETURNING y.amount_cents, p.paypal_email
   `;
+  const entry = rows[0] as { amount_cents: unknown; paypal_email: string } | undefined;
+  if (!entry) {
+    await sql`UPDATE valux_payouts y SET notes = 'Falta el correo de PayPal del vendedor.' FROM valux_people p
+      WHERE y.id = ${id} AND y.seller_id = p.id AND y.status = 'pendiente'
+        AND NULLIF(TRIM(p.paypal_email), '') IS NULL`;
+    refresh();
+    return;
+  }
+  const sent = await sendPaypalPayout({ payoutId: id, email: entry.paypal_email.trim(), amountCents: Number(entry.amount_cents) });
+  // Una respuesta HTTP exitosa solo confirma que PayPal recibió el lote; no que el pago se completó.
+  const note = sent
+    ? `PayPal recibió la solicitud para ${entry.paypal_email.trim()}. Comprueba el estado del pago con la referencia ${id}.`
+    : `Resultado incierto para ${entry.paypal_email.trim()}. Comprueba la referencia ${id} en PayPal antes de volver a pagar.`;
+  await sql`UPDATE valux_payouts SET notes = ${note} WHERE id = ${id} AND status = 'en revisión'`;
+  refresh();
+}
+
+export async function reconcilePayout(formData: FormData) {
+  await requireDashboard('finanzas');
+  const id = field(formData, 'id');
+  const batchId = field(formData, 'batch_id');
+  if (!id || !/^[A-Za-z0-9-]{1,100}$/.test(batchId) || !paypalConfigured()) return;
+  const sql = await crm();
+  try {
+    const status = await readPaypalPayout(batchId, id);
+    if (status === 'SUCCESS') {
+      await sql`UPDATE valux_payouts SET status = 'transferida', transferred_at = now(),
+        notes = ${`PayPal confirmó el pago. Lote ${batchId}.`} WHERE id = ${id} AND status = 'en revisión'`;
+    } else {
+      await sql`UPDATE valux_payouts SET notes = ${`Estado PayPal: ${status}. Lote ${batchId}; revisa el resultado antes de volver a pagar.`}
+        WHERE id = ${id} AND status = 'en revisión'`;
+    }
+  } catch {
+    await sql`UPDATE valux_payouts SET notes = 'No se pudo verificar el lote de PayPal o no corresponde a esta liquidación.'
+      WHERE id = ${id} AND status = 'en revisión'`;
+  }
   refresh();
 }
 

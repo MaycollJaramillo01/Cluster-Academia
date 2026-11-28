@@ -45,16 +45,17 @@ export async function academyAnalytics(filter: AnalyticsFilter) {
       AND (${course} = '' OR l.course_id = ${course})
   `) as Record<string, unknown>[];
 
-  // Finalización: de quienes empezaron un curso (1+ clase), cuántos lo terminaron entero.
+  // Cohorte que completó su primera clase en el rango; finalización medida hasta el fin del rango.
   const [completion] = (await sql`
     WITH totals AS (
       SELECT course_id, count(*) AS lessons FROM lms_lessons GROUP BY course_id
     ), per AS (
       SELECT p.person_id, l.course_id, count(*) AS done
       FROM lms_progress p JOIN lms_lessons l ON l.id = p.lesson_id
-      WHERE p.person_id IS NOT NULL AND p.completed_at IS NOT NULL
+      WHERE p.person_id IS NOT NULL AND p.completed_at <= ${to}
         AND (${course} = '' OR l.course_id = ${course})
       GROUP BY p.person_id, l.course_id
+      HAVING min(p.completed_at) BETWEEN ${from} AND ${to}
     )
     SELECT count(*) AS started, count(*) FILTER (WHERE per.done >= totals.lessons) AS finished
     FROM per JOIN totals ON totals.course_id = per.course_id

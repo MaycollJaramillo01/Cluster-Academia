@@ -21,7 +21,7 @@ export async function alertTeam(topic: string, detail: unknown) {
       RETURNING key
     `;
     if (!claimed.length) return false;
-    await sendAcademiaMail(
+    const sent = await sendAcademiaMail(
       process.env.ALERT_EMAIL?.trim() || site.email,
       `[Alerta Cluster] ${topic}`,
       [
@@ -34,7 +34,12 @@ export async function alertTeam(topic: string, detail: unknown) {
         `No se manda otro aviso de este tema durante ${QUIET_MINUTES} minutos. Los detalles completos están en los logs de Vercel.`,
       ].join('\n'),
     );
-    return true;
+    if (!sent) {
+      // Mantiene una espera breve si la respuesta fue incierta, sin suprimir una hora de avisos.
+      const retryAfter = new Date(now.getTime() - (QUIET_MINUTES - 5) * 60_000).toISOString();
+      await sql`UPDATE crm_meta SET value = ${retryAfter} WHERE key = ${key} AND value = ${now.toISOString()}`;
+    }
+    return sent;
   } catch (error) {
     // Si la base tampoco responde, al menos queda en los logs.
     console.error('[alerta] no se pudo avisar:', error);

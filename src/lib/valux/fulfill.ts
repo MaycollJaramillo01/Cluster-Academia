@@ -28,7 +28,7 @@ async function settings() {
   const rows = await sql`SELECT commission_percent, subscription_cents FROM valux_settings WHERE id = 'valux'`;
   const row = rows[0] as { commission_percent?: unknown; subscription_cents?: unknown } | undefined;
   return {
-    commission: Number(row?.commission_percent ?? 30) || 30,
+    commission: Number(row?.commission_percent ?? 30),
     subscriptionCents: Number(row?.subscription_cents ?? 2000) || 2000,
   };
 }
@@ -457,7 +457,10 @@ export async function recordSubscriptionPayment(input: {
 export async function setSubscriptionEnded(gatewayId: string, status: 'no_renueva' | 'vencida') {
   const sql = await crm();
   const ended = await sql`
-    UPDATE valux_subscriptions SET status = ${status} WHERE gateway_id = ${gatewayId} AND status <> 'cancelada' RETURNING id, person_id
+    UPDATE valux_subscriptions SET status = ${status}
+    WHERE gateway_id = ${gatewayId} AND status <> 'cancelada'
+      AND NOT (${status} = 'no_renueva' AND status = 'vencida')
+    RETURNING id, person_id
   `;
   for (const row of ended as { id: string; person_id: string }[]) await subscriptionCanceled(row.id, row.person_id, status);
 }

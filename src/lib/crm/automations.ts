@@ -53,52 +53,9 @@ async function applyTag(contactId: string, name: string) {
   await sql`INSERT INTO contact_tags (contact_id, tag_id) VALUES (${contactId}, ${tagId}) ON CONFLICT DO NOTHING`;
 }
 
-async function enqueue(automationId: string, contactId: string, stepIndex: number, minutes: number) {
-  const sql = await crm();
-  const when = new Date(Date.now() + minutes * 60 * 1000).toISOString();
-  await sql`
-    INSERT INTO automation_jobs (id, automation_id, contact_id, step_index, run_at)
-    VALUES (${crypto.randomUUID()}, ${automationId}, ${contactId}, ${stepIndex}, ${when})
-  `;
-}
-
-async function walk(flow: Flow, contact: Person, from: number) {
-  for (let index = from; index < flow.steps.length; index += 1) {
-    const step = flow.steps[index];
-    if (step.kind === 'espera') {
-      const minutes = parseWait(step.detail);
-      if (minutes > 0) {
-        await enqueue(flow.id, contact.id, index + 1, minutes);
-        return;
-      }
-      continue;
-    }
-    if (step.kind === 'etiqueta') await applyTag(contact.id, step.detail);
-    if (step.kind === 'email') {
-      await deliverEmail(contact.email, flow.name, `Hola ${contact.name},\n\n${step.detail}\n`);
-    }
-    if (step.kind === 'whatsapp' && contact.phone) await deliverWhatsapp(contact.phone, step.detail);
-  }
-}
-
-async function claim(flow: Flow, contactId: string) {
-  const sql = await crm();
-  const existing = await sql`
-    SELECT automation_id FROM automation_runs WHERE automation_id = ${flow.id} AND contact_id = ${contactId}
-  `;
-  if (existing.length) return false;
-  await sql`INSERT INTO automation_runs (automation_id, contact_id) VALUES (${flow.id}, ${contactId})`;
-  return true;
-}
-
 export async function startAutomations(contactId: string) {
-  const contact = await person(contactId);
-  if (!contact) return;
-  for (const flow of await activeFlows()) {
-    if (!flow.steps.length) continue;
-    if (!(await claim(flow, contact.id))) continue;
-    await walk(flow, contact, 0);
-  }
+  await queueAutomations(contactId);
+  await processDue(20);
 }
 
 export async function queueAutomations(contactId: string) {
@@ -106,33 +63,114 @@ export async function queueAutomations(contactId: string) {
   if (!contact) return;
   for (const flow of await activeFlows()) {
     if (!flow.steps.length) continue;
-    if (!(await claim(flow, contact.id))) continue;
-    await enqueue(flow.id, contact.id, 0, 0);
+    const sql = await crm();
+    // La reserva y el trabajo nacen juntos: un fallo no deja una ejecución sin cola.
+    await sql`
+      WITH created AS (
+        INSERT INTO automation_runs (automation_id, contact_id) VALUES (${flow.id}, ${contact.id})
+        ON CONFLICT (automation_id, contact_id) DO NOTHING RETURNING automation_id, contact_id
+      )
+      INSERT INTO automation_jobs (id, automation_id, contact_id, step_index, run_at)
+      SELECT ${crypto.randomUUID()}, automation_id, contact_id, 0, now() FROM created
+    `;
   }
 }
 
 export async function processDue(limit = 20) {
   const sql = await crm();
-  const jobs = await sql`
-    SELECT id, automation_id, contact_id, step_index
-    FROM automation_jobs
-    WHERE done_at IS NULL AND run_at <= now()
-    ORDER BY run_at
-    LIMIT ${limit}
+  // No reenviar automáticamente cuando el resultado externo pudo perderse.
+  await sql`
+    WITH expired AS (
+      UPDATE automation_jobs SET delivery_state = 'revision', claim_token = NULL, locked_until = NULL,
+        last_error = 'Resultado de envío incierto; comprobar con el proveedor.'
+      WHERE done_at IS NULL AND delivery_state = 'enviando' AND locked_until < now()
+      RETURNING id, step_index
+    )
+    UPDATE automation_deliveries d SET status = 'revision', updated_at = now()
+    FROM expired e WHERE d.job_id = e.id AND d.step_index = e.step_index
   `;
-  if (!jobs.length) return 0;
   const flows = await activeFlows();
   let ran = 0;
-  for (const job of jobs) {
-    const entry = job as { id?: string; automation_id?: string; contact_id?: string; step_index?: unknown };
-    if (!entry.id) continue;
-    const taken = await sql`UPDATE automation_jobs SET done_at = now() WHERE id = ${entry.id} AND done_at IS NULL RETURNING id`;
-    if (!taken.length) continue;
+  for (let n = 0; n < limit; n += 1) {
+    const token = crypto.randomUUID();
+    const jobs = await sql`
+      UPDATE automation_jobs SET claim_token = ${token}, locked_until = now() + interval '15 minutes'
+      WHERE id = (SELECT id FROM automation_jobs WHERE done_at IS NULL AND delivery_state = 'pendiente'
+        AND run_at <= now() AND (locked_until IS NULL OR locked_until < now())
+        ORDER BY run_at, id LIMIT 1 FOR UPDATE SKIP LOCKED)
+      RETURNING id, automation_id, contact_id, step_index
+    `;
+    const entry = jobs[0] as { id: string; automation_id: string; contact_id: string; step_index: number } | undefined;
+    if (!entry) break;
     ran += 1;
     const flow = flows.find((item) => item.id === entry.automation_id);
-    const contact = entry.contact_id ? await person(entry.contact_id) : null;
-    if (!flow || !contact) continue;
-    await walk(flow, contact, Number(entry.step_index) || 0);
+    const contact = await person(entry.contact_id);
+    if (!flow || !contact) {
+      await sql`UPDATE automation_jobs SET claim_token = NULL, locked_until = NULL, run_at = now() + interval '15 minutes',
+        last_error = 'Automatización inactiva o contacto no disponible.' WHERE id = ${entry.id} AND claim_token = ${token}`;
+      continue;
+    }
+    try {
+      let index = Number(entry.step_index) || 0;
+      while (index < flow.steps.length) {
+        const step = flow.steps[index];
+        if (step.kind === 'espera' && parseWait(step.detail) > 0) {
+          await sql`UPDATE automation_jobs SET step_index = ${index + 1}, run_at = now() + ${parseWait(step.detail)} * interval '1 minute',
+            claim_token = NULL, locked_until = NULL, last_error = NULL WHERE id = ${entry.id} AND claim_token = ${token}`;
+          break;
+        }
+        if (step.kind === 'etiqueta') await applyTag(contact.id, step.detail);
+        if (step.kind === 'email' || step.kind === 'whatsapp') {
+          const recipient = step.kind === 'email' ? contact.email : contact.phone || '';
+          const armed = await sql`
+            WITH reserved AS (
+              UPDATE automation_jobs SET delivery_state = 'enviando'
+              WHERE id = ${entry.id} AND claim_token = ${token} AND locked_until > now() RETURNING id
+            )
+            INSERT INTO automation_deliveries (job_id, step_index, channel, recipient, status)
+            SELECT id, ${index}, ${step.kind}, ${recipient}, 'enviando' FROM reserved
+            ON CONFLICT (job_id, step_index) DO UPDATE SET status = 'enviando', updated_at = now()
+              WHERE automation_deliveries.status = 'retry' RETURNING job_id
+          `;
+          if (!armed.length) break;
+          const ok = step.kind === 'email'
+            ? await deliverEmail(contact.email, flow.name, `Hola ${contact.name},\n\n${step.detail}\n`)
+            : Boolean(contact.phone && await deliverWhatsapp(contact.phone, step.detail));
+          if (!ok) {
+            await sql`
+              WITH uncertain AS (
+                UPDATE automation_jobs SET delivery_state = 'revision', claim_token = NULL, locked_until = NULL,
+                  last_error = 'Envío no confirmado; comprobar con el proveedor.' WHERE id = ${entry.id} AND claim_token = ${token} RETURNING id
+              ) UPDATE automation_deliveries d SET status = 'revision', updated_at = now()
+              FROM uncertain u WHERE d.job_id = u.id AND d.step_index = ${index}
+            `;
+            break;
+          }
+          const delivered = await sql`
+            WITH advanced AS (
+              UPDATE automation_jobs SET step_index = ${index + 1}, delivery_state = 'pendiente', last_error = NULL
+              WHERE id = ${entry.id} AND claim_token = ${token} RETURNING id
+            ) UPDATE automation_deliveries d SET status = 'enviado', updated_at = now()
+            FROM advanced a WHERE d.job_id = a.id AND d.step_index = ${index} RETURNING d.job_id
+          `;
+          if (!delivered.length) break;
+          index += 1;
+          continue;
+        }
+        index += 1;
+        const advanced = await sql`UPDATE automation_jobs SET step_index = ${index}, delivery_state = 'pendiente', last_error = NULL
+          WHERE id = ${entry.id} AND claim_token = ${token} RETURNING id`;
+        if (!advanced.length) break;
+      }
+      if (index >= flow.steps.length) await sql`UPDATE automation_jobs SET done_at = now(), claim_token = NULL, locked_until = NULL
+        WHERE id = ${entry.id} AND claim_token = ${token}`;
+    } catch (error) {
+      // Una excepción después de iniciar un envío se deja en revisión al vencer la reserva.
+      await sql`UPDATE automation_jobs SET claim_token = CASE WHEN delivery_state = 'enviando' THEN claim_token ELSE NULL END,
+        locked_until = CASE WHEN delivery_state = 'enviando' THEN locked_until ELSE NULL END,
+        last_error = 'Error al procesar la automatización.' WHERE id = ${entry.id} AND claim_token = ${token}`;
+      throw error;
+    }
   }
   return ran;
 }

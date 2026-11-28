@@ -58,35 +58,30 @@ export async function captureLead(input: {
   const form = input.form || 'web';
   const details = input.details && Object.keys(input.details).length ? JSON.stringify(input.details) : null;
   const submitId = crypto.randomUUID();
-  await sql`
-    INSERT INTO form_submits (id, form_name, name, email, phone, country, details)
-    VALUES (
-      ${submitId}, ${form}, ${name}, ${email || 'sin-correo'},
-      ${input.phone || null}, ${input.country || null}, ${details}
-    )
-  `;
-  if (!email.includes('@')) return;
-  const existing = await sql`SELECT id FROM contacts WHERE email = ${email}`;
-  let id = String((existing[0] as { id?: string } | undefined)?.id || '');
-  if (!id) {
-    id = crypto.randomUUID();
+  if (!email.includes('@')) {
     await sql`
-      INSERT INTO contacts (id, name, email, phone, country, city, state, source)
-      VALUES (
-        ${id}, ${name}, ${email}, ${input.phone || null}, ${input.country || null},
-        ${input.city || null}, ${input.state || null}, ${form}
-      )
+      INSERT INTO form_submits (id, form_name, name, email, phone, country, details)
+      VALUES (${submitId}, ${form}, ${name}, ${email || 'sin-correo'}, ${input.phone || null}, ${input.country || null}, ${details})
     `;
-  } else if (input.phone || input.country || input.city || input.state) {
-    await sql`
-      UPDATE contacts SET
-        phone = COALESCE(${input.phone || null}, phone),
-        country = COALESCE(${input.country || null}, country),
-        city = COALESCE(${input.city || null}, city),
-        state = COALESCE(${input.state || null}, state)
-      WHERE id = ${id}
-    `;
+    return;
   }
-  await sql`UPDATE form_submits SET contact_id = ${id} WHERE id = ${submitId}`;
+  // El contacto y el formulario se confirman juntos, incluso si llegan formularios simultáneos.
+  const rows = await sql`
+    WITH contact AS (
+      INSERT INTO contacts (id, name, email, phone, country, city, state, source)
+      VALUES (${crypto.randomUUID()}, ${name}, ${email}, ${input.phone || null}, ${input.country || null},
+        ${input.city || null}, ${input.state || null}, ${form})
+      ON CONFLICT (email) DO UPDATE SET
+        phone = COALESCE(NULLIF(contacts.phone, ''), EXCLUDED.phone),
+        country = COALESCE(NULLIF(contacts.country, ''), EXCLUDED.country),
+        city = COALESCE(NULLIF(contacts.city, ''), EXCLUDED.city),
+        state = COALESCE(NULLIF(contacts.state, ''), EXCLUDED.state)
+      RETURNING id
+    )
+    INSERT INTO form_submits (id, contact_id, form_name, name, email, phone, country, details)
+    SELECT ${submitId}, id, ${form}, ${name}, ${email}, ${input.phone || null}, ${input.country || null}, ${details}
+    FROM contact RETURNING contact_id
+  `;
+  const id = String((rows[0] as { contact_id: string }).contact_id);
   if (input.automate !== false) await startAutomations(id);
 }

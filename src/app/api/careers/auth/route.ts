@@ -13,11 +13,11 @@ import {
   withSession,
 } from '@/lib/careers/auth';
 import { notifyUserSignup, sendCareersResetEmail } from '@/lib/careers/email';
+import { createHash } from 'crypto';
+import { crm } from '@/lib/crm/db';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-
-const attempts = new Map<string, { count: number; resetAt: number }>();
 
 function clientIp(request: Request) {
   return (
@@ -27,20 +27,22 @@ function clientIp(request: Request) {
   );
 }
 
-function locked(key: string) {
-  const now = Date.now();
-  const row = attempts.get(key);
-  if (!row || now > row.resetAt) {
-    attempts.set(key, { count: 0, resetAt: now + 15 * 60 * 1000 });
-    return false;
-  }
-  return row.count >= 8;
-}
-
-function fail(key: string) {
-  const row = attempts.get(key) ?? { count: 0, resetAt: Date.now() + 15 * 60 * 1000 };
-  row.count += 1;
-  attempts.set(key, row);
+async function locked(ip: string, action: string, email: string) {
+  const hash = (value: string) => createHash('sha256').update(value).digest('hex');
+  const ipKey = `ip:${action}:${hash(ip)}`;
+  const emailKey = `email:${action}:${hash(normalizeEmail(email))}`;
+  const sql = await crm();
+  const rows = await sql`
+    INSERT INTO careers_auth_limits (key, attempts, window_end)
+    SELECT ${ipKey}, 1, now() + interval '15 minutes'
+    UNION ALL
+    SELECT ${emailKey}, 1, now() + interval '15 minutes' WHERE ${Boolean(normalizeEmail(email))}::boolean
+    ON CONFLICT (key) DO UPDATE SET
+      attempts = CASE WHEN careers_auth_limits.window_end <= now() THEN 1 ELSE careers_auth_limits.attempts + 1 END,
+      window_end = CASE WHEN careers_auth_limits.window_end <= now() THEN now() + interval '15 minutes' ELSE careers_auth_limits.window_end END
+    RETURNING attempts
+  `;
+  return rows.some((row) => Number((row as { attempts: number }).attempts) > (action === 'lookup' ? 40 : 8));
 }
 
 type Body = {
@@ -80,10 +82,13 @@ export async function POST(request: Request) {
   const password = String(body.password ?? '');
   const token = String(body.token ?? '');
   const name = String(body.name ?? '');
-  const key = `${ip}:${action}`;
-
-  if (action !== 'lookup' && locked(key)) {
-    return NextResponse.json({ ok: false, error: 'locked' }, { status: 429 });
+  if (!['lookup', 'register', 'setup', 'login', 'forgot', 'reset'].includes(action)) {
+    return NextResponse.json({ ok: false, error: 'invalid_action' }, { status: 400 });
+  }
+  try {
+    if (await locked(ip, action, email)) return NextResponse.json({ ok: false, error: 'locked' }, { status: 429 });
+  } catch {
+    return NextResponse.json({ ok: false, error: 'temporarily_unavailable' }, { status: 503 });
   }
 
   if (action === 'lookup') {
@@ -94,11 +99,9 @@ export async function POST(request: Request) {
   if (action === 'register') {
     const result = await registerUser({ email, password, name });
     if (!result.ok) {
-      fail(key);
       const status = result.error === 'already_registered' ? 409 : 400;
       return NextResponse.json({ ok: false, error: result.error }, { status });
     }
-    attempts.delete(key);
     if (result.authed) {
       return withSession(
         NextResponse.json({
@@ -123,10 +126,8 @@ export async function POST(request: Request) {
   if (action === 'setup') {
     const result = await setupUserPassword(email, password, name);
     if (!result.ok) {
-      fail(key);
       return NextResponse.json({ ok: false, error: result.error }, { status: 400 });
     }
-    attempts.delete(key);
     return withSession(
       NextResponse.json({ ok: true, authed: true, email: result.email, name: result.name }),
       result.email,
@@ -136,12 +137,10 @@ export async function POST(request: Request) {
   if (action === 'login') {
     const result = await loginUser(email, password);
     if (!result.ok) {
-      fail(key);
       const status =
         result.error === 'needs_setup' || result.error === 'pending' ? 400 : 401;
       return NextResponse.json({ ok: false, error: result.error }, { status });
     }
-    attempts.delete(key);
     return withSession(
       NextResponse.json({
         ok: true,
@@ -167,10 +166,8 @@ export async function POST(request: Request) {
   if (action === 'reset') {
     const result = await resetPassword(token, password);
     if (!result.ok) {
-      fail(key);
       return NextResponse.json({ ok: false, error: result.error }, { status: 400 });
     }
-    attempts.delete(key);
     return withSession(
       NextResponse.json({ ok: true, authed: true, email: result.email, name: result.name }),
       result.email,

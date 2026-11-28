@@ -4,9 +4,10 @@ import { createHash, createHmac, randomBytes, scrypt as scryptCb, timingSafeEqua
 import { promisify } from 'util';
 import { promises as fs } from 'fs';
 import path from 'path';
-import { list, put } from '@vercel/blob';
+import { list } from '@vercel/blob';
 import type { PublicUser, UserRole, UserStatus } from './types';
 import { bootstrapPasswordOk, signingSecret } from '@/lib/crm/session';
+import { crm } from '@/lib/crm/db';
 
 const scrypt = promisify(scryptCb);
 
@@ -79,11 +80,6 @@ function blobToken() {
   ).trim();
 }
 
-function blobAuth() {
-  const token = blobToken();
-  return token ? { token } : {};
-}
-
 function hmac(value: string, key: string) {
   return createHmac('sha256', key).update(value).digest('hex');
 }
@@ -150,9 +146,30 @@ async function readAuthFile(): Promise<AuthFile> {
       .filter((item): item is AdminRecord => Boolean(item)),
     resets: Array.isArray(data.resets) ? data.resets : [],
   });
+  const addPasswordOverrides = async (file: AuthFile): Promise<AuthFile> => {
+    const sql = await crm();
+    const users = await sql`SELECT data FROM careers_users`;
+    const combined = new Map(file.users.map((user) => [user.email, user]));
+    for (const row of users) {
+      const user = hydrateUser((row as { data: AdminRecord }).data);
+      if (user) combined.set(user.email, user);
+    }
+    file.users = [...combined.values()];
+    const rows = await sql`SELECT email, salt, hash FROM careers_password_overrides`;
+    const overrides = new Map(rows.map((row) => {
+      const entry = row as { email: string; salt: string; hash: string };
+      return [entry.email, entry] as const;
+    }));
+    file.users = file.users.map((user) => {
+      const password = overrides.get(user.email);
+      return password ? { ...user, salt: password.salt, hash: password.hash } : user;
+    });
+    return file;
+  };
 
   const token = blobToken();
   if (token) {
+    let blobFile: AuthFile | null = null;
     try {
       const { blobs } = await list({ token, prefix: USERS_BLOB, limit: 5 });
       const match = blobs.find((item) => item.pathname === USERS_BLOB);
@@ -161,45 +178,27 @@ async function readAuthFile(): Promise<AuthFile> {
           cache: 'no-store',
           headers: { Authorization: `Bearer ${token}` },
         });
-        if (res.ok) {
-          return parse((await res.json()) as Partial<AuthFile>);
-        }
+        if (!res.ok) throw new Error('No se pudo leer el archivo de usuarios');
+        blobFile = parse((await res.json()) as Partial<AuthFile>);
       }
     } catch (error) {
-      console.warn('[careers] auth blob read skipped:', error);
+      console.error('[careers] auth blob read failed:', error);
+      throw new Error('No se pudo acceder al archivo histórico de usuarios');
     }
+    if (blobFile) return addPasswordOverrides(blobFile);
   }
 
   for (const file of [USERS_FS, USERS_TMP]) {
+    let stored: AuthFile | null = null;
     try {
       const raw = await fs.readFile(file, 'utf8');
-      return parse(JSON.parse(raw) as Partial<AuthFile>);
-    } catch {
-      /* missing */
-    }
-  }
-  return emptyAuth();
-}
-
-async function writeAuthFile(file: AuthFile) {
-  const json = JSON.stringify(file, null, 2);
-  const dest = process.env.VERCEL ? USERS_TMP : USERS_FS;
-  await fs.mkdir(path.dirname(dest), { recursive: true });
-  await fs.writeFile(dest, json);
-
-  if (blobToken()) {
-    try {
-      await put(USERS_BLOB, json, {
-        ...blobAuth(),
-        access: 'private',
-        addRandomSuffix: false,
-        allowOverwrite: true,
-        contentType: 'application/json',
-      });
+      stored = parse(JSON.parse(raw) as Partial<AuthFile>);
     } catch (error) {
-      console.warn('[careers] auth blob write skipped:', error);
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     }
+    if (stored) return addPasswordOverrides(stored);
   }
+  return addPasswordOverrides(await emptyAuth());
 }
 
 async function hashPassword(password: string) {
@@ -266,8 +265,10 @@ export async function registerUser(input: { email: string; password: string; nam
     createdAt: now,
     updatedAt: now,
   };
-  file.users.push(user);
-  await writeAuthFile(file);
+  const sql = await crm();
+  const inserted = await sql`INSERT INTO careers_users (email, data) VALUES (${email}, ${JSON.stringify(user)}::jsonb)
+    ON CONFLICT (email) DO NOTHING RETURNING email`;
+  if (!inserted.length) return { ok: false as const, error: 'already_registered' };
 
   if (owner) {
     return { ok: true as const, email, name, status: 'approved' as const, authed: true as const };
@@ -298,9 +299,13 @@ export async function setupUserPassword(email: string, password: string, name = 
     createdAt: existing?.createdAt || now,
     updatedAt: now,
   };
-  file.users = file.users.filter((item) => item.email !== normalized);
-  file.users.push(next);
-  await writeAuthFile(file);
+  const sql = await crm();
+  const inserted = await sql`
+    INSERT INTO careers_users (email, data) VALUES (${normalized}, ${JSON.stringify(next)}::jsonb)
+    ON CONFLICT (email) DO UPDATE SET data = EXCLUDED.data, version = careers_users.version + 1
+    WHERE COALESCE(careers_users.data->>'hash', '') = '' RETURNING email
+  `;
+  if (!inserted.length) return { ok: false as const, error: 'already_setup' };
   return { ok: true as const, email: normalized, name: displayName };
 }
 
@@ -330,26 +335,22 @@ export async function createResetToken(email: string) {
   if (!user || user.status !== 'approved') return { ok: true as const, token: '' };
 
   const token = randomBytes(32).toString('hex');
-  file.resets = file.resets.filter(
-    (item) => item.email !== normalized && item.expiresAt > Date.now(),
-  );
-  file.resets.push({
-    email: normalized,
-    tokenHash: sha256(token),
-    expiresAt: Date.now() + RESET_TTL_MS,
-  });
-  await writeAuthFile(file);
+  const sql = await crm();
+  const expires = new Date(Date.now() + RESET_TTL_MS).toISOString();
+  await sql`INSERT INTO careers_reset_tokens (email, token_hash, expires_at)
+    VALUES (${normalized}, ${sha256(token)}, ${expires})
+    ON CONFLICT (email) DO UPDATE SET token_hash = EXCLUDED.token_hash, expires_at = EXCLUDED.expires_at`;
   return { ok: true as const, token };
 }
 
 export async function resetPassword(token: string, password: string) {
   if (password.length < 8) return { ok: false as const, error: 'password_too_short' };
   const tokenHash = sha256(token);
-  const file = await readAuthFile();
-  const match = file.resets.find(
-    (item) => item.tokenHash === tokenHash && item.expiresAt > Date.now(),
-  );
+  const sql = await crm();
+  const tokens = await sql`SELECT email FROM careers_reset_tokens WHERE token_hash = ${tokenHash} AND expires_at > now()`;
+  const match = tokens[0] as { email: string } | undefined;
   if (!match) return { ok: false as const, error: 'invalid_token' };
+  const file = await readAuthFile();
 
   const current = findUser(file, match.email);
   if (!current || current.status !== 'approved') {
@@ -357,14 +358,17 @@ export async function resetPassword(token: string, password: string) {
   }
 
   const hashed = await hashPassword(password);
-  file.users = file.users.filter((item) => item.email !== match.email);
-  file.users.push({
-    ...current,
-    ...hashed,
-    updatedAt: new Date().toISOString(),
-  });
-  file.resets = file.resets.filter((item) => item.tokenHash !== tokenHash);
-  await writeAuthFile(file);
+  const saved = await sql`
+    WITH consumed AS (
+      DELETE FROM careers_reset_tokens WHERE token_hash = ${tokenHash} AND email = ${match.email} AND expires_at > now()
+      RETURNING email
+    )
+    INSERT INTO careers_password_overrides (email, salt, hash)
+    SELECT email, ${hashed.salt}, ${hashed.hash} FROM consumed
+    ON CONFLICT (email) DO UPDATE SET salt = EXCLUDED.salt, hash = EXCLUDED.hash, updated_at = now()
+    RETURNING email
+  `;
+  if (!saved.length) return { ok: false as const, error: 'invalid_token' };
   return { ok: true as const, email: current.email, name: current.name };
 }
 
@@ -402,7 +406,14 @@ export async function updateUser(input: {
   const actorIsOwner = actorUser.role === 'owner';
   if (!isSelf && !actorIsOwner) return { ok: false as const, error: 'forbidden' };
 
-  let next = { ...target };
+  const sql = await crm();
+  await sql`INSERT INTO careers_users (email, data) VALUES (${email}, ${JSON.stringify(target)}::jsonb) ON CONFLICT (email) DO NOTHING`;
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    const rows = await sql`SELECT data, version FROM careers_users WHERE email = ${email}`;
+    const row = rows[0] as { data: AdminRecord; version: number } | undefined;
+    const latest = row && hydrateUser(row.data);
+    if (!row || !latest) return { ok: false as const, error: 'not_found' };
+    const next = { ...latest };
 
   if (typeof input.name === 'string') {
     const name = normalizeName(input.name);
@@ -412,14 +423,16 @@ export async function updateUser(input: {
 
   if (input.status) {
     if (!actorIsOwner) return { ok: false as const, error: 'forbidden' };
-    if (target.role === 'owner') return { ok: false as const, error: 'protected' };
+    if (latest.role === 'owner') return { ok: false as const, error: 'protected' };
     next.status = input.status;
   }
 
   next.updatedAt = new Date().toISOString();
-  file.users = file.users.map((item) => (item.email === email ? next : item));
-  await writeAuthFile(file);
-  return { ok: true as const, user: toPublic(next), previousStatus: target.status };
+    const saved = await sql`UPDATE careers_users SET data = ${JSON.stringify(next)}::jsonb, version = version + 1
+      WHERE email = ${email} AND version = ${row.version} RETURNING email`;
+    if (saved.length) return { ok: true as const, user: toPublic(next), previousStatus: latest.status };
+  }
+  throw new Error('El usuario cambió simultáneamente; vuelve a intentarlo');
 }
 
 function encodeSession(email: string) {

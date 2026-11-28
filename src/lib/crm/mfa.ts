@@ -40,21 +40,27 @@ export async function checkMfa(email: string, code: string): Promise<'ok' | 'bad
   const step = verifyTotp(secret, code.replace(/\s/g, ''), Number(current.last_step) || 0);
   const sql = await crm();
   if (step === null) {
-    const fails = (Number(current.fails) || 0) + 1;
-    if (fails >= MAX_FAILS) {
-      await sql`
-        UPDATE crm_mfa SET fails = 0, locked_until = now() + ${`${LOCK_MINUTES} minutes`}::interval WHERE email = ${email}
-      `;
-      return 'locked';
+    const [updated] = await sql`
+      UPDATE crm_mfa SET
+        fails = CASE WHEN fails + 1 >= ${MAX_FAILS} THEN 0 ELSE fails + 1 END,
+        locked_until = CASE WHEN fails + 1 >= ${MAX_FAILS}
+          THEN now() + ${`${LOCK_MINUTES} minutes`}::interval ELSE locked_until END
+      WHERE email = ${email} AND (locked_until IS NULL OR locked_until <= now())
+        AND COALESCE(secret, pending) = ${secret}
+      RETURNING locked_until
+    `;
+    if (!updated) {
+      const latest = await row(email);
+      return latest?.locked_until && new Date(latest.locked_until).getTime() > Date.now() ? 'locked' : 'bad';
     }
-    await sql`UPDATE crm_mfa SET fails = ${fails} WHERE email = ${email}`;
-    return 'bad';
+    return updated.locked_until && new Date(String(updated.locked_until)).getTime() > Date.now() ? 'locked' : 'bad';
   }
   // Paso guardado con condición: dos envíos simultáneos del mismo código no entran los dos.
   const claimed = await sql`
     UPDATE crm_mfa SET
       secret = COALESCE(secret, pending), pending = NULL, last_step = ${step}, fails = 0, locked_until = NULL
     WHERE email = ${email} AND last_step < ${step}
+      AND (locked_until IS NULL OR locked_until <= now()) AND COALESCE(secret, pending) = ${secret}
     RETURNING email
   `;
   return claimed.length ? 'ok' : 'bad';

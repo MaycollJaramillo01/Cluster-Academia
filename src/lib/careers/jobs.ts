@@ -1,7 +1,8 @@
 import { promises as fs } from 'fs';
 import path from 'path';
-import { list, put } from '@vercel/blob';
+import { list } from '@vercel/blob';
 import { DEFAULT_JOB_SLUG, isJobSlug, type JobOpening } from './types';
+import { crm } from '@/lib/crm/db';
 
 const JOBS_BLOB = 'careers/jobs.json';
 const JOBS_FS = path.join(process.cwd(), 'data', 'careers', 'jobs.json');
@@ -25,11 +26,6 @@ function blobToken() {
     process.env.BLOB_READ_WRITE_TOKEN_READ_WRITE_TOKEN ||
     ''
   ).trim();
-}
-
-function blobAuth() {
-  const token = blobToken();
-  return token ? { token } : {};
 }
 
 function hydrateJob(raw: Partial<JobOpening> | null | undefined): JobOpening | null {
@@ -61,7 +57,7 @@ export function slugifyJob(title: string) {
   return isJobSlug(base) ? base : 'puesto';
 }
 
-async function readJobsFile(): Promise<JobOpening[]> {
+async function readLegacyJobs(): Promise<JobOpening[]> {
   const parse = (data: unknown) => {
     const list = Array.isArray(data)
       ? data
@@ -81,10 +77,12 @@ async function readJobsFile(): Promise<JobOpening[]> {
           cache: 'no-store',
           headers: { Authorization: `Bearer ${token}` },
         });
-        if (res.ok) return mergeDefaults(parse(await res.json()));
+        if (!res.ok) throw new Error('No se pudo leer el archivo de vacantes');
+        return mergeDefaults(parse(await res.json()));
       }
     } catch (error) {
-      console.warn('[careers] jobs blob read skipped:', error);
+      console.error('[careers] jobs blob read failed:', error);
+      throw new Error('No se pudo acceder al archivo histórico de vacantes');
     }
   }
 
@@ -92,8 +90,8 @@ async function readJobsFile(): Promise<JobOpening[]> {
     try {
       const raw = await fs.readFile(file, 'utf8');
       return mergeDefaults(parse(JSON.parse(raw)));
-    } catch {
-      /* missing */
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     }
   }
   return mergeDefaults([]);
@@ -104,25 +102,16 @@ function mergeDefaults(jobs: JobOpening[]) {
   return [DEFAULT_JOB, ...jobs];
 }
 
-async function writeJobsFile(jobs: JobOpening[]) {
-  const json = JSON.stringify({ jobs }, null, 2);
-  const dest = process.env.VERCEL ? JOBS_TMP : JOBS_FS;
-  await fs.mkdir(path.dirname(dest), { recursive: true });
-  await fs.writeFile(dest, json);
-
-  if (blobToken()) {
-    try {
-      await put(JOBS_BLOB, json, {
-        ...blobAuth(),
-        access: 'private',
-        addRandomSuffix: false,
-        allowOverwrite: true,
-        contentType: 'application/json',
-      });
-    } catch (error) {
-      console.warn('[careers] jobs blob write skipped:', error);
-    }
+async function readJobsFile() {
+  const legacy = await readLegacyJobs();
+  const sql = await crm();
+  const rows = await sql`SELECT data FROM careers_jobs`;
+  const jobs = new Map(legacy.map((job) => [job.slug, job]));
+  for (const row of rows) {
+    const job = hydrateJob((row as { data: JobOpening }).data);
+    if (job) jobs.set(job.slug, job);
   }
+  return [...jobs.values()];
 }
 
 export async function listJobs() {
@@ -173,9 +162,14 @@ export async function createJob(input: {
   });
   if (!job) return { ok: false as const, error: 'invalid_job' };
 
-  jobs.push(job);
-  await writeJobsFile(jobs);
-  return { ok: true as const, job };
+  const sql = await crm();
+  for (;;) {
+    job.slug = slug;
+    const inserted = await sql`INSERT INTO careers_jobs (slug, data) VALUES (${slug}, ${JSON.stringify(job)}::jsonb)
+      ON CONFLICT (slug) DO NOTHING RETURNING slug`;
+    if (inserted.length) return { ok: true as const, job };
+    do { slug = `${slugifyJob(title).slice(0, 56)}-${n}`; n += 1; } while (jobs.some((item) => item.slug === slug));
+  }
 }
 
 export async function updateJob(
@@ -186,19 +180,29 @@ export async function updateJob(
   const current = jobs.find((item) => item.slug === slug);
   if (!current) return { ok: false as const, error: 'not_found' };
 
-  const next = hydrateJob({
-    ...current,
-    title: patch.title ?? current.title,
-    summary: patch.summary ?? current.summary,
-    description: patch.description ?? current.description,
-    location: patch.location ?? current.location,
-    employment: patch.employment ?? current.employment,
-    open: patch.open ?? current.open,
-    slug: current.slug,
+  const sql = await crm();
+  await sql`INSERT INTO careers_jobs (slug, data) VALUES (${slug}, ${JSON.stringify(current)}::jsonb) ON CONFLICT (slug) DO NOTHING`;
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    const rows = await sql`SELECT data, version FROM careers_jobs WHERE slug = ${slug}`;
+    const row = rows[0] as { data: JobOpening; version: number } | undefined;
+    const latest = row && hydrateJob(row.data);
+    if (!row || !latest) return { ok: false as const, error: 'not_found' };
+    const next = hydrateJob({
+    ...latest,
+    title: patch.title ?? latest.title,
+    summary: patch.summary ?? latest.summary,
+    description: patch.description ?? latest.description,
+    location: patch.location ?? latest.location,
+    employment: patch.employment ?? latest.employment,
+    open: patch.open ?? latest.open,
+    slug: latest.slug,
     updatedAt: new Date().toISOString(),
   });
   if (!next) return { ok: false as const, error: 'invalid_job' };
 
-  await writeJobsFile(jobs.map((item) => (item.slug === slug ? next : item)));
-  return { ok: true as const, job: next };
+    const updated = await sql`UPDATE careers_jobs SET data = ${JSON.stringify(next)}::jsonb, version = version + 1
+      WHERE slug = ${slug} AND version = ${row.version} RETURNING slug`;
+    if (updated.length) return { ok: true as const, job: next };
+  }
+  throw new Error('El puesto cambió simultáneamente; vuelve a intentarlo');
 }

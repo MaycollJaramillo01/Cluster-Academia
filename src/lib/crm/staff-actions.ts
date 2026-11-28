@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { adminHasPassword, saveAdminPassword } from './admins';
+import { adminHasPassword, prepareAdminPassword } from './admins';
 import { crm } from './db';
 import { resetMfa } from './mfa';
 import { isStaffRole } from './roles';
@@ -24,11 +24,23 @@ export async function saveStaff(formData: FormData) {
   if (password && password.length < 12) redirect('/dashboard/equipo?error=clave');
   if (!password && !(await adminHasPassword(email))) redirect('/dashboard/equipo?error=clave');
   const sql = await crm();
-  await sql`
-    INSERT INTO crm_staff (email, name, role) VALUES (${email}, ${name}, ${role})
-    ON CONFLICT (email) DO UPDATE SET name = EXCLUDED.name, role = EXCLUDED.role
-  `;
-  if (password) await saveAdminPassword(email, password);
+  if (password) {
+    const { salt, hash } = await prepareAdminPassword(password);
+    await sql`
+      WITH staff AS (
+        INSERT INTO crm_staff (email, name, role) VALUES (${email}, ${name}, ${role})
+        ON CONFLICT (email) DO UPDATE SET name = EXCLUDED.name, role = EXCLUDED.role RETURNING email
+      )
+      INSERT INTO crm_admins (email, name, salt, hash)
+      SELECT email, 'Administrador', ${salt}, ${hash} FROM staff
+      ON CONFLICT (email) DO UPDATE SET salt = EXCLUDED.salt, hash = EXCLUDED.hash
+    `;
+  } else {
+    await sql`
+      INSERT INTO crm_staff (email, name, role) VALUES (${email}, ${name}, ${role})
+      ON CONFLICT (email) DO UPDATE SET name = EXCLUDED.name, role = EXCLUDED.role
+    `;
+  }
   revalidatePath('/dashboard/equipo');
   redirect('/dashboard/equipo?ok=1');
 }

@@ -150,7 +150,7 @@ export async function sidebarCounts(): Promise<SidebarCounts> {
   };
 }
 
-export async function listContacts(filter: { q?: string; segment?: string; membership?: string }) {
+export async function listContacts(filter: { q?: string; segment?: string; membership?: string; all?: boolean }) {
   const sql = await crm();
   const like = filter.q?.trim() ? `%${filter.q.trim()}%` : '';
   const segment = filter.segment === '7' || filter.segment === '30' ? filter.segment : '';
@@ -170,7 +170,7 @@ export async function listContacts(filter: { q?: string; segment?: string; membe
       )
     GROUP BY c.id
     ORDER BY c.created_at DESC
-    LIMIT 200
+    LIMIT ${filter.all ? null : 200}
   `;
   return rows.map((row) => mapContact(row as Record<string, unknown>));
 }
@@ -318,7 +318,7 @@ export async function listBookings(month?: { year: number; month: number }) {
   const sql = await crm();
   const rows = month
     ? await sql`
-        SELECT b.id, b.title, b.starts_at, b.ends_at, b.status, b.event_id, e.name AS event_name,
+        SELECT b.id, b.title, b.starts_at, b.ends_at, b.status, b.notification_status, b.event_id, e.name AS event_name,
           b.operator_id, o.name AS operator_name, b.contact_id, c.name AS contact_name
         FROM bookings b
         LEFT JOIN booking_events e ON e.id = b.event_id
@@ -329,7 +329,7 @@ export async function listBookings(month?: { year: number; month: number }) {
         ORDER BY b.starts_at
       `
     : await sql`
-        SELECT b.id, b.title, b.starts_at, b.ends_at, b.status, b.event_id, e.name AS event_name,
+        SELECT b.id, b.title, b.starts_at, b.ends_at, b.status, b.notification_status, b.event_id, e.name AS event_name,
           b.operator_id, o.name AS operator_name, b.contact_id, c.name AS contact_name
         FROM bookings b
         LEFT JOIN booking_events e ON e.id = b.event_id
@@ -348,6 +348,7 @@ function mapBooking(row: Record<string, unknown>): Booking {
     starts_at: stamp(row.starts_at),
     ends_at: stamp(row.ends_at),
     status: String(row.status),
+    notification_status: text(row.notification_status),
     event_id: text(row.event_id),
     event_name: text(row.event_name),
     operator_id: text(row.operator_id),
@@ -428,17 +429,20 @@ function mapAutomation(row: Record<string, unknown>): Automation {
   };
 }
 
-export async function listSubscribers(q?: string) {
+export async function listSubscribers(q?: string, status?: string, page = 1) {
   const sql = await crm();
   const like = q?.trim() ? `%${q.trim()}%` : '';
-  const rows = await sql`
+  const state = status === 'activos' || status === 'baja' ? status : '';
+  // Los filtros y la paginación se ejecutan antes de limitar las filas.
+  const filtered = await sql`
     SELECT id, name, email, status, open_rate, click_rate, created_at
     FROM subscribers
-    WHERE ${like} = '' OR name ILIKE ${like} OR email ILIKE ${like}
-    ORDER BY created_at DESC
-    LIMIT 200
+    WHERE (${like} = '' OR name ILIKE ${like} OR email ILIKE ${like})
+      AND (${state} = '' OR (${state} = 'activos' AND status = 'subscribed') OR (${state} = 'baja' AND status <> 'subscribed'))
+    ORDER BY created_at DESC, id DESC
+    LIMIT 201 OFFSET ${(Math.max(1, Math.trunc(page)) - 1) * 200}
   `;
-  return rows.map((row) => {
+  return filtered.map((row) => {
     const entry = row as Record<string, unknown>;
     return {
       id: String(entry.id),
@@ -680,15 +684,15 @@ export async function listProducts() {
   });
 }
 
-export async function listOrders() {
+export async function listOrders(page = 1) {
   const sql = await crm();
   const rows = await sql`
     SELECT o.id, p.name AS product_name, c.name AS contact_name, o.amount_cents, o.status, o.created_at
     FROM orders o
     LEFT JOIN products p ON p.id = o.product_id
     LEFT JOIN contacts c ON c.id = o.contact_id
-    ORDER BY o.created_at DESC
-    LIMIT 100
+    ORDER BY o.created_at DESC, o.id DESC
+    LIMIT 101 OFFSET ${(Math.max(1, Math.trunc(page)) - 1) * 100}
   `;
   return rows.map((row) => {
     const entry = row as Record<string, unknown>;
@@ -701,6 +705,12 @@ export async function listOrders() {
       created_at: stamp(entry.created_at),
     } satisfies Order;
   });
+}
+
+export async function paidOrdersTotal() {
+  const sql = await crm();
+  const [row] = await sql`SELECT COALESCE(sum(amount_cents), 0) AS total FROM orders WHERE status = 'pagado'`;
+  return num(row?.total);
 }
 
 export async function listOpportunities(stage?: string) {

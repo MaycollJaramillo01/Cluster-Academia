@@ -62,7 +62,7 @@ export default async function AnaliticaPage({ searchParams }: { searchParams: Pr
         <SectionTitle id="aprendizaje-cifras" title="Aprendizaje" />
         <Grid columns={{ minWidth: 200, max: 3 }} gap={4}>
           <Stat label="Alumnos activos" value={data.activeStudents} hint="Completaron una clase en el rango" />
-          <Stat label="Finalización" value={pct(data.completion)} hint={`${data.finished} de ${data.started} que empezaron`} />
+          <Stat label="Finalización" value={pct(data.completion)} hint={`${data.finished} de ${data.started} que empezaron en el rango, hasta la fecha final`} />
           <Stat label="Activación en 24 horas" value={pct(data.activation)} hint={`${data.activationActive} de ${data.activationBuyers} compras con una clase en 24 h`} />
         </Grid>
       </VStack>

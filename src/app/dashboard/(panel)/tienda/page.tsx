@@ -1,13 +1,18 @@
 import { createOrder, createProduct } from '@/lib/crm/actions';
 import { formatDate, money } from '@/lib/crm/format';
-import { listContacts, listOrders, listProducts } from '@/lib/crm/queries';
+import { listContacts, listOrders, listProducts, paidOrdersTotal } from '@/lib/crm/queries';
 import { paymentReady } from '@/lib/valux/stripe';
 import { Empty, Field, PageTitle, Table, btn, fieldClass } from '@/components/dashboard/ui';
+import { HStack } from '@astryxdesign/core/HStack';
+import { VStack } from '@astryxdesign/core/VStack';
+import Link from 'next/link';
 
-export default async function StorePage({ searchParams }: { searchParams: Promise<{ error?: string; ok?: string }> }) {
+export default async function StorePage({ searchParams }: { searchParams: Promise<{ error?: string; ok?: string; pagina?: string }> }) {
   const query = await searchParams;
-  const [products, orders, contacts] = await Promise.all([listProducts(), listOrders(), listContacts({})]);
-  const paid = orders.filter((order) => order.status === 'pagado').reduce((sum, order) => sum + order.amount_cents, 0);
+  const requested = Number(query.pagina || '1');
+  const page = Number.isSafeInteger(requested) && requested > 0 && requested <= 1000000 ? requested : 1;
+  const [products, rows, contacts, paid] = await Promise.all([listProducts(), listOrders(page), listContacts({}), paidOrdersTotal()]);
+  const orders = rows.slice(0, 100);
   const notices: Record<string, string> = {
     pasarela: 'El pedido quedó pendiente. El cobro se abre cuando se carguen las claves de PayPal o Stripe.',
     datos: 'El pedido quedó pendiente. Para cobrar hace falta un contacto con correo.',
@@ -73,6 +78,7 @@ export default async function StorePage({ searchParams }: { searchParams: Promis
           </p>
           <button className={btn} type="submit" disabled={products.length === 0}>Registrar pedido</button>
         </form>
+        <VStack gap={3}>
         {orders.length === 0 ? <Empty title="Sin pedidos" /> : (
           <Table head={['Producto', 'Contacto', 'Monto', 'Estado', 'Fecha']}>
             {orders.map((order) => (
@@ -86,6 +92,12 @@ export default async function StorePage({ searchParams }: { searchParams: Promis
             ))}
           </Table>
         )}
+        <HStack gap={3} wrap="wrap" aria-label="Páginas de pedidos">
+          {page > 1 ? <Link className={btn} href={`/dashboard/tienda?pagina=${page - 1}#pedidos`}>Anterior</Link> : null}
+          <p>Página {page}</p>
+          {rows.length > 100 ? <Link className={btn} href={`/dashboard/tienda?pagina=${page + 1}#pedidos`}>Siguiente</Link> : null}
+        </HStack>
+        </VStack>
       </div>
     </div>
   );

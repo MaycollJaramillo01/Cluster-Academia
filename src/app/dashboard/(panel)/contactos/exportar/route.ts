@@ -1,16 +1,20 @@
 import { NextResponse } from 'next/server';
-import { dashboardUnlocked } from '@/lib/crm/access';
+import { dashboardSession } from '@/lib/crm/session';
+import { canDo } from '@/lib/crm/roles';
 import { listContacts } from '@/lib/crm/queries';
 
 function cell(value: string) {
-  return `"${value.replaceAll('"', '""')}"`;
+  const safe = /^[\t\r\n]|^\s*[=+@-]/.test(value) ? `'${value}` : value;
+  return `"${safe.replaceAll('"', '""')}"`;
 }
 
 export async function GET() {
-  if (!(await dashboardUnlocked())) return new NextResponse('No autorizado', { status: 401 });
+  const session = await dashboardSession();
+  if (!session) return new NextResponse('No autorizado', { status: 401 });
+  if (!canDo(session.role, 'crm')) return new NextResponse('Sin permisos', { status: 403 });
   let contacts;
   try {
-    contacts = await listContacts({});
+    contacts = await listContacts({ all: true });
   } catch {
     return NextResponse.json({ error: 'Sin base de datos' }, { status: 503 });
   }

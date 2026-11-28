@@ -188,7 +188,7 @@ function mapPost(row: Record<string, unknown>) {
   };
 }
 
-export async function listSales() {
+export async function listSales(page = 1) {
   const sql = await crm();
   const rows = await sql`
     SELECT s.id, s.kind, s.amount_cents, s.fee_cents, s.seller_cents, s.period_ym, s.created_at, s.refunded_at, s.refund_reason,
@@ -198,8 +198,8 @@ export async function listSales() {
     LEFT JOIN valux_people v ON v.id = s.seller_id
     LEFT JOIN lms_courses c ON c.id = s.course_id
     LEFT JOIN valux_products p ON p.id = s.product_id
-    ORDER BY s.created_at DESC
-    LIMIT 200
+    ORDER BY s.created_at DESC, s.id DESC
+    LIMIT 201 OFFSET ${(Math.max(1, Math.trunc(page)) - 1) * 200}
   `;
   return rows.map((row) => {
     const entry = row as Record<string, unknown>;
@@ -511,7 +511,7 @@ async function planLevel(personId: string, role: string) {
   if (role === 'junta' || role === 'suscriptor') return 99;
   const sql = await crm();
   const rows = await sql`
-    SELECT s.status, s.current_period_end, COALESCE(p.level, 99) AS level
+    SELECT s.status, s.current_period_end, CASE WHEN s.plan_id IS NULL THEN 99 ELSE COALESCE(p.level, 0) END AS level
     FROM valux_subscriptions s LEFT JOIN valux_plans p ON p.id = s.plan_id
     WHERE s.person_id = ${personId}
   `;

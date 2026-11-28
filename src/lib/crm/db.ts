@@ -92,6 +92,7 @@ const STATEMENTS = [
     ends_at TIMESTAMPTZ NOT NULL,
     status TEXT NOT NULL DEFAULT 'confirmada'
   )`,
+  `ALTER TABLE bookings ADD COLUMN IF NOT EXISTS notification_status TEXT`,
   `CREATE TABLE IF NOT EXISTS campaigns (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
@@ -492,6 +493,8 @@ const STATEMENTS = [
   )`,
   `CREATE INDEX IF NOT EXISTS campaign_sends_pending_idx ON campaign_sends (status) WHERE status IN ('pendiente', 'enviando')`,
   `CREATE UNIQUE INDEX IF NOT EXISTS valux_subscriptions_gateway_idx ON valux_subscriptions (gateway_id)`,
+  `ALTER TABLE valux_subscriptions ADD COLUMN IF NOT EXISTS sync_token TEXT`,
+  `ALTER TABLE valux_subscriptions ADD COLUMN IF NOT EXISTS sync_locked_until TIMESTAMPTZ`,
   `CREATE TABLE IF NOT EXISTS automation_runs (
     automation_id TEXT NOT NULL,
     contact_id TEXT NOT NULL,
@@ -504,6 +507,28 @@ const STATEMENTS = [
     step_index INTEGER NOT NULL,
     run_at TIMESTAMPTZ NOT NULL,
     done_at TIMESTAMPTZ
+  )`,
+  `ALTER TABLE automation_jobs ADD COLUMN IF NOT EXISTS claim_token TEXT`,
+  `ALTER TABLE automation_jobs ADD COLUMN IF NOT EXISTS locked_until TIMESTAMPTZ`,
+  `ALTER TABLE automation_jobs ADD COLUMN IF NOT EXISTS delivery_state TEXT NOT NULL DEFAULT 'pendiente'`,
+  `ALTER TABLE automation_jobs ADD COLUMN IF NOT EXISTS last_error TEXT`,
+  `CREATE TABLE IF NOT EXISTS automation_deliveries (
+    job_id TEXT NOT NULL,
+    step_index INTEGER NOT NULL,
+    channel TEXT NOT NULL,
+    recipient TEXT NOT NULL,
+    status TEXT NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (job_id, step_index)
+  )`,
+  `CREATE TABLE IF NOT EXISTS crm_delivery_reviews (
+    id TEXT PRIMARY KEY,
+    kind TEXT NOT NULL,
+    record_id TEXT NOT NULL,
+    step_index INTEGER,
+    decision TEXT NOT NULL,
+    actor TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
   )`,
   // Academia: registro con WhatsApp y acceso por código o enlace de un solo uso.
   `ALTER TABLE valux_people ADD COLUMN IF NOT EXISTS phone TEXT`,
@@ -581,6 +606,50 @@ const STATEMENTS = [
   `ALTER TABLE valux_payouts ADD COLUMN IF NOT EXISTS detail TEXT`,
   // Saldo negativo (reembolsos mayores que lo ganado) que se descuenta el mes siguiente.
   `ALTER TABLE valux_payouts ADD COLUMN IF NOT EXISTS carry_cents INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE messages ADD COLUMN IF NOT EXISTS provider_id TEXT`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS messages_inbound_provider_id ON messages (channel, provider_id) WHERE provider_id IS NOT NULL`,
+  `CREATE TABLE IF NOT EXISTS crm_password_attempts (
+    email TEXT PRIMARY KEY,
+    attempts INTEGER NOT NULL,
+    window_end TIMESTAMPTZ NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS careers_auth_limits (
+    key TEXT PRIMARY KEY,
+    attempts INTEGER NOT NULL,
+    window_end TIMESTAMPTZ NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS careers_reset_tokens (
+    email TEXT PRIMARY KEY,
+    token_hash TEXT NOT NULL UNIQUE,
+    expires_at TIMESTAMPTZ NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS careers_password_overrides (
+    email TEXT PRIMARY KEY,
+    salt TEXT NOT NULL,
+    hash TEXT NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  )`,
+  `CREATE TABLE IF NOT EXISTS careers_applications (
+    id TEXT PRIMARY KEY,
+    data JSONB NOT NULL,
+    version INTEGER NOT NULL DEFAULT 1
+  )`,
+  `CREATE TABLE IF NOT EXISTS careers_jobs (
+    slug TEXT PRIMARY KEY,
+    data JSONB NOT NULL,
+    version INTEGER NOT NULL DEFAULT 1
+  )`,
+  `CREATE TABLE IF NOT EXISTS careers_users (
+    email TEXT PRIMARY KEY,
+    data JSONB NOT NULL,
+    version INTEGER NOT NULL DEFAULT 1
+  )`,
+  `CREATE TABLE IF NOT EXISTS crm_reconcile_runs (
+    run_day TEXT PRIMARY KEY,
+    claim_token TEXT NOT NULL,
+    locked_until TIMESTAMPTZ NOT NULL,
+    completed_at TIMESTAMPTZ
+  )`,
   // Revisión editorial: el profesor pide revisión y contenido publica.
   `ALTER TABLE lms_courses ADD COLUMN IF NOT EXISTS review_requested_at TIMESTAMPTZ`,
   `ALTER TABLE lms_courses ADD COLUMN IF NOT EXISTS review_feedback TEXT NOT NULL DEFAULT ''`,

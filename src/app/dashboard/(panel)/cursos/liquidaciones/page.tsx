@@ -1,6 +1,6 @@
 import { HStack } from '@astryxdesign/core/HStack';
 import { VStack } from '@astryxdesign/core/VStack';
-import { buildPayouts, markPayout, saveContract } from '@/lib/valux/actions';
+import { buildPayouts, markPayout, reconcilePayout, saveContract } from '@/lib/valux/actions';
 import { formatDate } from '@/lib/crm/format';
 import { academyMoney as money } from '@/lib/valux/money';
 import { periodYm } from '@/lib/valux/money';
@@ -44,6 +44,13 @@ export default async function LiquidacionesPage() {
                   <p className="text-sm text-academy-muted">{periodLabel(item.period_ym)} · vence el {formatDate(item.due_at)}{item.paypal_email ? ` · ${item.paypal_email}` : ''}</p>
                   {item.notes ? <p className="text-sm text-academy-muted">{item.notes}</p> : null}
                   {item.detail ? <p className="text-xs text-academy-muted">{item.detail}</p> : null}
+                  {item.status === 'en revisión' && paypal ? (
+                    <form action={reconcilePayout} className="flex flex-wrap items-end gap-2">
+                      <input type="hidden" name="id" value={item.id} />
+                      <Field label="Identificador del lote de PayPal"><input className={fieldClass} name="batch_id" required maxLength={100} /></Field>
+                      <button className={btnSmall} type="submit">Comprobar pago</button>
+                    </form>
+                  ) : null}
                 </VStack>
                 <HStack gap={4} align="center" justify="between" className="sm:justify-end">
                   <p className="font-academy-heading text-xl font-bold tabular-nums">{money(item.amount_cents)}</p>

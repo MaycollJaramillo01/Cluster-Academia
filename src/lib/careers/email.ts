@@ -44,7 +44,7 @@ export async function sendCareersResetEmail(to: string, resetUrl: string) {
 
   if (webhook) {
     try {
-      await fetch(webhook, {
+      const response = await fetch(webhook, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -55,19 +55,20 @@ export async function sendCareersResetEmail(to: string, resetUrl: string) {
           resetUrl,
         }),
       });
+      if (!response.ok) throw new Error(`Webhook respondió ${response.status}`);
     } catch (error) {
       console.error('[careers] reset webhook error:', error);
     }
   }
 
   if (!apiKey) {
-    console.info('[careers] reset link (no RESEND_API_KEY):', to, resetUrl);
+    console.info('[careers] reset email unavailable: RESEND_API_KEY is not configured');
     return;
   }
 
   const from = process.env.CONTACT_FROM_EMAIL || 'Cluster Media <onboarding@resend.dev>';
   try {
-    await fetch('https://api.resend.com/emails', {
+    const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${apiKey}`,
@@ -75,6 +76,7 @@ export async function sendCareersResetEmail(to: string, resetUrl: string) {
       },
       body: JSON.stringify({ from, to: [to], subject, text }),
     });
+    if (!response.ok) throw new Error(`Resend respondió ${response.status}`);
   } catch (error) {
     console.error('[careers] reset email error:', error);
   }
@@ -88,7 +90,7 @@ export async function notifyApplication(application: Application) {
 
   if (webhook) {
     try {
-      await fetch(webhook, {
+      const response = await fetch(webhook, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -99,6 +101,7 @@ export async function notifyApplication(application: Application) {
           body,
         }),
       });
+      if (!response.ok) throw new Error(`Webhook respondió ${response.status}`);
     } catch (error) {
       console.error('[careers] webhook error:', error);
     }
@@ -108,7 +111,7 @@ export async function notifyApplication(application: Application) {
 
   const from = process.env.CONTACT_FROM_EMAIL || 'Cluster Media <onboarding@resend.dev>';
   try {
-    await fetch('https://api.resend.com/emails', {
+    const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${apiKey}`,
@@ -122,6 +125,7 @@ export async function notifyApplication(application: Application) {
         text: body,
       }),
     });
+    if (!response.ok) throw new Error(`Resend respondió ${response.status}`);
   } catch (error) {
     console.error('[careers] email error:', error);
   }
@@ -133,24 +137,25 @@ async function sendTextEmail(to: string[], subject: string, text: string, source
 
   if (webhook) {
     try {
-      await fetch(webhook, {
+      const response = await fetch(webhook, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ source, to, subject, body: text }),
       });
+      if (!response.ok) throw new Error(`Webhook respondió ${response.status}`);
     } catch (error) {
       console.error(`[careers] ${source} webhook error:`, error);
     }
   }
 
   if (!apiKey) {
-    console.info(`[careers] ${source} (no RESEND_API_KEY):`, to, subject, text);
+    console.info(`[careers] ${source}: RESEND_API_KEY no está configurada`);
     return;
   }
 
   const from = process.env.CONTACT_FROM_EMAIL || 'Cluster Media <onboarding@resend.dev>';
   try {
-    await fetch('https://api.resend.com/emails', {
+    const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${apiKey}`,
@@ -158,6 +163,7 @@ async function sendTextEmail(to: string[], subject: string, text: string, source
       },
       body: JSON.stringify({ from, to, subject, text }),
     });
+    if (!response.ok) throw new Error(`Resend respondió ${response.status}`);
   } catch (error) {
     console.error(`[careers] ${source} email error:`, error);
   }

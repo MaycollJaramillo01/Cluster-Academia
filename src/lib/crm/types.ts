@@ -75,6 +75,7 @@ export type Booking = {
   starts_at: string;
   ends_at: string;
   status: string;
+  notification_status: string | null;
   event_id: string | null;
   event_name: string | null;
   operator_id: string | null;

@@ -104,11 +104,15 @@ export async function readStripeSubscription(id: string) {
   const data = await stripeApi<{
     status?: string;
     current_period_end?: number;
+    cancel_at_period_end?: boolean;
+    cancel_at?: number | null;
     items?: { data?: { current_period_end?: number }[] };
   }>(`subscriptions/${encodeURIComponent(id)}`);
   // Las versiones nuevas de la API movieron el fin del periodo a cada item.
   const end = Number(data.current_period_end ?? data.items?.data?.[0]?.current_period_end) || 0;
-  return { status: data.status || '', periodEnd: end ? new Date(end * 1000) : null };
+  const scheduled = Number(data.cancel_at) > 0;
+  return { status: data.status || '', periodEnd: end ? new Date(end * 1000) : null,
+    cancelAtPeriodEnd: scheduled ? true : typeof data.cancel_at_period_end === 'boolean' ? data.cancel_at_period_end : null };
 }
 
 export async function cancelStripeSubscription(id: string, atPeriodEnd: boolean) {

@@ -59,35 +59,24 @@ export async function queueCampaign(campaignId: string, channel: string) {
 // ponytail: lote secuencial; si las listas crecen a decenas de miles, pasar a la API batch de Resend.
 export async function processCampaignSends(limit = 80, campaignId?: string) {
   const sql = await crm();
-  const claimed = campaignId
-    ? await sql`
-        UPDATE campaign_sends SET status = 'enviando', sent_at = now()
-        WHERE id IN (
-          SELECT id FROM campaign_sends WHERE status = 'pendiente' AND campaign_id = ${campaignId}
-          ORDER BY id LIMIT ${limit} FOR UPDATE SKIP LOCKED
-        )
-        RETURNING id, campaign_id, channel, recipient, name
-      `
-    : await sql`
-        UPDATE campaign_sends SET status = 'enviando', sent_at = now()
-        WHERE id IN (
-          SELECT id FROM campaign_sends
-          WHERE status = 'pendiente' OR (status = 'enviando' AND sent_at < now() - interval '15 minutes')
-          ORDER BY id LIMIT ${limit} FOR UPDATE SKIP LOCKED
-        )
-        RETURNING id, campaign_id, channel, recipient, name
-      `;
-  if (!claimed.length) return { sent: 0, failed: 0 };
-
-  const ids = [...new Set(claimed.map((row) => String((row as { campaign_id: string }).campaign_id)))];
-  const campaigns = await sql`SELECT id, name, subject, body FROM campaigns WHERE id = ANY(${ids})`;
-  const byId = new Map(campaigns.map((row) => [String((row as { id: string }).id), row as { name?: string; subject?: string; body?: string }]));
-
+  // El proveedor puede haber aceptado un envío aunque la respuesta se pierda.
+  await sql`UPDATE campaign_sends SET status = 'revision' WHERE status = 'enviando' AND sent_at < now() - interval '15 minutes'`;
   let sent = 0;
   let failed = 0;
-  for (const row of claimed) {
-    const item = row as { id: string; campaign_id: string; channel: string; recipient: string; name?: string };
-    const campaign = byId.get(item.campaign_id);
+  for (let index = 0; index < limit; index += 1) {
+    // Solo se reserva el envío que se va a procesar ahora, no todo el lote.
+    const claimed = await sql`
+      UPDATE campaign_sends SET status = 'enviando', sent_at = now()
+      WHERE id = (
+        SELECT id FROM campaign_sends WHERE status = 'pendiente'
+          AND (${campaignId || ''} = '' OR campaign_id = ${campaignId || ''})
+        ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED
+      ) RETURNING id, campaign_id, channel, recipient, name
+    `;
+    if (!claimed.length) break;
+    const item = claimed[0] as { id: string; campaign_id: string; channel: string; recipient: string; name?: string };
+    const rows = await sql`SELECT name, subject, body FROM campaigns WHERE id = ${item.campaign_id}`;
+    const campaign = rows[0] as { name?: string; subject?: string; body?: string } | undefined;
     const body = String(campaign?.body || '');
     let ok = false;
     if (campaign && body) {
@@ -106,7 +95,8 @@ export async function processCampaignSends(limit = 80, campaignId?: string) {
         ok = await deliverSms(item.recipient, body);
       }
     }
-    await sql`UPDATE campaign_sends SET status = ${ok ? 'enviado' : 'fallido'}, sent_at = now() WHERE id = ${item.id}`;
+    const state = ok ? 'enviado' : campaign && body ? 'revision' : 'fallido';
+    await sql`UPDATE campaign_sends SET status = ${state}, sent_at = now() WHERE id = ${item.id} AND status = 'enviando'`;
     if (ok) sent += 1;
     else failed += 1;
   }

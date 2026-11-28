@@ -1,4 +1,6 @@
 import { VStack } from '@astryxdesign/core/VStack';
+import { HStack } from '@astryxdesign/core/HStack';
+import Link from 'next/link';
 import { recordSale, refundSale } from '@/lib/valux/actions';
 import { academyMoney as money } from '@/lib/valux/money';
 import { listCourses } from '@/lib/crm/lms';
@@ -6,9 +8,13 @@ import { listPeople, listPlans, listProducts, listSales } from '@/lib/valux/data
 import { AcademySubmit } from '@/components/academia/AcademySubmit';
 import { Empty, Field, Notice, PageTitle, Pill, SectionTitle, Table, btnSmall, cell, fieldClass, kindLabel, periodLabel } from '@/components/dashboard/StaffUi';
 
-export default async function VentasPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+export default async function VentasPage({ searchParams }: { searchParams: Promise<{ error?: string; pagina?: string }> }) {
   const query = await searchParams;
-  const [sales, people, courses, products, plans] = await Promise.all([listSales(), listPeople(), listCourses(), listProducts('publicado'), listPlans(true)]);
+  const requested = Number(query.pagina || '1');
+  const page = Number.isSafeInteger(requested) && requested > 0 && requested <= 1000000 ? requested : 1;
+  const [rows, people, courses, products, plans] = await Promise.all([listSales(page), listPeople(), listCourses(), listProducts('publicado'), listPlans(true)]);
+  const sales = rows.slice(0, 200);
+  const hasNext = rows.length > 200;
 
   return (
     <VStack gap={8} className="mx-auto w-full max-w-6xl">
@@ -58,7 +64,7 @@ export default async function VentasPage({ searchParams }: { searchParams: Promi
       </details>
 
       <VStack as="section" gap={4} aria-labelledby="ventas-lista">
-        <SectionTitle id="ventas-lista" title="Historial" description={`${sales.length} ${sales.length === 1 ? 'venta' : 'ventas'} · ${people.length} personas en la academia. Reembolsar quita el acceso; el dinero se devuelve en Stripe o por banco.`} />
+        <SectionTitle id="ventas-lista" title="Historial" description={`Página ${page}: ${sales.length} ${sales.length === 1 ? 'venta' : 'ventas'} · ${people.length} personas en la academia. Reembolsar quita el acceso; el dinero se devuelve en Stripe o por banco.`} />
         {sales.length === 0 ? <Empty title="Todavía no hay ventas." /> : (
           <Table label="Historial de ventas" head={['Qué', 'Comprador', 'Vendedor', 'Total', 'Comisión', 'Para el vendedor', 'Periodo', 'Estado']}>
             {sales.map((sale) => (
@@ -88,6 +94,10 @@ export default async function VentasPage({ searchParams }: { searchParams: Promi
             ))}
           </Table>
         )}
+        <HStack gap={3} wrap="wrap" aria-label="Páginas de ventas">
+          {page > 1 ? <Link className={btnSmall} href={`/dashboard/cursos/ventas?pagina=${page - 1}`}>Anterior</Link> : null}
+          {hasNext ? <Link className={btnSmall} href={`/dashboard/cursos/ventas?pagina=${page + 1}`}>Siguiente</Link> : null}
+        </HStack>
       </VStack>
     </VStack>
   );

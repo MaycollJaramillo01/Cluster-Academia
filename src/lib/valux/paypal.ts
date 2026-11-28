@@ -53,6 +53,7 @@ function toCents(value?: string) {
 
 export async function createPaypalOrder(input: {
   amountCents: number;
+  currency?: 'HNL' | 'USD';
   description: string;
   returnUrl: string;
   cancelUrl: string;
@@ -62,7 +63,7 @@ export async function createPaypalOrder(input: {
     purchase_units: [
       {
         description: input.description.slice(0, 120),
-        amount: { currency_code: 'USD', value: dollars(hnlToUsdCents(input.amountCents)) },
+        amount: { currency_code: 'USD', value: dollars(input.currency === 'USD' ? input.amountCents : hnlToUsdCents(input.amountCents)) },
       },
     ],
     application_context: {
@@ -78,7 +79,7 @@ export async function createPaypalOrder(input: {
 
 type PaypalOrder = {
   status?: string;
-  purchase_units?: { payments?: { captures?: { amount?: { value?: string } }[] }; amount?: { value?: string } }[];
+  purchase_units?: { payments?: { captures?: { amount?: { value?: string; currency_code?: string } }[] }; amount?: { value?: string; currency_code?: string } }[];
 };
 
 function orderAmount(data: PaypalOrder) {
@@ -86,17 +87,28 @@ function orderAmount(data: PaypalOrder) {
   return toCents(unit?.payments?.captures?.[0]?.amount?.value || unit?.amount?.value);
 }
 
+function orderCurrency(data: PaypalOrder) {
+  const unit = data.purchase_units?.[0];
+  return (unit?.payments?.captures?.[0]?.amount?.currency_code || unit?.amount?.currency_code || '').toUpperCase();
+}
+
 // El retorno y el webhook pueden llegar juntos: si la captura ya la hizo el otro,
 // PayPal rechaza la segunda y se lee la orden.
-export async function paypalOrderPaid(orderId: string) {
+export async function paypalOrderPaid(orderId: string, expectedUsdCents?: number) {
   const id = encodeURIComponent(orderId);
+  if (expectedUsdCents !== undefined) {
+    const order = await paypalApi<PaypalOrder>(`/v2/checkout/orders/${id}`);
+    if (orderCurrency(order) !== 'USD' || orderAmount(order) !== expectedUsdCents) {
+      return { paid: false, amountCents: orderAmount(order), currency: orderCurrency(order) };
+    }
+  }
   let data: PaypalOrder;
   try {
     data = await paypalApi<PaypalOrder>(`/v2/checkout/orders/${id}/capture`, {});
   } catch {
     data = await paypalApi<PaypalOrder>(`/v2/checkout/orders/${id}`);
   }
-  return { paid: data.status === 'COMPLETED', amountCents: orderAmount(data) };
+  return { paid: data.status === 'COMPLETED', amountCents: orderAmount(data), currency: orderCurrency(data) };
 }
 
 // Un plan mensual por precio. Se guarda en crm_meta para no crearlo en cada compra.
@@ -228,4 +240,14 @@ export async function sendPaypalPayout(input: { payoutId: string; email: string;
   } catch {
     return false;
   }
+}
+
+export async function readPaypalPayout(batchId: string, payoutId: string) {
+  const data = await paypalApi<{
+    batch_header?: { sender_batch_header?: { sender_batch_id?: string } };
+    items?: { transaction_status?: string; payout_item?: { sender_item_id?: string } }[];
+  }>(`/v1/payments/payouts/${encodeURIComponent(batchId)}`);
+  if (data.batch_header?.sender_batch_header?.sender_batch_id !== payoutId || data.items?.length !== 1 ||
+      data.items[0].payout_item?.sender_item_id !== payoutId) throw new Error('El lote no corresponde a la liquidación');
+  return data.items[0].transaction_status || 'DESCONOCIDO';
 }

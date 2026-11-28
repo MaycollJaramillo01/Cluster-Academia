@@ -37,14 +37,28 @@ export async function nightlyReconcile(now = new Date()) {
   if (local.getHours() < 3) return null;
   const today = now.toLocaleDateString('en-CA', { timeZone: 'America/Tegucigalpa' });
   const sql = await crm();
-  // Reclamar el día de forma atómica: dos crons simultáneos no corren dos veces.
+  // Una reserva vencida puede recuperarse si el proceso anterior se interrumpió.
+  const token = crypto.randomUUID();
   const claimed = await sql`
-    INSERT INTO crm_meta (key, value) VALUES ('academia_nightly', ${today})
-    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value WHERE crm_meta.value < EXCLUDED.value
-    RETURNING value
+    INSERT INTO crm_reconcile_runs (run_day, claim_token, locked_until)
+    VALUES (${today}, ${token}, now() + interval '15 minutes')
+    ON CONFLICT (run_day) DO UPDATE SET claim_token = EXCLUDED.claim_token, locked_until = EXCLUDED.locked_until
+    WHERE crm_reconcile_runs.completed_at IS NULL AND crm_reconcile_runs.locked_until < now()
+    RETURNING run_day
   `;
   if (!claimed.length) return null;
-  return runReconcile(now);
+  try {
+    const result = await runReconcile(now);
+    if (result.failed === 0) {
+      await sql`UPDATE crm_reconcile_runs SET completed_at = now() WHERE run_day = ${today} AND claim_token = ${token}`;
+    } else {
+      await sql`UPDATE crm_reconcile_runs SET locked_until = now() + interval '5 minutes' WHERE run_day = ${today} AND claim_token = ${token}`;
+    }
+    return result;
+  } catch (error) {
+    await sql`UPDATE crm_reconcile_runs SET locked_until = now() + interval '5 minutes' WHERE run_day = ${today} AND claim_token = ${token}`;
+    throw error;
+  }
 }
 
 export async function runReconcile(now = new Date()) {

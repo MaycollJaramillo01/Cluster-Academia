@@ -9,7 +9,6 @@ import { crm } from './db';
 import { requireDashboard } from './session';
 import { deliverEmail, deliverSms, deliverWhatsapp } from './deliver';
 import { domainHasAuth, domainHasMail } from './dns';
-import { getAutomation, getSite } from './queries';
 import { STAGES, type SiteBlock } from './types';
 import { createPaypalOrder, paypalConfigured } from '@/lib/valux/paypal';
 import { createStripeCheckout, paymentReady, stripeConfigured } from '@/lib/valux/stripe';
@@ -349,36 +348,51 @@ export async function createBooking(formData: FormData) {
   const title = field(formData, 'title');
   const date = field(formData, 'date');
   const time = field(formData, 'time') || '09:00';
-  if (!title || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+  if (!title || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) return;
   const start = new Date(`${date}T${time}:00-06:00`);
   if (Number.isNaN(start.getTime())) return;
-  const end = new Date(start.getTime() + 60 * 60 * 1000);
+  if (new Date(start.getTime() - 6 * 60 * 60 * 1000).toISOString().slice(0, 16) !== `${date}T${time}`) return;
   const sql = await crm();
   const contactId = field(formData, 'contact_id') || null;
+  const eventId = field(formData, 'event_id') || null;
+  const serviceId = field(formData, 'service_id') || null;
+  const operatorId = field(formData, 'operator_id') || null;
+  const [durations] = await sql`SELECT
+    (SELECT duration_min FROM booking_events WHERE id = ${eventId}) AS event_duration,
+    (SELECT duration_min FROM services WHERE id = ${serviceId}) AS service_duration,
+    EXISTS (SELECT 1 FROM booking_events WHERE id = ${eventId}) AS event_exists,
+    EXISTS (SELECT 1 FROM services WHERE id = ${serviceId}) AS service_exists`;
+  if ((eventId && !durations.event_exists) || (serviceId && !durations.service_exists)) {
+    redirect(`/dashboard/citas/agenda?month=${date.slice(0, 7)}&day=${date}&error=opcion`);
+  }
+  const duration = Number(durations.service_duration ?? durations.event_duration ?? 60);
+  if (!Number.isFinite(duration) || duration <= 0 || duration > 1440) {
+    redirect(`/dashboard/citas/agenda?month=${date.slice(0, 7)}&day=${date}&error=duracion`);
+  }
+  const end = new Date(start.getTime() + duration * 60 * 1000);
   const bookingId = crypto.randomUUID();
-  await sql`
-    INSERT INTO bookings (id, event_id, operator_id, contact_id, title, starts_at, ends_at, status)
-    VALUES (
-      ${bookingId},
-      ${field(formData, 'event_id') || null},
-      ${field(formData, 'operator_id') || null},
-      ${contactId},
-      ${title},
-      ${start.toISOString()},
-      ${end.toISOString()},
-      'confirmada'
-    )
-  `;
+  const [, inserted] = await sql.transaction((tx) => [
+    tx`SELECT pg_advisory_xact_lock(hashtextextended('crm:booking:' || ${operatorId}::text, 0)) WHERE ${operatorId}::text IS NOT NULL`,
+    tx`INSERT INTO bookings (id, event_id, service_id, operator_id, contact_id, title, starts_at, ends_at, status, notification_status)
+      SELECT ${bookingId}, ${eventId}, ${serviceId}, ${operatorId}, ${contactId}, ${title}, ${start.toISOString()}, ${end.toISOString()}, 'confirmada',
+        CASE WHEN EXISTS (SELECT 1 FROM contacts WHERE id = ${contactId} AND NULLIF(email, '') IS NOT NULL) THEN 'enviando' ELSE NULL END
+      WHERE ${operatorId}::text IS NULL OR NOT EXISTS (
+        SELECT 1 FROM bookings WHERE operator_id = ${operatorId} AND status = 'confirmada'
+          AND starts_at < ${end.toISOString()}::timestamptz AND ends_at > ${start.toISOString()}::timestamptz
+      ) RETURNING id`,
+  ]);
+  if (!inserted.length) redirect(`/dashboard/citas/agenda?month=${date.slice(0, 7)}&day=${date}&error=solapada`);
   if (contactId) {
     const people = await sql`SELECT name, email FROM contacts WHERE id = ${contactId}`;
     const person = people[0] as { name?: string; email?: string } | undefined;
     if (person?.email) {
-      await deliverEmail(
+      const notified = await deliverEmail(
         person.email,
         `Cita: ${title}`,
         `Hola ${person.name || ''},\n\nQuedó confirmada: ${title}.\n${date} a las ${time} (hora de Honduras).\n`,
         { filename: 'cita.ics', content: calendarFile(bookingId, title, start, end) },
       );
+      await sql`UPDATE bookings SET notification_status = ${notified ? 'aceptada' : 'revision'} WHERE id = ${bookingId}`;
     }
   }
   refresh();
@@ -427,8 +441,9 @@ export async function saveCampaign(formData: FormData) {
     if (!queued.ready) redirect(`/dashboard/mensajes/campanas/${id}?error=${queued.reason}`);
     const first = await processCampaignSends(40, id);
     if (queued.queued > 0 && first.sent === 0) {
-      await sql`DELETE FROM campaign_sends WHERE campaign_id = ${id}`;
-      redirect(`/dashboard/mensajes/campanas/${id}?error=envio`);
+      const active = await sql`SELECT 1 FROM campaign_sends WHERE campaign_id = ${id}
+        AND status IN ('pendiente', 'enviando', 'enviado') LIMIT 1`;
+      if (!active.length) redirect(`/dashboard/mensajes/campanas/${id}?error=envio`);
     }
     sent = queued.queued;
   }
@@ -444,6 +459,41 @@ export async function saveCampaign(formData: FormData) {
       sent_at = CASE WHEN ${status} = 'enviada' AND sent_at IS NULL THEN now() ELSE sent_at END
     WHERE id = ${id}
   `;
+  refresh();
+}
+
+export async function resolveDeliveryReview(formData: FormData) {
+  const session = await requireDashboard('crm');
+  const kind = field(formData, 'kind');
+  const id = field(formData, 'id');
+  const decision = field(formData, 'decision');
+  if (!id || field(formData, 'checked') !== 'on' || !['confirmar', 'reintentar'].includes(decision)) return;
+  const sql = await crm();
+  const auditId = crypto.randomUUID();
+  if (kind === 'campana') {
+    await sql`
+      WITH changed AS (
+        UPDATE campaign_sends SET status = ${decision === 'confirmar' ? 'enviado' : 'pendiente'}, sent_at = now()
+        WHERE id = ${id} AND status = 'revision' RETURNING id
+      ) INSERT INTO crm_delivery_reviews (id, kind, record_id, decision, actor)
+      SELECT ${auditId}, ${kind}, id, ${decision}, ${session.email} FROM changed
+    `;
+  } else if (kind === 'automatizacion') {
+    await sql`
+      WITH changed AS (
+        UPDATE automation_jobs j SET delivery_state = 'pendiente', claim_token = NULL, locked_until = NULL,
+          run_at = now(), last_error = NULL,
+          step_index = CASE WHEN ${decision} = 'confirmar' THEN step_index + 1 ELSE step_index END
+        WHERE id = ${id} AND delivery_state = 'revision' AND EXISTS (
+          SELECT 1 FROM automation_deliveries d WHERE d.job_id = j.id AND d.step_index = j.step_index AND d.status = 'revision'
+        ) RETURNING id, CASE WHEN ${decision} = 'confirmar' THEN step_index - 1 ELSE step_index END AS reviewed_step
+      ), updated AS (
+        UPDATE automation_deliveries d SET status = ${decision === 'confirmar' ? 'confirmado' : 'retry'}, updated_at = now()
+        FROM changed c WHERE d.job_id = c.id AND d.step_index = c.reviewed_step RETURNING d.job_id, d.step_index
+      ) INSERT INTO crm_delivery_reviews (id, kind, record_id, step_index, decision, actor)
+      SELECT ${auditId}, ${kind}, job_id, step_index, ${decision}, ${session.email} FROM updated
+    `;
+  }
   refresh();
 }
 
@@ -475,14 +525,9 @@ export async function addAutomationStep(formData: FormData) {
   const kind = field(formData, 'kind');
   const allowed = ['email', 'espera', 'etiqueta', 'whatsapp'] as const;
   if (!id || !detail || !allowed.includes(kind as (typeof allowed)[number])) return;
-  const automation = await getAutomation(id);
-  if (!automation) return;
-  const steps = [
-    ...automation.steps,
-    { id: crypto.randomUUID(), kind: kind as (typeof allowed)[number], detail },
-  ];
+  const step = { id: crypto.randomUUID(), kind: kind as (typeof allowed)[number], detail };
   const sql = await crm();
-  await sql`UPDATE automations SET steps = ${JSON.stringify(steps)}, status = 'activa' WHERE id = ${id}`;
+  await sql`UPDATE automations SET steps = (steps::jsonb || ${JSON.stringify([step])}::jsonb)::text, status = 'activa' WHERE id = ${id}`;
   refresh();
 }
 
@@ -490,11 +535,12 @@ export async function deleteAutomationStep(formData: FormData) {
   await requireDashboard();
   const id = field(formData, 'id');
   const stepId = field(formData, 'step_id');
-  const automation = await getAutomation(id);
-  if (!automation) return;
-  const steps = automation.steps.filter((step) => step.id !== stepId);
+  if (!id || !stepId) return;
   const sql = await crm();
-  await sql`UPDATE automations SET steps = ${JSON.stringify(steps)} WHERE id = ${id}`;
+  await sql`UPDATE automations SET steps = COALESCE((
+    SELECT jsonb_agg(item.value ORDER BY item.ord) FROM jsonb_array_elements(automations.steps::jsonb)
+      WITH ORDINALITY AS item(value, ord) WHERE item.value->>'id' IS DISTINCT FROM ${stepId}
+  ), '[]'::jsonb)::text WHERE id = ${id}`;
   refresh();
 }
 
@@ -744,10 +790,7 @@ export async function addBlock(formData: FormData) {
   const text = field(formData, 'text');
   const allowed = ['nav', 'heading', 'text', 'button'] as const;
   if (!siteId || !text || !allowed.includes(type as (typeof allowed)[number])) return;
-  const site = await getSite(siteId);
-  if (!site) return;
   const blocks: SiteBlock[] = [
-    ...site.blocks,
     {
       id: crypto.randomUUID(),
       type: type as SiteBlock['type'],
@@ -756,7 +799,7 @@ export async function addBlock(formData: FormData) {
     },
   ];
   const sql = await crm();
-  await sql`UPDATE sites SET blocks = ${JSON.stringify(blocks)}, updated_at = now() WHERE id = ${siteId}`;
+  await sql`UPDATE sites SET blocks = (blocks::jsonb || ${JSON.stringify(blocks)}::jsonb)::text, updated_at = now() WHERE id = ${siteId}`;
   refresh();
 }
 
@@ -764,29 +807,35 @@ export async function moveBlock(formData: FormData) {
   await requireDashboard();
   const siteId = field(formData, 'site_id');
   const blockId = field(formData, 'block_id');
-  const site = await getSite(siteId);
-  if (!site) return;
-  const index = site.blocks.findIndex((block) => block.id === blockId);
-  const next = index + (field(formData, 'direction') === 'up' ? -1 : 1);
-  if (index < 0 || next < 0 || next >= site.blocks.length) return;
-  const blocks = [...site.blocks];
-  const [item] = blocks.splice(index, 1);
-  if (!item) return;
-  blocks.splice(next, 0, item);
   const sql = await crm();
-  await sql`UPDATE sites SET blocks = ${JSON.stringify(blocks)}, updated_at = now() WHERE id = ${siteId}`;
-  refresh();
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    const [row] = await sql`SELECT blocks FROM sites WHERE id = ${siteId}`;
+    if (!row) return;
+    const original = String(row.blocks);
+    const blocks = JSON.parse(original) as SiteBlock[];
+    if (!Array.isArray(blocks)) throw new Error('Los bloques del sitio no son válidos');
+    const index = blocks.findIndex((block) => block.id === blockId);
+    const next = index + (field(formData, 'direction') === 'up' ? -1 : 1);
+    if (index < 0 || next < 0 || next >= blocks.length) return;
+    const [item] = blocks.splice(index, 1);
+    blocks.splice(next, 0, item);
+    const updated = await sql`UPDATE sites SET blocks = ${JSON.stringify(blocks)}, updated_at = now()
+      WHERE id = ${siteId} AND blocks = ${original} RETURNING id`;
+    if (updated.length) { refresh(); return; }
+  }
+  throw new Error('El sitio cambió simultáneamente; vuelve a intentarlo');
 }
 
 export async function deleteBlock(formData: FormData) {
   await requireDashboard();
   const siteId = field(formData, 'site_id');
   const blockId = field(formData, 'block_id');
-  const site = await getSite(siteId);
-  if (!site) return;
-  const blocks = site.blocks.filter((block) => block.id !== blockId);
+  if (!siteId || !blockId) return;
   const sql = await crm();
-  await sql`UPDATE sites SET blocks = ${JSON.stringify(blocks)}, updated_at = now() WHERE id = ${siteId}`;
+  await sql`UPDATE sites SET blocks = COALESCE((
+    SELECT jsonb_agg(item.value ORDER BY item.ord) FROM jsonb_array_elements(sites.blocks::jsonb)
+      WITH ORDINALITY AS item(value, ord) WHERE item.value->>'id' IS DISTINCT FROM ${blockId}
+  ), '[]'::jsonb)::text, updated_at = now() WHERE id = ${siteId}`;
   refresh();
 }
 
@@ -856,6 +905,7 @@ export async function createOrder(formData: FormData) {
     if (paypalConfigured()) {
       const order = await createPaypalOrder({
         amountCents: total,
+        currency: 'USD',
         description: product?.name || 'Pedido',
         returnUrl: `${base}/dashboard/tienda/retorno`,
         cancelUrl: `${base}/dashboard/tienda?error=pago`,

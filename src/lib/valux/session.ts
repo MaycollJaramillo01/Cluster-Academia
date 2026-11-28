@@ -22,9 +22,10 @@ function verified(value: string, sig: string) {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-// La cookie lleva el id firmado: sin firma, conocer un id bastaría para entrar como otra persona.
+// La caducidad va firmada para que el servidor también la pueda comprobar.
 export function academiaCookieValue(id: string) {
-  return `${id}.${sign(id)}`;
+  const payload = `${id}.${Math.floor(Date.now() / 1000) + academiaCookieOptions.maxAge}`;
+  return `${payload}.${sign(payload)}`;
 }
 
 export async function academiaPersonId() {
@@ -32,8 +33,12 @@ export async function academiaPersonId() {
   const raw = jar.get(ACADEMIA_COOKIE)?.value || '';
   const cut = raw.lastIndexOf('.');
   if (cut < 1) return '';
-  const id = raw.slice(0, cut);
-  return verified(id, raw.slice(cut + 1)) ? id : '';
+  const payload = raw.slice(0, cut);
+  const expiryCut = payload.lastIndexOf('.');
+  if (expiryCut < 1 || !verified(payload, raw.slice(cut + 1))) return '';
+  const expires = payload.slice(expiryCut + 1);
+  if (!/^\d+$/.test(expires) || Number(expires) <= Math.floor(Date.now() / 1000)) return '';
+  return payload.slice(0, expiryCut);
 }
 
 export async function setAcademiaPerson(id: string) {

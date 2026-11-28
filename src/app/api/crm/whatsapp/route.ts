@@ -23,6 +23,7 @@ function signed(raw: string, header: string) {
 }
 
 type Message = {
+  id?: string;
   from?: string;
   type?: string;
   text?: { body?: string };
@@ -65,7 +66,7 @@ export async function POST(request: Request) {
             message.interactive?.button_reply?.title ||
             message.interactive?.list_reply?.title ||
             `[${message.type || 'mensaje'} sin texto]`;
-          await saveInbound({ channel: 'whatsapp', from, name, body });
+          await saveInbound({ channel: 'whatsapp', from, name, body, providerId: message.id });
         }
       }
     }

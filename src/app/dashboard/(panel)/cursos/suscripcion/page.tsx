@@ -6,7 +6,7 @@ import { formatDate } from '@/lib/crm/format';
 import { academyMoney as money } from '@/lib/valux/money';
 import { listPlans, listSubscriptions } from '@/lib/valux/data';
 import { AcademySubmit } from '@/components/academia/AcademySubmit';
-import { Empty, Field, PageTitle, Pill, SectionTitle, btnSmall, capitalize, fieldClass } from '@/components/dashboard/StaffUi';
+import { Empty, Field, Notice, PageTitle, Pill, SectionTitle, btnSmall, capitalize, fieldClass } from '@/components/dashboard/StaffUi';
 
 const STATUS: Record<string, { label: string; tone: 'ok' | 'wait' | 'off' }> = {
   activa: { label: 'Activa', tone: 'ok' },
@@ -14,7 +14,8 @@ const STATUS: Record<string, { label: string; tone: 'ok' | 'wait' | 'off' }> = {
   cancelada: { label: 'Cancelada', tone: 'off' },
 };
 
-export default async function SuscripcionAdmin() {
+export default async function SuscripcionAdmin({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  const query = await searchParams;
   const [plans, subscriptions] = await Promise.all([listPlans(), listSubscriptions()]);
 
   return (
@@ -24,6 +25,7 @@ export default async function SuscripcionAdmin() {
         title="Membresías"
         description="Cada curso elige en su ficha desde qué plan queda incluido. Un plan abre los cursos de su nivel y de los niveles menores. Un precio nuevo aplica a las altas nuevas; las suscripciones con tarjeta ya creadas siguen con su precio."
       />
+      {query.error === 'cancelar' ? <Notice tone="error">No se pudo cancelar en la pasarela. Revisa la configuración e inténtalo de nuevo.</Notice> : null}
 
       <VStack as="section" gap={4} aria-labelledby="planes">
         <SectionTitle id="planes" title="Planes" />

@@ -16,6 +16,7 @@ const messages: Record<string, string> = {
   state: 'La sesión de Google venció. Intenta de nuevo.',
   vencido: 'Pasaron más de 10 minutos. Vuelve a escribir tu contraseña.',
   cuenta: 'El correo o la contraseña no coinciden.',
+  limite: 'Demasiados intentos. Espera 15 minutos y vuelve a intentarlo.',
 };
 
 // El error de la URL llega de Google o de un segundo paso vencido; el de la acción, de este mismo formulario.

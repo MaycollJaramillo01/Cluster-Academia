@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
+import { fulfillCrmOrder } from '@/lib/crm/order-payment';
 import {
   fulfillPaypalOrder,
   fulfillPaypalSubscription,
   recordSubscriptionPayment,
-  setSubscriptionEnded,
 } from '@/lib/valux/fulfill';
+import { syncPaypalSubscription } from '@/lib/valux/subscription-sync';
 import { readPaypalSubscription, verifyPaypalEvent } from '@/lib/valux/paypal';
 import { usdToHnlCents } from '@/lib/valux/money';
 
@@ -32,10 +33,14 @@ export async function POST(request: Request) {
   try {
     switch (event.event_type) {
       case 'CHECKOUT.ORDER.APPROVED':
-        await fulfillPaypalOrder(id);
+        if (!(await fulfillPaypalOrder(id))) {
+          const order = await fulfillCrmOrder(id, 'paypal');
+          if (order.matched && !order.paid) throw new Error('El pago del pedido no coincide con PayPal');
+        }
         break;
       case 'BILLING.SUBSCRIPTION.ACTIVATED':
         await fulfillPaypalSubscription(id);
+        await syncPaypalSubscription(id);
         break;
       case 'PAYMENT.SALE.COMPLETED': {
         const subscriptionId = resource.billing_agreement_id || '';
@@ -53,10 +58,9 @@ export async function POST(request: Request) {
       }
       case 'BILLING.SUBSCRIPTION.CANCELLED':
       case 'BILLING.SUBSCRIPTION.SUSPENDED':
-        await setSubscriptionEnded(id, 'no_renueva');
-        break;
       case 'BILLING.SUBSCRIPTION.EXPIRED':
-        await setSubscriptionEnded(id, 'vencida');
+      case 'BILLING.SUBSCRIPTION.UPDATED':
+        await syncPaypalSubscription(id);
         break;
     }
   } catch (error) {

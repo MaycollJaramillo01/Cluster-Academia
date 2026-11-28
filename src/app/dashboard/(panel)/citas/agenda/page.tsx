@@ -1,12 +1,12 @@
 import Link from 'next/link';
 import { cancelBooking, createBooking } from '@/lib/crm/actions';
 import { dayKey, formatTime, monthLabel } from '@/lib/crm/format';
-import { listBookingEvents, listBookings, listContacts, listOperators } from '@/lib/crm/queries';
+import { listBookingEvents, listBookings, listContacts, listOperators, listServices } from '@/lib/crm/queries';
 import { Field, PageTitle, btn, btnGhost, btnTiny, fieldClass } from '@/components/dashboard/ui';
 
 function monthOf(value?: string) {
   const match = /^(\d{4})-(\d{2})$/.exec(value || '');
-  if (match) return { year: Number(match[1]), month: Number(match[2]) };
+  if (match && Number(match[2]) >= 1 && Number(match[2]) <= 12 && Number(match[1]) >= 1) return { year: Number(match[1]), month: Number(match[2]) };
   const [year, month] = dayKey(new Date()).split('-');
   return { year: Number(year), month: Number(month) };
 }
@@ -29,18 +29,19 @@ function cells(year: number, month: number) {
 export default async function SchedulePage({
   searchParams,
 }: {
-  searchParams: Promise<{ month?: string; day?: string }>;
+  searchParams: Promise<{ month?: string; day?: string; error?: string }>;
 }) {
   const params = await searchParams;
   const current = monthOf(params.month);
   const key = `${current.year}-${String(current.month).padStart(2, '0')}`;
   const today = dayKey(new Date());
   const selected = params.day && params.day.startsWith(key) ? params.day : today.startsWith(key) ? today : `${key}-01`;
-  const [bookings, events, operators, contacts] = await Promise.all([
+  const [bookings, events, operators, contacts, services] = await Promise.all([
     listBookings(current),
     listBookingEvents(),
     listOperators(),
     listContacts({}),
+    listServices(),
   ]);
   const byDay = new Map<string, typeof bookings>();
   for (const booking of bookings) {
@@ -52,6 +53,7 @@ export default async function SchedulePage({
   return (
     <div className="space-y-6">
       <PageTitle title="Agenda" />
+      {params.error ? <p role="alert" className="text-sm">{params.error === 'solapada' ? 'El operador ya tiene una cita en ese horario.' : params.error === 'duracion' ? 'La duración configurada no es válida.' : 'El evento o servicio seleccionado ya no existe.'}</p> : null}
       <div className="flex flex-wrap items-center gap-2">
         <Link className={btnGhost} href={`/dashboard/citas/agenda?month=${shift(current.year, current.month, -1)}`}>Anterior</Link>
         <Link className={btnGhost} href={`/dashboard/citas/agenda?month=${shift(current.year, current.month, 1)}`}>Siguiente</Link>
@@ -92,6 +94,7 @@ export default async function SchedulePage({
                 <p className="text-xs text-black/45">
                   {formatTime(booking.starts_at)} · {booking.event_name || 'Sin evento'} · {booking.operator_name || 'Sin operador'} · {booking.status}
                 </p>
+                {booking.notification_status === 'revision' || booking.notification_status === 'enviando' ? <p className="text-sm">La invitación no se confirmó; comprueba el envío con el proveedor.</p> : null}
               </div>
               {booking.status !== 'cancelada' ? (
                 <form action={cancelBooking}>
@@ -112,6 +115,12 @@ export default async function SchedulePage({
               {events.map((event) => <option key={event.id} value={event.id}>{event.name}</option>)}
             </select>
           </Field>
+          <Field label="Servicio">
+            <select className={fieldClass} name="service_id">
+              <option value="">Sin servicio</option>
+              {services.map((service) => <option key={service.id} value={service.id}>{service.name} · {service.duration_min} min</option>)}
+            </select>
+          </Field>
           <Field label="Operador">
             <select className={fieldClass} name="operator_id">
               <option value="">Sin operador</option>
@@ -125,6 +134,7 @@ export default async function SchedulePage({
             </select>
           </Field>
           <p className="text-xs leading-relaxed text-black/50">Si el contacto tiene correo, recibe la invitación de calendario.</p>
+          <p className="text-xs leading-relaxed text-black/50">Se comprueban solapamientos cuando eliges un operador. La duración del servicio tiene prioridad sobre la del evento.</p>
           <button className={btn} type="submit">Agendar</button>
         </form>
       </div>

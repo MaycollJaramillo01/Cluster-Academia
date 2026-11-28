@@ -27,7 +27,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'invalid_signature' }, { status: 401 });
   }
   try {
-    await saveInbound({ channel: 'sms', from: params.get('From') || '', body: params.get('Body') || '' });
+    await saveInbound({ channel: 'sms', from: params.get('From') || '', body: params.get('Body') || '', providerId: params.get('MessageSid') || undefined });
   } catch (error) {
     console.error('[crm] sms entrante:', error);
     return NextResponse.json({ error: 'failed' }, { status: 500 });

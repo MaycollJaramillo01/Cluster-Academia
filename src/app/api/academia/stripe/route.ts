@@ -1,8 +1,10 @@
 import { NextResponse } from 'next/server';
 import { crm } from '@/lib/crm/db';
+import { fulfillCrmOrder } from '@/lib/crm/order-payment';
 import { alertTeam } from '@/lib/valux/alerts';
 import { sendPaymentFailed } from '@/lib/valux/followups';
-import { fulfillStripeSession, recordSubscriptionPayment, revokeSales, setSubscriptionEnded } from '@/lib/valux/fulfill';
+import { fulfillStripeSession, recordSubscriptionPayment, revokeSales } from '@/lib/valux/fulfill';
+import { syncStripeSubscription } from '@/lib/valux/subscription-sync';
 import { cancelStripeSubscription, stripePaymentRefs, verifyStripeEvent } from '@/lib/valux/stripe';
 import { CURRENCY } from '@/lib/valux/money';
 
@@ -46,7 +48,12 @@ export async function POST(request: Request) {
     switch (event.type) {
       case 'checkout.session.completed':
       case 'checkout.session.async_payment_succeeded':
-        await fulfillStripeSession(ref(item.id), event.type);
+        if (!(await fulfillStripeSession(ref(item.id), event.type))) {
+          const order = await fulfillCrmOrder(ref(item.id), 'stripe');
+          if (order.matched && !order.paid && (order.confirmed || event.type === 'checkout.session.async_payment_succeeded')) {
+            throw new Error('El pago del pedido no coincide con Stripe');
+          }
+        }
         break;
       case 'invoice.paid':
       case 'invoice.payment_failed': {
@@ -83,10 +90,10 @@ export async function POST(request: Request) {
         break;
       }
       case 'customer.subscription.updated':
-        if (item.cancel_at_period_end) await setSubscriptionEnded(ref(item.id), 'no_renueva');
-        break;
       case 'customer.subscription.deleted':
-        await setSubscriptionEnded(ref(item.id), 'vencida');
+      case 'customer.subscription.paused':
+      case 'customer.subscription.resumed':
+        await syncStripeSubscription(ref(item.id));
         break;
       case 'charge.refunded':
         // ponytail: un reembolso parcial no quita acceso; se decide a mano desde Ventas.

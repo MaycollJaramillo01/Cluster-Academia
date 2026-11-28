@@ -17,14 +17,19 @@ export async function adminHasPassword(email: string) {
 
 export async function saveAdminPassword(email: string, password: string) {
   const normalized = email.trim().toLowerCase();
-  const salt = randomBytes(16).toString('base64url');
-  const hash = await hashPassword(password, salt);
+  const { salt, hash } = await prepareAdminPassword(password);
   const sql = await crm();
   await sql`
     INSERT INTO crm_admins (email, name, salt, hash)
     VALUES (${normalized}, ${'Administrador'}, ${salt}, ${hash})
     ON CONFLICT (email) DO UPDATE SET salt = EXCLUDED.salt, hash = EXCLUDED.hash
   `;
+}
+
+export async function prepareAdminPassword(password: string) {
+  const salt = randomBytes(16).toString('base64url');
+  const hash = await hashPassword(password, salt);
+  return { salt, hash };
 }
 
 export async function passwordMatches(email: string, password: string) {

@@ -31,20 +31,16 @@ function sender(from: string) {
 
 // El aviso no siempre trae el cuerpo; se pide a la API de correos recibidos.
 async function bodyOf(data: NonNullable<Received['data']>) {
-  if (data.text) return data.text;
+  if (typeof data.text === 'string') return data.text;
   const id = data.email_id || data.id;
   const key = process.env.RESEND_API_KEY?.trim();
-  if (!id || !key) return '';
-  try {
-    const res = await fetch(`https://api.resend.com/emails/receiving/${encodeURIComponent(id)}`, {
-      headers: { Authorization: `Bearer ${key}` },
-    });
-    if (!res.ok) return '';
-    const email = (await res.json()) as { text?: string };
-    return email.text || '';
-  } catch {
-    return '';
-  }
+  if (!id || !key) throw new Error('No se puede recuperar el correo recibido');
+  const res = await fetch(`https://api.resend.com/emails/receiving/${encodeURIComponent(id)}`, {
+    headers: { Authorization: `Bearer ${key}` },
+  });
+  if (!res.ok) throw new Error('No se pudo recuperar el correo recibido');
+  const email = (await res.json()) as { text?: string | null };
+  return email.text || '';
 }
 
 export async function POST(request: Request) {
@@ -61,7 +57,7 @@ export async function POST(request: Request) {
     const who = sender(event.data.from || '');
     const text = await bodyOf(event.data);
     const subject = event.data.subject ? `Asunto: ${event.data.subject}\n\n` : '';
-    await saveInbound({ channel: 'email', from: who.email, name: who.name, body: `${subject}${text}` || '(correo sin texto)' });
+    await saveInbound({ channel: 'email', from: who.email, name: who.name, body: `${subject}${text}` || '(correo sin texto)', providerId: event.data.email_id || event.data.id || request.headers.get('svix-id') || undefined });
   } catch (error) {
     console.error('[crm] correo entrante:', error);
     return NextResponse.json({ error: 'failed' }, { status: 500 });

@@ -31,7 +31,8 @@ export function previousYm(period: string) {
 
 export function payoutDueAt(period: string) {
   const [year, month] = period.split('-').map(Number);
-  return new Date(year, month, 10, 23, 59, 59);
+  // El día 10 a las 23:59:59 en Honduras equivale al día 11 a las 05:59:59 UTC.
+  return new Date(Date.UTC(year, month, 11, 5, 59, 59));
 }
 
 export function slugify(value: string) {

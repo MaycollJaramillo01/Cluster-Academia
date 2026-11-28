@@ -3,6 +3,7 @@ import path from 'path';
 import { put, list } from '@vercel/blob';
 import type { Application, ApplicationPatchInput } from './types';
 import { applyApplicationPatch, normalizeApplication } from './crm';
+import { crm } from '@/lib/crm/db';
 
 const FS_DIR = path.join(process.cwd(), 'data', 'careers');
 const TMP_DIR = path.join('/tmp', 'cluster-careers');
@@ -77,9 +78,9 @@ async function tryBlobPut(...args: Parameters<typeof put>) {
   }
 }
 
-async function tryBlobList(prefix: string, limit = 1000) {
+async function tryBlobList(prefix: string, limit = 1000, cursor?: string) {
   try {
-    return await list({ ...blobAuth(), prefix, limit });
+    return await list({ ...blobAuth(), prefix, limit, cursor });
   } catch (error) {
     blobError(error);
     return null;
@@ -118,8 +119,9 @@ async function readFsJson<T>(relPath: string): Promise<T | null> {
   try {
     const raw = await fs.readFile(path.join(dataDir(), relPath), 'utf8');
     return JSON.parse(raw) as T;
-  } catch {
-    return null;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw error;
   }
 }
 
@@ -129,16 +131,8 @@ export function safeFileName(name: string) {
 }
 
 export async function saveApplicationJson(application: Application) {
-  const json = JSON.stringify(application, null, 2);
-  await writeFsFile(`applications/${application.id}.json`, json);
-
-  if (blobEnabled()) {
-    await tryBlobPut(profileBlobPath(application.id), json, {
-      ...blobAuth(),
-      ...blobPutBase,
-      contentType: 'application/json',
-    });
-  }
+  const sql = await crm();
+  await sql`INSERT INTO careers_applications (id, data) VALUES (${application.id}, ${JSON.stringify(application)}::jsonb)`;
 }
 
 export async function saveApplicationAsset(opts: {
@@ -150,8 +144,6 @@ export async function saveApplicationAsset(opts: {
 }) {
   const safe = safeFileName(opts.originalName);
   const rel = `files/${opts.applicationId}/${opts.fileId}-${safe}`;
-  await writeFsFile(rel, opts.buffer);
-
   let url: string | undefined;
   if (blobEnabled()) {
     const blob = await tryBlobPut(fileBlobPath(opts.applicationId, opts.fileId, safe), opts.buffer, {
@@ -159,20 +151,30 @@ export async function saveApplicationAsset(opts: {
       ...blobPutBase,
       contentType: opts.mimeType || 'application/octet-stream',
     });
+    if (!blob) throw new Error('No se pudo guardar el archivo de la postulación');
     url = blob?.url;
+  } else if (process.env.VERCEL) {
+    throw new Error('El almacenamiento persistente de archivos no está configurado');
+  } else {
+    await writeFsFile(rel, opts.buffer);
   }
 
   return { pathname: rel, url };
 }
 
 export async function getApplication(id: string): Promise<Application | null> {
+  const sql = await crm();
+  const rows = await sql`SELECT data FROM careers_applications WHERE id = ${id}`;
+  if (rows.length) return normalizeApplication((rows[0] as { data: Application }).data);
   if (blobEnabled()) {
     const listed = await tryBlobList(profileBlobPath(id), 10);
+    if (!listed) throw new Error('No se pudo acceder a las postulaciones históricas');
     const match = listed?.blobs.find((item) => item.pathname === profileBlobPath(id));
     if (match) {
       const res = await readBlobJson<Application>(match.url);
       const normalized = normalizeApplication(res);
       if (normalized) return normalized;
+      throw new Error('No se pudo leer la postulación histórica');
     }
   }
   return normalizeApplication(await readFsJson<Application>(`applications/${id}.json`));
@@ -187,35 +189,48 @@ async function listApplicationsFromFs(): Promise<Application[]> {
         .filter((name) => name.endsWith('.json'))
         .map(async (name) => readFsJson<Application>(`applications/${name}`)),
     );
-    return sortApplications(
-      apps
-        .map((item) => normalizeApplication(item))
-        .filter((item): item is Application => Boolean(item)),
-    );
-  } catch {
-    return [];
+    const normalized = apps.map((item) => normalizeApplication(item));
+    if (normalized.some((item) => !item)) throw new Error('No se pudieron leer todas las postulaciones históricas');
+    return sortApplications(normalized as Application[]);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+    throw error;
   }
 }
 
 export async function listApplications(): Promise<Application[]> {
+  const sql = await crm();
+  const rows = await sql`SELECT data FROM careers_applications`;
+  const current = rows.map((row) => normalizeApplication((row as { data: Application }).data))
+    .filter((item): item is Application => Boolean(item));
+  let legacy: Application[] = [];
   if (blobEnabled()) {
-    const listed = await tryBlobList('careers/applications/', 1000);
-    if (listed) {
+    let cursor: string | undefined;
+    do {
+      const listed = await tryBlobList('careers/applications/', 1000, cursor);
+      if (!listed) throw new Error('No se pudo acceder a las postulaciones históricas');
       const apps = await Promise.all(
         listed.blobs
           .filter((item) => item.pathname.endsWith('.json'))
           .map(async (item) => readBlobJson<Application>(item.url)),
       );
-      const fromBlob = sortApplications(
+      const page = sortApplications(
         apps
           .map((item) => normalizeApplication(item))
           .filter((item): item is Application => Boolean(item)),
       );
-      if (fromBlob.length > 0) return fromBlob;
-    }
+      if (page.length !== listed.blobs.filter((item) => item.pathname.endsWith('.json')).length) {
+        throw new Error('No se pudieron leer todas las postulaciones históricas');
+      }
+      legacy.push(...page);
+      cursor = listed.hasMore ? listed.cursor : undefined;
+      if (listed.hasMore && !cursor) throw new Error('No se pudo paginar las postulaciones históricas');
+    } while (cursor);
   }
-
-  return listApplicationsFromFs();
+  if (!legacy.length) legacy = await listApplicationsFromFs();
+  const combined = new Map(legacy.map((item) => [item.id, item]));
+  for (const item of current) combined.set(item.id, item);
+  return sortApplications([...combined.values()]);
 }
 
 function sortApplications(apps: Application[]) {
@@ -278,9 +293,20 @@ export async function probeBlobWrite(): Promise<BlobHealth> {
 export async function updateApplication(id: string, patch: ApplicationPatchInput) {
   const current = await getApplication(id);
   if (!current) return null;
-  const next = applyApplicationPatch(current, patch);
-  await saveApplicationJson(next);
-  return next;
+  const sql = await crm();
+  // Importación perezosa de los datos históricos sin sobrescribir cambios de otro proceso.
+  await sql`INSERT INTO careers_applications (id, data) VALUES (${id}, ${JSON.stringify(current)}::jsonb) ON CONFLICT (id) DO NOTHING`;
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    const rows = await sql`SELECT data, version FROM careers_applications WHERE id = ${id}`;
+    const row = rows[0] as { data: Application; version: number } | undefined;
+    const latest = row && normalizeApplication(row.data);
+    if (!row || !latest) return null;
+    const next = applyApplicationPatch(latest, patch);
+    const updated = await sql`UPDATE careers_applications SET data = ${JSON.stringify(next)}::jsonb, version = version + 1
+      WHERE id = ${id} AND version = ${row.version} RETURNING id`;
+    if (updated.length) return next;
+  }
+  throw new Error('La postulación cambió simultáneamente; vuelve a intentarlo');
 }
 
 export async function updateApplications(ids: string[], patch: ApplicationPatchInput) {

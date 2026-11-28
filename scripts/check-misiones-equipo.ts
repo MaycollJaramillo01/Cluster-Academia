@@ -61,6 +61,12 @@ async function main() {
     for (let i = 0; i < 5; i += 1) last = await checkMfa(email, '000000');
     check('5 códigos malos bloquean', last === 'locked');
     check('bloqueado rechaza aunque el código sea bueno', (await checkMfa(email, totpCode(secret, currentStep() + 1))) === 'locked');
+    await sql`UPDATE crm_mfa SET fails = 0, locked_until = NULL WHERE email = ${email}`;
+    const validCodes = new Set([-1, 0, 1].map((offset) => totpCode(secret, currentStep() + offset)));
+    const invalidCode = ['000000', '000001', '000002', '000003'].find((candidate) => !validCodes.has(candidate))!;
+    await Promise.all(Array.from({ length: 5 }, () => checkMfa(email, invalidCode)));
+    const [locked] = await sql`SELECT locked_until > now() AS locked FROM crm_mfa WHERE email = ${email}`;
+    check('5 códigos simultáneos bloquean', locked?.locked === true);
 
     // Desbloqueo y XP único.
     await sql`INSERT INTO valux_people (id, name, email) VALUES (${personId}, 'Prueba', ${email})`;
