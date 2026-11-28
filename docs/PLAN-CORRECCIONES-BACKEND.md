@@ -13,7 +13,7 @@ El informe de auditoría identifica los escenarios y las pruebas que los reprodu
 
 La recuperación por webhook requiere registrar en cada proveedor los eventos correspondientes a los endpoints existentes. Los pedidos antiguos con un importe diferente al cobrado quedan pendientes para conciliación.
 
-Avance: la liquidación se reserva atómicamente antes de enviarse y permanece en revisión hasta comprobar el lote y el estado individual en PayPal. La comprobación requiere introducir el identificador del lote; la recuperación automática tras perder la respuesta y la conciliación histórica siguen pendientes.
+Avance: la liquidación se reserva atómicamente antes de enviarse y permanece en revisión hasta comprobar el lote y el estado individual en PayPal. Los nuevos envíos conservan el destinatario, importe en USD, modo y huella de la credencial; desde el panel se puede recuperar una respuesta perdida con el mismo identificador y solicitud durante un máximo de 29 días. La recuperación rechaza credenciales o modos distintos y verifica que el lote corresponda a la liquidación. Los envíos anteriores sin esos datos siguen requiriendo comprobación manual y la conciliación histórica permanece pendiente. Falta validar el flujo con PayPal Sandbox.
 
 ## Fase 2. Seguridad y sesiones
 
@@ -30,12 +30,14 @@ Postulaciones requiere ahora `DATABASE_URL` para leer las credenciales y para lo
 ## Fase 3. Persistencia e idempotencia
 
 - [x] Recuperar automatizaciones interrumpidas y registrar el resultado de cada envío.
-- [ ] Evitar duplicados de webhooks y coordinar la cola de campañas; falta coordinar la edición de la campaña completa.
+- [x] Evitar duplicados de webhooks y coordinar la cola de campañas.
 - [ ] Garantizar la persistencia y el control de concurrencia de postulaciones, usuarios y vacantes; falta migrar y contrastar los datos históricos en el entorno real.
 - [x] Recuperar conciliaciones fallidas y corregir las carreras de captura de contactos.
 - [x] Documentar la política actual para el límite de cupones y la identificación de teléfonos.
 
-Avance: la captura de contactos y formularios es atómica y conserva los datos existentes; los mensajes entrantes deduplican por identificador del proveedor y usan el teléfono completo. Las automatizaciones guardan el paso y el resultado de cada envío; los envíos inciertos se dejan en revisión, sin reenvío automático. Las campañas reclaman destinatarios uno por uno y conservan los envíos inciertos. Los trabajos que el sistema anterior ya marcó como completados antes de fallar no pueden identificarse automáticamente.
+Avance: la captura de contactos y formularios es atómica y conserva los datos existentes; los mensajes entrantes deduplican por identificador del proveedor y usan el teléfono completo. Las automatizaciones guardan el paso y el resultado de cada envío; los envíos inciertos se dejan en revisión, sin reenvío automático. Cada trabajo nuevo conserva una copia de los pasos y el nombre al encolarse, independiente de ediciones posteriores. Los trabajos antiguos sin copia toman la versión disponible durante la migración o al recuperarse; no es posible reconstruir automáticamente una versión ya perdida. Las campañas reclaman destinatarios uno por uno y conservan los envíos inciertos. Los trabajos que el sistema anterior ya marcó como completados antes de fallar no pueden identificarse automáticamente.
+
+Al comenzar una campaña se fijan atómicamente su nombre, canal, tipo, asunto y contenido; los intentos concurrentes con otro contenido se rechazan. Los reintentos de encolado excluyen contactos creados después del inicio, y antes de enviar un correo se comprueba que el destinatario siga suscrito. En campañas que ya tienen envíos al actualizar, la migración fija la versión disponible en ese momento; no puede recuperar contenido anterior que ya se haya sobrescrito ni reconstruir la audiencia histórica.
 
 Postulaciones, usuarios y vacantes nuevos o modificados se guardan en PostgreSQL con control de versión. Los históricos se leen de su almacenamiento anterior y se incorporan a PostgreSQL al modificarlos; no se ha verificado ni migrado el conjunto real. En Vercel, los adjuntos nuevos requieren Blob configurado y se rechazan si falla el almacenamiento. Una reversión a la versión anterior necesita exportar los cambios de PostgreSQL a los archivos históricos, o se ocultarán las modificaciones nuevas.
 
@@ -48,10 +50,10 @@ Los estados `revision` de `automation_jobs` y `campaign_sends` indican que el pr
 - [ ] Contrastar las referencias del esquema con Neon y resolver huérfanos antes de añadir restricciones. Se preparó `docs/diagnostico-integridad.sql`, de solo lectura; falta ejecutarlo en el entorno real.
 - [ ] Corregir la paginación y exportación, los límites de listados, las fechas y los indicadores. Se corrigieron la exportación de contactos, la paginación de ventas, pedidos y suscriptores, el total de la tienda, la fecha de liquidación y el alcance de la finalización; faltan otros listados e indicadores.
 - [ ] Revisar reservas, edición concurrente, notificaciones y el estado de suscripciones actualizado por webhooks. Se protegen reservas por operador y se registran invitaciones no confirmadas; la clave y rol del equipo se guardan juntos. Los cambios simultáneos de bloques y pasos ya no sobrescriben otras ediciones. Los avisos de cambio de suscripción consultan el estado actual de Stripe o PayPal con una reserva por suscripción, sin ampliar el periodo pagado. Faltan la edición concurrente de otras entidades, notificaciones adicionales, los casos de suscripción no cubiertos y validación con proveedores reales.
-- [ ] Ejecutar pruebas de regresión en una base aislada y validar integraciones en una vista previa con credenciales de prueba. Las pruebas locales usan PGlite y proveedores simulados; faltan Neon y pasarelas de prueba.
+- [ ] Ejecutar pruebas de regresión en una base aislada y validar integraciones en una vista previa con credenciales de prueba. Las pruebas locales usan PGlite y proveedores simulados; el ejecutor oficial incluye las nuevas regresiones y crea un esquema independiente por prueba. Falta comprobarlo en Neon y probar las pasarelas.
 
 La finalización considera la cohorte que completó su primera clase dentro del rango y mide su progreso hasta el final de ese rango. Las reservas sin operador no se comparan con otras; si hay servicio, su duración prevalece sobre la del evento. Los solapamientos ya existentes no se modifican. Una suscripción antigua sin plan mantiene su compatibilidad; un identificador de plan inexistente ya no concede acceso por defecto.
 
-Los avisos a equipo informan cuando el proveedor rechaza el correo y, ante un fallo, esperan cinco minutos antes de permitir otro intento en lugar de suprimirlo durante una hora. Los avisos de postulaciones registran los rechazos HTTP, pero todavía no cuentan con una cola persistente de recuperación. Editar los pasos de una automatización con trabajos pendientes puede cambiar su interpretación por índice y necesita una solución de versionado de flujos.
+Los avisos a equipo informan cuando el proveedor rechaza el correo y, ante un fallo, esperan cinco minutos antes de permitir otro intento en lugar de suprimirlo durante una hora. Los avisos de postulaciones registran los rechazos HTTP, pero todavía no cuentan con una cola persistente de recuperación.
 
 La sincronización de suscripciones conserva el estado local cuando la pasarela responde con un estado que todavía no tiene una regla definida, como `past_due` de Stripe. Si la suscripción aún no existe localmente, el aviso se ignora; hay que validar la recuperación de ese orden de eventos y el registro real de los webhooks en una vista previa.

@@ -1,8 +1,14 @@
 import { crm } from '@/lib/crm/db';
 import { hnlToUsdCents } from './money';
+import { createHash } from 'crypto';
 
 export function paypalConfigured() {
   return Boolean(process.env.PAYPAL_CLIENT_ID?.trim() && process.env.PAYPAL_CLIENT_SECRET?.trim());
+}
+
+export function paypalAccountFingerprint() {
+  const id = process.env.PAYPAL_CLIENT_ID?.trim() || '';
+  return id ? createHash('sha256').update(id).digest('hex') : '';
 }
 
 function paypalLive() {
@@ -219,10 +225,13 @@ export async function verifyPaypalEvent(headers: Headers, event: unknown) {
   }
 }
 
-export async function sendPaypalPayout(input: { payoutId: string; email: string; amountCents: number }) {
-  if (!paypalConfigured() || !input.email || input.amountCents <= 0) return false;
+export async function sendPaypalPayout(input: { payoutId: string; email: string; usdCents: number }) {
+  if (!paypalConfigured() || !input.email || input.usdCents <= 0) return { batchId: '' };
   try {
-    await paypalApi('/v1/payments/payouts', {
+    const token = await paypalToken();
+    const response = await fetch(`${paypalBase()}/v1/payments/payouts`, {
+      method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
       sender_batch_header: {
         sender_batch_id: input.payoutId,
         email_subject: 'Liquidación de la academia',
@@ -230,15 +239,32 @@ export async function sendPaypalPayout(input: { payoutId: string; email: string;
       items: [
         {
           recipient_type: 'EMAIL',
-          amount: { value: dollars(hnlToUsdCents(input.amountCents)), currency: 'USD' },
+          amount: { value: dollars(input.usdCents), currency: 'USD' },
           receiver: input.email,
           sender_item_id: input.payoutId,
         },
       ],
+      }),
     });
-    return true;
+    const data = await response.json() as { batch_header?: { payout_batch_id?: string }; links?: { href?: string }[] };
+    const direct = response.ok ? data.batch_header?.payout_batch_id || '' : '';
+    if (/^[A-Za-z0-9-]{1,100}$/.test(direct)) return { batchId: direct };
+    // Un duplicado puede incluir un enlace al lote original. Nunca se sigue una URL ajena a PayPal.
+    if (response.status >= 400 && response.status < 500) {
+      for (const link of data.links || []) {
+        try {
+          const url = new URL(link.href || '');
+          const match = url.pathname.match(/^\/v1\/payments\/payouts\/([A-Za-z0-9-]{1,100})$/);
+          const allowedHosts = paypalLive() ? ['api-m.paypal.com', 'api.paypal.com'] : ['api-m.sandbox.paypal.com', 'api.sandbox.paypal.com'];
+          if (url.protocol !== 'https:' || !allowedHosts.includes(url.hostname) || url.port || url.username || url.password || !match || url.search || url.hash) continue;
+          await readPaypalPayout(match[1], input.payoutId);
+          return { batchId: match[1] };
+        } catch { /* Un enlace inválido no demuestra que exista el pago. */ }
+      }
+    }
+    return { batchId: '' };
   } catch {
-    return false;
+    return { batchId: '' };
   }
 }
 

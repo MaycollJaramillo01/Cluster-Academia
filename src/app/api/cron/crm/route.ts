@@ -57,7 +57,7 @@ export async function GET(request: Request) {
       const batch = await processCampaignSends(80);
       result.sent += batch.sent;
       result.failed += batch.failed;
-      if (batch.sent + batch.failed === 0) break;
+      if (batch.sent + batch.failed + batch.skipped === 0) break;
     }
   } catch (error) {
     await alertTeam('tarea programada', error);

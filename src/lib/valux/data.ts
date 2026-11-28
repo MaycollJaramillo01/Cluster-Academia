@@ -1,4 +1,5 @@
 import { crm } from '@/lib/crm/db';
+import { paypalAccountFingerprint } from './paypal';
 import { courseAccessPaused } from '@/lib/crm/course-access-requests';
 
 function num(value: unknown) {
@@ -297,7 +298,11 @@ export async function listDonations() {
 export async function listPayouts() {
   const sql = await crm();
   const rows = await sql`
-    SELECT y.id, y.period_ym, y.amount_cents, y.status, y.due_at, y.transferred_at, y.notes, y.detail, p.name, p.paypal_email
+    SELECT y.id, y.period_ym, y.amount_cents, y.status, y.due_at, y.transferred_at, y.notes, y.detail, p.name,
+      COALESCE(y.paypal_receiver, p.paypal_email) AS paypal_email,
+      y.paypal_batch_id, (y.paypal_receiver IS NOT NULL AND y.paypal_usd_cents > 0 AND y.paypal_mode = ${process.env.PAYPAL_MODE === 'live' ? 'live' : 'sandbox'}
+        AND y.paypal_account_fingerprint = ${paypalAccountFingerprint()}
+        AND (y.paypal_batch_id IS NOT NULL OR y.paypal_started_at > now() - interval '29 days')) AS paypal_recoverable
     FROM valux_payouts y
     JOIN valux_people p ON p.id = y.seller_id
     ORDER BY y.period_ym DESC, p.name
@@ -315,6 +320,8 @@ export async function listPayouts() {
       detail: text(entry.detail),
       name: text(entry.name),
       paypal_email: text(entry.paypal_email),
+      paypal_batch_id: text(entry.paypal_batch_id),
+      paypal_recoverable: bool(entry.paypal_recoverable),
     };
   });
 }

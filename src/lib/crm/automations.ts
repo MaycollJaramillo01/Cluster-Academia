@@ -70,8 +70,8 @@ export async function queueAutomations(contactId: string) {
         INSERT INTO automation_runs (automation_id, contact_id) VALUES (${flow.id}, ${contact.id})
         ON CONFLICT (automation_id, contact_id) DO NOTHING RETURNING automation_id, contact_id
       )
-      INSERT INTO automation_jobs (id, automation_id, contact_id, step_index, run_at)
-      SELECT ${crypto.randomUUID()}, automation_id, contact_id, 0, now() FROM created
+      INSERT INTO automation_jobs (id, automation_id, contact_id, step_index, run_at, steps_snapshot, name_snapshot)
+      SELECT ${crypto.randomUUID()}, automation_id, contact_id, 0, now(), ${JSON.stringify(flow.steps)}, ${flow.name} FROM created
     `;
   }
 }
@@ -103,14 +103,24 @@ export async function processDue(limit = 20) {
     const entry = jobs[0] as { id: string; automation_id: string; contact_id: string; step_index: number } | undefined;
     if (!entry) break;
     ran += 1;
-    const flow = flows.find((item) => item.id === entry.automation_id);
+    const currentFlow = flows.find((item) => item.id === entry.automation_id);
     const contact = await person(entry.contact_id);
-    if (!flow || !contact) {
+    if (!currentFlow || !contact) {
       await sql`UPDATE automation_jobs SET claim_token = NULL, locked_until = NULL, run_at = now() + interval '15 minutes',
         last_error = 'Automatización inactiva o contacto no disponible.' WHERE id = ${entry.id} AND claim_token = ${token}`;
       continue;
     }
     try {
+      // Para trabajos antiguos se fija la versión disponible la primera vez que se recuperan.
+      const [snapshot] = await sql`
+        UPDATE automation_jobs SET steps_snapshot = COALESCE(steps_snapshot, ${JSON.stringify(currentFlow.steps)}),
+          name_snapshot = COALESCE(name_snapshot, ${currentFlow.name})
+        WHERE id = ${entry.id} AND claim_token = ${token} RETURNING steps_snapshot, name_snapshot
+      `;
+      if (!snapshot) continue;
+      const savedSteps = JSON.parse(String(snapshot.steps_snapshot));
+      if (!Array.isArray(savedSteps)) throw new Error('La versión de la automatización no es válida');
+      const flow: Flow = { id: currentFlow.id, name: String(snapshot.name_snapshot), steps: savedSteps as AutomationStep[] };
       let index = Number(entry.step_index) || 0;
       while (index < flow.steps.length) {
         const step = flow.steps[index];

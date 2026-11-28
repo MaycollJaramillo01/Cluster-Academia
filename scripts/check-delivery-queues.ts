@@ -14,24 +14,29 @@ async function main() {
   const originalFetch = globalThis.fetch;
   let calls = 0;
   let fail = false;
-  globalThis.fetch = async (input) => {
-    if (!String(input).includes('api.resend.com')) throw new Error('Proveedor inesperado');
+  const sentBodies: { subject?: string; text?: string }[] = [];
+  globalThis.fetch = async (input, init) => {
+    if (!String(input).includes('api.resend.com')) return originalFetch(input, init);
     calls++;
+    sentBodies.push(JSON.parse(String(init?.body)));
     if (fail) throw new Error('Respuesta perdida');
     return Response.json({ id: 'provider-message' });
   };
   try {
     const { queueAutomations, processDue } = await import('@/lib/crm/automations');
-    const { processCampaignSends } = await import('@/lib/crm/campaigns');
-    const { resolveDeliveryReview } = await import('@/lib/crm/actions');
+    const { processCampaignSends, queueCampaign } = await import('@/lib/crm/campaigns');
+    const { resolveDeliveryReview, saveCampaign } = await import('@/lib/crm/actions');
     await sql`INSERT INTO contacts (id, name, email) VALUES ('queue-contact', 'Prueba', 'queue@example.test')`;
     const steps = JSON.stringify([{ kind: 'email', detail: 'Uno' }, { kind: 'espera', detail: '1 minuto' }, { kind: 'email', detail: 'Dos' }]);
     await sql`INSERT INTO automations (id, name, status, steps) VALUES ('queue-flow', 'Prueba', 'activa', ${steps})`;
     await Promise.all(Array.from({ length: 5 }, () => queueAutomations('queue-contact')));
     let [job] = await sql`SELECT id, step_index FROM automation_jobs WHERE automation_id = 'queue-flow'`;
     assert.equal(job.step_index, 0);
+    await sql`UPDATE automations SET name = 'Nombre cambiado', steps = '[]' WHERE id = 'queue-flow'`;
     await Promise.all([processDue(), processDue()]);
     assert.equal(calls, 1);
+    assert.equal(sentBodies[0].subject, 'Prueba');
+    assert.match(sentBodies[0].text || '', /Uno/);
     [job] = await sql`SELECT id, step_index, done_at FROM automation_jobs WHERE automation_id = 'queue-flow'`;
     assert.equal(job.step_index, 2);
     assert.equal(job.done_at, null);
@@ -40,6 +45,7 @@ async function main() {
     await sql`UPDATE automation_jobs SET run_at = now() - interval '1 second' WHERE id = ${job.id}`;
     fail = true;
     await processDue();
+    assert.match(sentBodies[1].text || '', /Dos/);
     [job] = await sql`SELECT id, step_index, delivery_state FROM automation_jobs WHERE automation_id = 'queue-flow'`;
     assert.equal(job.step_index, 2);
     assert.equal(job.delivery_state, 'revision');
@@ -71,6 +77,7 @@ async function main() {
     assert.equal(audit.count, 1);
 
     fail = false;
+    await sql`UPDATE automations SET steps = ${steps} WHERE id = 'queue-flow'`;
     await sql`INSERT INTO automation_jobs (id, automation_id, contact_id, step_index, run_at, delivery_state) VALUES ('retry-job', 'queue-flow', 'queue-contact', 0, now(), 'revision')`;
     await sql`INSERT INTO automation_deliveries (job_id, step_index, channel, recipient, status) VALUES ('retry-job', 0, 'email', 'queue@example.test', 'revision')`;
     resolution.set('id', 'retry-job');
@@ -80,6 +87,7 @@ async function main() {
     const [retryDelivery] = await sql`SELECT status FROM automation_deliveries WHERE job_id = 'retry-job'`;
     assert.equal(retryDelivery.status, 'enviado');
     await sql`INSERT INTO campaigns (id, name, channel, kind, status, body) VALUES ('queue-campaign', 'Prueba', 'email', 'regular', 'enviada', 'Hola')`;
+    await sql`INSERT INTO subscribers (id, name, email) VALUES ('sub-one', 'Uno', 'one@example.test'), ('sub-two', 'Dos', 'two@example.test'), ('sub-stale', 'Anterior', 'stale@example.test')`;
     await sql`INSERT INTO campaign_sends (id, campaign_id, channel, recipient) VALUES ('campaign-one', 'queue-campaign', 'email', 'one@example.test'), ('campaign-two', 'queue-campaign', 'email', 'two@example.test')`;
     await Promise.all([processCampaignSends(2), processCampaignSends(2)]);
     assert.equal(calls, 3 + 2);
@@ -98,6 +106,44 @@ async function main() {
     const [retried] = await sql`SELECT status FROM campaign_sends WHERE id = 'campaign-stale'`;
     assert.equal(retried.status, 'enviado');
     assert.equal(calls, 6);
+    await sql`UPDATE subscribers SET status = 'unsubscribed' WHERE id IN ('sub-one', 'sub-two', 'sub-stale')`;
+    await sql`INSERT INTO campaigns (id, name, channel, kind, status, body) VALUES ('optout-campaign', 'Baja', 'email', 'regular', 'enviada', 'Hola')`;
+    await sql`INSERT INTO campaign_sends (id, campaign_id, channel, recipient) VALUES ('optout-send', 'optout-campaign', 'email', 'one@example.test')`;
+    const omitted = await processCampaignSends();
+    assert.equal(omitted.skipped, 1);
+    assert.equal(calls, 6);
+    await sql`INSERT INTO campaigns (id, name, channel, kind, status) VALUES ('snapshot-campaign', 'Inicial', 'email', 'regular', 'borrador')`;
+    await sql`INSERT INTO subscribers (id, name, email) VALUES ('snapshot-one', 'Uno', 'snapshot-one@example.test'), ('snapshot-two', 'Dos', 'snapshot-two@example.test')`;
+    const drafts = [
+      { name: 'Campaña A', kind: 'regular', subject: 'Asunto A', body: 'Contenido A' },
+      { name: 'Campaña B', kind: 'regular', subject: 'Asunto B', body: 'Contenido B' },
+    ];
+    const queued = await Promise.all(drafts.map((draft) => queueCampaign('snapshot-campaign', 'email', draft)));
+    assert.equal(queued.filter((result) => result.ready).length, 1);
+    assert.equal(queued.filter((result) => result.reason === 'bloqueada').length, 1);
+    const winner = drafts[queued.findIndex((result) => result.ready)];
+    await sql`INSERT INTO subscribers (id, name, email, created_at) VALUES ('snapshot-late', 'Tarde', 'late@example.test', now() + interval '1 minute')`;
+    const repeated = await queueCampaign('snapshot-campaign', 'email', winner);
+    assert.equal(repeated.queued, 2);
+    const editedCampaign = new FormData();
+    for (const [key, value] of Object.entries({ id: 'snapshot-campaign', name: winner.name, kind: winner.kind,
+      channel: 'email', status: 'enviada', subject: 'Otro asunto', body: winner.body })) editedCampaign.set(key, value);
+    await assert.rejects(saveCampaign(editedCampaign), (error: unknown) => Boolean(error && typeof error === 'object' && 'digest' in error));
+    await sql`UPDATE campaigns SET name = 'Nombre editado', subject = 'Asunto editado', body = 'Contenido editado' WHERE id = 'snapshot-campaign'`;
+    await processCampaignSends();
+    assert.equal(calls, 8);
+    assert.ok(sentBodies.slice(-2).every((body) => body.subject === winner.subject && body.text?.includes(winner.body)));
+    await sql`INSERT INTO campaigns (id, name, channel, kind, status) VALUES ('action-campaign', 'Borrador', 'email', 'regular', 'borrador')`;
+    const campaignForm = new FormData();
+    for (const [key, value] of Object.entries({ id: 'action-campaign', name: 'Campaña final', kind: 'regular', channel: 'email',
+      status: 'enviada', subject: 'Asunto final', body: 'Mensaje final' })) campaignForm.set(key, value);
+    await saveCampaign(campaignForm);
+    const [savedCampaign] = await sql`SELECT status, sent_at, dispatch_subject, audience FROM campaigns WHERE id = 'action-campaign'`;
+    assert.equal(savedCampaign.status, 'enviada');
+    assert.ok(savedCampaign.sent_at);
+    assert.equal(savedCampaign.dispatch_subject, 'Asunto final');
+    assert.equal(Number(savedCampaign.audience), 2);
+    assert.equal(calls, 10);
     delete process.env.STRIPE_SECRET_KEY;
     const { nightlyReconcile } = await import('@/lib/valux/reconcile');
     const date = new Date('2026-11-28T12:00:00.000Z');

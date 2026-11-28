@@ -14,8 +14,8 @@ import { courseAccessPaused } from '@/lib/crm/course-access-requests';
 import { challengeProgress, getChallenge } from './challenges';
 import { applyCoupon, cleanCode } from './coupons';
 import { computePayouts, ensurePerson, grantAccess, revokeSales, subscriptionCanceled, type GrantKind } from './fulfill';
-import { periodYm, slugify } from './money';
-import { cancelPaypalSubscription, paypalConfigured, readPaypalPayout, readPaypalSubscription, sendPaypalPayout } from './paypal';
+import { periodYm, slugify, USD_HNL_RATE } from './money';
+import { cancelPaypalSubscription, paypalAccountFingerprint, paypalConfigured, readPaypalPayout, readPaypalSubscription, sendPaypalPayout } from './paypal';
 import { bankDetails, createTransfer } from './transfers';
 import { academiaPersonId, clearAcademiaPerson, setAcademiaPerson } from './session';
 import { startLogin, verifyLoginCode, verifyLoginLink } from './login';
@@ -735,15 +735,22 @@ export async function markPayout(formData: FormData) {
   }
 
   // Reservar la fila también impide que un recálculo cambie el importe durante el envío.
+  const token = crypto.randomUUID();
+  const mode = process.env.PAYPAL_MODE === 'live' ? 'live' : 'sandbox';
   const rows = await sql`
     UPDATE valux_payouts y SET status = 'en revisión',
+      paypal_receiver = TRIM(p.paypal_email), paypal_usd_cents = ROUND(y.amount_cents::numeric / ${USD_HNL_RATE})::integer,
+      paypal_mode = ${mode}, paypal_account_fingerprint = ${paypalAccountFingerprint()}, paypal_started_at = now(),
+      paypal_lock_token = ${token}, paypal_lock_until = now() + interval '5 minutes',
       notes = 'Envío iniciado. Comprueba el resultado en PayPal antes de volver a pagar.'
     FROM valux_people p
     WHERE y.id = ${id} AND y.seller_id = p.id AND y.status = 'pendiente'
-      AND y.amount_cents > 0 AND NULLIF(TRIM(p.paypal_email), '') IS NOT NULL
-    RETURNING y.amount_cents, p.paypal_email
+      AND y.paypal_started_at IS NULL AND y.paypal_batch_id IS NULL
+      AND y.amount_cents > 0 AND ROUND(y.amount_cents::numeric / ${USD_HNL_RATE}) > 0
+      AND NULLIF(TRIM(p.paypal_email), '') IS NOT NULL
+    RETURNING y.paypal_receiver, y.paypal_usd_cents, y.paypal_batch_id
   `;
-  const entry = rows[0] as { amount_cents: unknown; paypal_email: string } | undefined;
+  const entry = rows[0] as { paypal_receiver: string; paypal_usd_cents: number; paypal_batch_id: string | null } | undefined;
   if (!entry) {
     await sql`UPDATE valux_payouts y SET notes = 'Falta el correo de PayPal del vendedor.' FROM valux_people p
       WHERE y.id = ${id} AND y.seller_id = p.id AND y.status = 'pendiente'
@@ -751,12 +758,46 @@ export async function markPayout(formData: FormData) {
     refresh();
     return;
   }
-  const sent = await sendPaypalPayout({ payoutId: id, email: entry.paypal_email.trim(), amountCents: Number(entry.amount_cents) });
-  // Una respuesta HTTP exitosa solo confirma que PayPal recibió el lote; no que el pago se completó.
-  const note = sent
-    ? `PayPal recibió la solicitud para ${entry.paypal_email.trim()}. Comprueba el estado del pago con la referencia ${id}.`
-    : `Resultado incierto para ${entry.paypal_email.trim()}. Comprueba la referencia ${id} en PayPal antes de volver a pagar.`;
-  await sql`UPDATE valux_payouts SET notes = ${note} WHERE id = ${id} AND status = 'en revisión'`;
+  await resolvePaypalPayout(id, token, entry);
+  refresh();
+}
+
+async function resolvePaypalPayout(id: string, token: string, entry: { paypal_receiver: string; paypal_usd_cents: number; paypal_batch_id: string | null }) {
+  const sql = await crm();
+  const batchId = entry.paypal_batch_id || (await sendPaypalPayout({ payoutId: id, email: entry.paypal_receiver, usdCents: Number(entry.paypal_usd_cents) })).batchId;
+  let status = '';
+  if (batchId) {
+    try { status = await readPaypalPayout(batchId, id); } catch { /* El lote puede no estar disponible todavía. */ }
+  }
+  const note = status === 'SUCCESS' ? `PayPal confirmó el pago. Lote ${batchId}.`
+    : batchId ? `Lote ${batchId}; estado PayPal: ${status || 'sin confirmar'}. Comprueba el pago antes de volver a pagar.`
+      : `Resultado incierto para ${entry.paypal_receiver}. Comprueba la referencia ${id} en PayPal antes de volver a pagar.`;
+  await sql`
+    UPDATE valux_payouts SET paypal_batch_id = COALESCE(NULLIF(${batchId}, ''), paypal_batch_id),
+      status = CASE WHEN ${status} = 'SUCCESS' THEN 'transferida' ELSE status END,
+      transferred_at = CASE WHEN ${status} = 'SUCCESS' THEN now() ELSE transferred_at END,
+      notes = ${note}, paypal_lock_token = NULL, paypal_lock_until = NULL
+    WHERE id = ${id} AND status = 'en revisión' AND paypal_lock_token = ${token}
+  `;
+}
+
+export async function recoverPaypalPayout(formData: FormData) {
+  await requireDashboard('finanzas');
+  const id = field(formData, 'id');
+  if (!id || !paypalConfigured()) return;
+  const token = crypto.randomUUID();
+  const mode = process.env.PAYPAL_MODE === 'live' ? 'live' : 'sandbox';
+  const sql = await crm();
+  const rows = await sql`
+    UPDATE valux_payouts SET paypal_lock_token = ${token}, paypal_lock_until = now() + interval '5 minutes'
+    WHERE id = ${id} AND status = 'en revisión' AND paypal_receiver IS NOT NULL AND paypal_usd_cents > 0
+      AND paypal_mode = ${mode} AND paypal_account_fingerprint = ${paypalAccountFingerprint()}
+      AND (paypal_lock_until IS NULL OR paypal_lock_until < now())
+      AND (paypal_batch_id IS NOT NULL OR paypal_started_at > now() - interval '29 days')
+    RETURNING paypal_receiver, paypal_usd_cents, paypal_batch_id
+  `;
+  const entry = rows[0] as { paypal_receiver: string; paypal_usd_cents: number; paypal_batch_id: string | null } | undefined;
+  if (entry) await resolvePaypalPayout(id, token, entry);
   refresh();
 }
 
@@ -769,10 +810,10 @@ export async function reconcilePayout(formData: FormData) {
   try {
     const status = await readPaypalPayout(batchId, id);
     if (status === 'SUCCESS') {
-      await sql`UPDATE valux_payouts SET status = 'transferida', transferred_at = now(),
+      await sql`UPDATE valux_payouts SET status = 'transferida', transferred_at = now(), paypal_batch_id = ${batchId},
         notes = ${`PayPal confirmó el pago. Lote ${batchId}.`} WHERE id = ${id} AND status = 'en revisión'`;
     } else {
-      await sql`UPDATE valux_payouts SET notes = ${`Estado PayPal: ${status}. Lote ${batchId}; revisa el resultado antes de volver a pagar.`}
+      await sql`UPDATE valux_payouts SET paypal_batch_id = ${batchId}, notes = ${`Estado PayPal: ${status}. Lote ${batchId}; revisa el resultado antes de volver a pagar.`}
         WHERE id = ${id} AND status = 'en revisión'`;
     }
   } catch {

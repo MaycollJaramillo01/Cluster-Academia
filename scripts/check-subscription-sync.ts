@@ -20,12 +20,12 @@ async function main() {
   let gate: Promise<void> | null = null;
   let notifyStarted: (() => void) | null = null;
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (input) => {
+  globalThis.fetch = async (input, init) => {
     const url = String(input);
     if (url.includes('/oauth2/token')) return Response.json({ access_token: 'test' });
     if (url.includes('/notifications/verify-webhook-signature')) return Response.json({ verification_status: 'SUCCESS' });
     if (url.endsWith('/v1/billing/subscriptions/I-SYNC')) return Response.json({ status: paypalStatus });
-    if (!url.endsWith('/subscriptions/sub-sync')) throw new Error('Petición inesperada');
+    if (!url.endsWith('/subscriptions/sub-sync')) return originalFetch(input, init);
     if (fail) return Response.json({ error: 'unavailable' }, { status: 503 });
     if (gate) { notifyStarted?.(); await gate; }
     return Response.json({ status, cancel_at_period_end: cancel, cancel_at: cancelAt, current_period_end: Math.floor(Date.now() / 1000) + 86400 });

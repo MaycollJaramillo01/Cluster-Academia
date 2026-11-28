@@ -1,4 +1,5 @@
 // Ejecuta las pruebas del LMS en un esquema desechable. Nunca usa las tablas públicas.
+/* eslint-disable @typescript-eslint/no-require-imports */
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
@@ -29,15 +30,24 @@ if (process.env.LMS_TEST_SCHEMA) {
 } else {
   (async () => {
     const raw = neon(process.env.DATABASE_URL);
-    const schema = 'lms_test_' + require('node:crypto').randomBytes(8).toString('hex');
-    await raw.query(`CREATE SCHEMA ${schema}`);
-    try {
-      const source = fs.readFileSync('src/lib/crm/db.ts', 'utf8');
-      const start = source.indexOf('const STATEMENTS = ') + 'const STATEMENTS = '.length;
-      const statements = new Function('return ' + source.slice(start, source.indexOf('\n];', start) + 2))();
-      await raw.transaction([raw`SELECT set_config('search_path', ${schema}, true)`, ...statements.map((s) => raw.query(s))]);
-      const tests = process.argv.slice(2);
-      for (const test of tests.length ? tests : ['check-academia.ts', 'check-lms-cierre.ts', 'check-seguimiento.ts', 'check-misiones-equipo.ts', 'check-lms-security.ts', 'check-academia-catalog.ts', 'check-academia-currency.ts', 'check-lms-access-delivery.ts', 'check-lms-authoring.ts', 'check-lms-student.ts', 'check-lms-certificates.ts', 'check-lms-published-course.ts', 'check-crm-ingest.ts', 'check-finance-regressions.ts']) {
+    const source = fs.readFileSync('src/lib/crm/db.ts', 'utf8');
+    const start = source.indexOf('const STATEMENTS = ') + 'const STATEMENTS = '.length;
+    const statements = new Function('return ' + source.slice(start, source.indexOf('\n];', start) + 2))();
+    const selected = process.argv.slice(2);
+    const tests = selected.length ? selected : [
+      'check-academia.ts', 'check-lms-cierre.ts', 'check-seguimiento.ts', 'check-misiones-equipo.ts',
+      'check-lms-security.ts', 'check-academia-catalog.ts', 'check-academia-currency.ts',
+      'check-lms-access-delivery.ts', 'check-lms-authoring.ts', 'check-lms-student.ts',
+      'check-lms-certificates.ts', 'check-lms-published-course.ts', 'check-crm-ingest.ts',
+      'check-finance-regressions.ts', 'check-security-regressions.ts', 'check-careers-security.ts',
+      'check-careers-persistence.ts', 'check-delivery-queues.ts', 'check-phase4-regressions.ts',
+      'check-subscription-sync.ts',
+    ];
+    for (const test of tests) {
+      const schema = 'lms_test_' + require('node:crypto').randomBytes(8).toString('hex');
+      await raw.query(`CREATE SCHEMA ${schema}`);
+      try {
+        await raw.transaction([raw`SELECT set_config('search_path', ${schema}, true)`, ...statements.map((s) => raw.query(s))]);
         console.log(`\nPrueba aislada: ${test}`);
         const code = await new Promise((resolve) => {
           const child = spawn(process.execPath, ['--import', 'tsx', '--require', __filename, path.resolve('scripts', test)], {
@@ -47,10 +57,10 @@ if (process.env.LMS_TEST_SCHEMA) {
           child.on('error', () => resolve(1));
         });
         if (code !== 0) { process.exitCode = 1; break; }
+      } finally {
+        await raw.query(`DROP SCHEMA ${schema} CASCADE`);
+        console.log('Esquema de prueba eliminado');
       }
-    } finally {
-      await raw.query(`DROP SCHEMA ${schema} CASCADE`);
-      console.log('Esquema de prueba eliminado');
     }
   })().catch((error) => { console.error(error.message); process.exitCode = 1; });
 }

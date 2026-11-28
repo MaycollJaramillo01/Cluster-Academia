@@ -431,13 +431,18 @@ export async function saveCampaign(formData: FormData) {
   const channel = field(formData, 'channel') === 'mensaje' ? 'mensaje' : 'email';
   const kind = field(formData, 'kind') === 'ab' ? 'ab' : 'regular';
   const sql = await crm();
-  const previous = await sql`SELECT sent_at FROM campaigns WHERE id = ${id}`;
-  const alreadySent = Boolean((previous[0] as { sent_at?: unknown } | undefined)?.sent_at);
+  const previous = await sql`SELECT sent_at, dispatch_started_at, dispatch_name, dispatch_channel, dispatch_kind, dispatch_subject, dispatch_body FROM campaigns WHERE id = ${id}`;
+  const saved = previous[0] as { sent_at?: unknown; dispatch_started_at?: unknown; dispatch_name?: string; dispatch_channel?: string;
+    dispatch_kind?: string; dispatch_subject?: string | null; dispatch_body?: string | null } | undefined;
+  if (!saved) return;
+  const alreadySent = Boolean(saved.sent_at);
+  if (saved.dispatch_started_at && (saved.dispatch_name !== name || saved.dispatch_channel !== channel || saved.dispatch_kind !== kind ||
+      saved.dispatch_subject !== (field(formData, 'subject') || null) || saved.dispatch_body !== (field(formData, 'body') || null))) {
+    redirect(`/dashboard/mensajes/campanas/${id}?error=bloqueada`);
+  }
   let sent = 0;
   if (status === 'enviada' && !alreadySent) {
-    // El lote lee asunto y cuerpo de la fila: se guardan antes de encolar.
-    await sql`UPDATE campaigns SET subject = ${field(formData, 'subject') || name}, body = ${field(formData, 'body') || null} WHERE id = ${id}`;
-    const queued = await queueCampaign(id, channel);
+    const queued = await queueCampaign(id, channel, { name, kind, subject: field(formData, 'subject') || name, body: field(formData, 'body') || null });
     if (!queued.ready) redirect(`/dashboard/mensajes/campanas/${id}?error=${queued.reason}`);
     const first = await processCampaignSends(40, id);
     if (queued.queued > 0 && first.sent === 0) {
@@ -449,12 +454,12 @@ export async function saveCampaign(formData: FormData) {
   }
   await sql`
     UPDATE campaigns SET
-      name = ${name},
-      channel = ${channel},
-      kind = ${kind},
-      subject = ${field(formData, 'subject') || null},
-      body = ${field(formData, 'body') || null},
-      status = ${status},
+      name = CASE WHEN dispatch_started_at IS NULL THEN ${name} ELSE dispatch_name END,
+      channel = CASE WHEN dispatch_started_at IS NULL THEN ${channel} ELSE dispatch_channel END,
+      kind = CASE WHEN dispatch_started_at IS NULL THEN ${kind} ELSE dispatch_kind END,
+      subject = CASE WHEN dispatch_started_at IS NULL THEN ${field(formData, 'subject') || null} ELSE dispatch_subject END,
+      body = CASE WHEN dispatch_started_at IS NULL THEN ${field(formData, 'body') || null} ELSE dispatch_body END,
+      status = CASE WHEN dispatch_started_at IS NULL THEN ${status} ELSE 'enviada' END,
       audience = CASE WHEN ${status} = 'enviada' AND sent_at IS NULL THEN ${sent} ELSE audience END,
       sent_at = CASE WHEN ${status} = 'enviada' AND sent_at IS NULL THEN now() ELSE sent_at END
     WHERE id = ${id}

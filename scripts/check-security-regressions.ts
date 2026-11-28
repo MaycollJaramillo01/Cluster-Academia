@@ -80,9 +80,11 @@ async function main() {
     headers: { 'svix-id': 'event-test', 'svix-timestamp': stamp, 'svix-signature': `v1,${signature}` } });
   try {
     const { POST } = await import('@/app/api/crm/correo/route');
-    globalThis.fetch = async () => new Response('', { status: 503 });
+    globalThis.fetch = async (input, init) => String(input).includes('api.resend.com/emails/receiving/')
+      ? new Response('', { status: 503 }) : originalFetch(input, init);
     assert.equal((await POST(request())).status, 500);
-    globalThis.fetch = async () => Response.json({ text: 'Cuerpo recuperado' });
+    globalThis.fetch = async (input, init) => String(input).includes('api.resend.com/emails/receiving/')
+      ? Response.json({ text: 'Cuerpo recuperado' }) : originalFetch(input, init);
     assert.equal((await POST(request())).status, 200);
     assert.equal((await POST(request())).status, 200);
     const received = await sql`SELECT body FROM messages WHERE provider_id = 'incoming-test'`;

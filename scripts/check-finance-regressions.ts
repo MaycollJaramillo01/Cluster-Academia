@@ -23,6 +23,8 @@ async function main() {
   let paypalAmount = '100.00';
   let payoutCalls = 0;
   let payoutStatus = 'PENDING';
+  let payoutBehavior: 'normal' | 'lost' | 'duplicate' | 'hostile' = 'normal';
+  const payoutRequests: { sender_batch_header: { sender_batch_id: string }; items: { receiver: string; amount: { value: string } }[] }[] = [];
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (input, init) => {
     const url = String(input);
@@ -30,11 +32,19 @@ async function main() {
     if (url.includes('/notifications/verify-webhook-signature')) return Response.json({ verification_status: 'SUCCESS' });
     if (url.endsWith('/v1/payments/payouts')) {
       payoutCalls++;
-      return Response.json({ batch_header: { batch_status: 'PENDING' } });
+      payoutRequests.push(JSON.parse(String(init?.body)));
+      if (payoutBehavior === 'lost') throw new Error('Respuesta perdida');
+      if (payoutBehavior === 'duplicate') return Response.json({ links: [{ href: 'https://api-m.sandbox.paypal.com/v1/payments/payouts/batch-uncertain' }] }, { status: 400 });
+      if (payoutBehavior === 'hostile') return Response.json({ links: [{ href: 'https://untrusted.example/v1/payments/payouts/batch-uncertain' }] }, { status: 400 });
+      return Response.json({ batch_header: { batch_status: 'PENDING', payout_batch_id: 'batch-test' } });
     }
     if (url.endsWith('/v1/payments/payouts/batch-test')) return Response.json({
       batch_header: { sender_batch_header: { sender_batch_id: 'finance-payout' } },
       items: [{ transaction_status: payoutStatus, payout_item: { sender_item_id: 'finance-payout' } }],
+    });
+    if (url.endsWith('/v1/payments/payouts/batch-uncertain')) return Response.json({
+      batch_header: { sender_batch_header: { sender_batch_id: 'finance-uncertain' } },
+      items: [{ transaction_status: 'SUCCESS', payout_item: { sender_item_id: 'finance-uncertain' } }],
     });
     if (url.endsWith('/v1/billing/subscriptions/I-FINANCE')) return Response.json({ status: 'CANCELLED' });
     if (url.endsWith('/v2/checkout/orders') && init?.method === 'POST') {
@@ -57,7 +67,7 @@ async function main() {
     }
     if (url.includes('api.stripe.com')) return Response.json({ error: 'unavailable' }, { status: 503 });
     if (url.includes('api.resend.com')) return Response.json({ id: 'test' });
-    throw new Error(`Petición inesperada en la prueba: ${url}`);
+    return originalFetch(input, init);
   };
 
   try {
@@ -66,7 +76,7 @@ async function main() {
     const { POST } = await import('@/app/api/academia/stripe/route');
     const paypalWebhook = await import('@/app/api/academia/paypal/route');
     const { grantAccess } = await import('@/lib/valux/fulfill');
-    const { setSubscriptionStatus, markPayout, reconcilePayout } = await import('@/lib/valux/actions');
+    const { setSubscriptionStatus, markPayout, reconcilePayout, recoverPaypalPayout } = await import('@/lib/valux/actions');
 
     await createPaypalOrder({ amountCents: 10000, currency: 'USD', description: 'Prueba', returnUrl: 'https://example.test', cancelUrl: 'https://example.test' });
     assert.equal(createdAmount, '100.00');
@@ -150,6 +160,51 @@ async function main() {
     await reconcilePayout(payoutForm);
     const [paidPayout] = await sql`SELECT status FROM valux_payouts WHERE id = 'finance-payout'`;
     assert.equal(paidPayout.status, 'transferida');
+    await sql`INSERT INTO valux_payouts (id, seller_id, period_ym, amount_cents, status, due_at) VALUES ('finance-uncertain', 'finance-teacher', '2026-02', 27000, 'pendiente', now())`;
+    payoutForm.set('id', 'finance-uncertain');
+    payoutBehavior = 'lost';
+    await markPayout(payoutForm);
+    assert.equal(payoutCalls, 2);
+    await sql`UPDATE valux_people SET paypal_email = 'changed@example.test' WHERE id = 'finance-teacher'`;
+    const { listPayouts } = await import('@/lib/valux/data');
+    const displayed = (await listPayouts()).find((item) => item.id === 'finance-uncertain');
+    assert.equal(displayed?.paypal_email, 'seller@example.test');
+    assert.equal(displayed?.paypal_recoverable, true);
+    Object.assign(globalThis, { React: await import('react') });
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { default: LiquidacionesPage } = await import('@/app/dashboard/(panel)/cursos/liquidaciones/page');
+    const payoutPage = renderToStaticMarkup(await LiquidacionesPage());
+    assert.match(payoutPage, /Recuperar solicitud original/);
+    payoutBehavior = 'duplicate';
+    process.env.PAYPAL_MODE = 'live';
+    await recoverPaypalPayout(payoutForm);
+    assert.equal(payoutCalls, 2);
+    process.env.PAYPAL_MODE = 'sandbox';
+    process.env.PAYPAL_CLIENT_ID = 'different-account';
+    await recoverPaypalPayout(payoutForm);
+    assert.equal(payoutCalls, 2);
+    process.env.PAYPAL_CLIENT_ID = 'test';
+    await Promise.all([recoverPaypalPayout(payoutForm), recoverPaypalPayout(payoutForm)]);
+    assert.equal(payoutCalls, 3);
+    assert.deepEqual(payoutRequests[1], payoutRequests[2]);
+    assert.equal(payoutRequests[2].items[0].receiver, 'seller@example.test');
+    assert.equal(payoutRequests[2].items[0].amount.value, '10.00');
+    const [recovered] = await sql`SELECT status, paypal_batch_id FROM valux_payouts WHERE id = 'finance-uncertain'`;
+    assert.equal(recovered.status, 'transferida');
+    assert.equal(recovered.paypal_batch_id, 'batch-uncertain');
+    await sql`INSERT INTO valux_payouts (id, seller_id, period_ym, amount_cents, status, due_at) VALUES ('finance-expired', 'finance-teacher', '2026-03', 27000, 'pendiente', now())`;
+    payoutForm.set('id', 'finance-expired');
+    payoutBehavior = 'lost';
+    await markPayout(payoutForm);
+    await sql`UPDATE valux_payouts SET paypal_started_at = now() - interval '30 days' WHERE id = 'finance-expired'`;
+    await recoverPaypalPayout(payoutForm);
+    assert.equal(payoutCalls, 4);
+    await sql`UPDATE valux_payouts SET paypal_started_at = now() WHERE id = 'finance-expired'`;
+    payoutBehavior = 'hostile';
+    await recoverPaypalPayout(payoutForm);
+    const [unverified] = await sql`SELECT status, paypal_batch_id FROM valux_payouts WHERE id = 'finance-expired'`;
+    assert.equal(unverified.status, 'en revisión');
+    assert.equal(unverified.paypal_batch_id, null);
 
     await sql`INSERT INTO valux_subscriptions (id, person_id, status, current_period_end, gateway_id) VALUES ('finance-sub', 'finance-teacher', 'activa', now() + interval '1 month', 'sub_finance')`;
     const form = new FormData();

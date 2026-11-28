@@ -108,6 +108,12 @@ const STATEMENTS = [
     sent_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
   )`,
+  `ALTER TABLE campaigns ADD COLUMN IF NOT EXISTS dispatch_started_at TIMESTAMPTZ`,
+  `ALTER TABLE campaigns ADD COLUMN IF NOT EXISTS dispatch_channel TEXT`,
+  `ALTER TABLE campaigns ADD COLUMN IF NOT EXISTS dispatch_name TEXT`,
+  `ALTER TABLE campaigns ADD COLUMN IF NOT EXISTS dispatch_kind TEXT`,
+  `ALTER TABLE campaigns ADD COLUMN IF NOT EXISTS dispatch_subject TEXT`,
+  `ALTER TABLE campaigns ADD COLUMN IF NOT EXISTS dispatch_body TEXT`,
   `CREATE TABLE IF NOT EXISTS automations (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
@@ -492,6 +498,9 @@ const STATEMENTS = [
     UNIQUE (campaign_id, recipient)
   )`,
   `CREATE INDEX IF NOT EXISTS campaign_sends_pending_idx ON campaign_sends (status) WHERE status IN ('pendiente', 'enviando')`,
+  `UPDATE campaigns c SET dispatch_started_at = now(), dispatch_channel = c.channel,
+    dispatch_name = c.name, dispatch_kind = c.kind, dispatch_subject = c.subject, dispatch_body = c.body
+    WHERE c.dispatch_started_at IS NULL AND EXISTS (SELECT 1 FROM campaign_sends s WHERE s.campaign_id = c.id)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS valux_subscriptions_gateway_idx ON valux_subscriptions (gateway_id)`,
   `ALTER TABLE valux_subscriptions ADD COLUMN IF NOT EXISTS sync_token TEXT`,
   `ALTER TABLE valux_subscriptions ADD COLUMN IF NOT EXISTS sync_locked_until TIMESTAMPTZ`,
@@ -512,6 +521,10 @@ const STATEMENTS = [
   `ALTER TABLE automation_jobs ADD COLUMN IF NOT EXISTS locked_until TIMESTAMPTZ`,
   `ALTER TABLE automation_jobs ADD COLUMN IF NOT EXISTS delivery_state TEXT NOT NULL DEFAULT 'pendiente'`,
   `ALTER TABLE automation_jobs ADD COLUMN IF NOT EXISTS last_error TEXT`,
+  `ALTER TABLE automation_jobs ADD COLUMN IF NOT EXISTS steps_snapshot TEXT`,
+  `ALTER TABLE automation_jobs ADD COLUMN IF NOT EXISTS name_snapshot TEXT`,
+  `UPDATE automation_jobs j SET steps_snapshot = a.steps, name_snapshot = a.name
+    FROM automations a WHERE j.automation_id = a.id AND j.done_at IS NULL AND j.steps_snapshot IS NULL`,
   `CREATE TABLE IF NOT EXISTS automation_deliveries (
     job_id TEXT NOT NULL,
     step_index INTEGER NOT NULL,
@@ -606,6 +619,14 @@ const STATEMENTS = [
   `ALTER TABLE valux_payouts ADD COLUMN IF NOT EXISTS detail TEXT`,
   // Saldo negativo (reembolsos mayores que lo ganado) que se descuenta el mes siguiente.
   `ALTER TABLE valux_payouts ADD COLUMN IF NOT EXISTS carry_cents INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE valux_payouts ADD COLUMN IF NOT EXISTS paypal_receiver TEXT`,
+  `ALTER TABLE valux_payouts ADD COLUMN IF NOT EXISTS paypal_usd_cents INTEGER`,
+  `ALTER TABLE valux_payouts ADD COLUMN IF NOT EXISTS paypal_mode TEXT`,
+  `ALTER TABLE valux_payouts ADD COLUMN IF NOT EXISTS paypal_account_fingerprint TEXT`,
+  `ALTER TABLE valux_payouts ADD COLUMN IF NOT EXISTS paypal_started_at TIMESTAMPTZ`,
+  `ALTER TABLE valux_payouts ADD COLUMN IF NOT EXISTS paypal_batch_id TEXT`,
+  `ALTER TABLE valux_payouts ADD COLUMN IF NOT EXISTS paypal_lock_token TEXT`,
+  `ALTER TABLE valux_payouts ADD COLUMN IF NOT EXISTS paypal_lock_until TIMESTAMPTZ`,
   `ALTER TABLE messages ADD COLUMN IF NOT EXISTS provider_id TEXT`,
   `CREATE UNIQUE INDEX IF NOT EXISTS messages_inbound_provider_id ON messages (channel, provider_id) WHERE provider_id IS NOT NULL`,
   `CREATE TABLE IF NOT EXISTS crm_password_attempts (

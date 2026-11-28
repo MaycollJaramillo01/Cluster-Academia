@@ -18,7 +18,8 @@ export default async function CampaignPage({
   const errors: Record<string, string> = {
     correo: 'Falta RESEND_API_KEY para enviar el correo.',
     canal: 'Faltan las claves de WhatsApp o de Twilio para ese canal.',
-    envio: 'El canal respondió, pero no aceptó ningún envío.',
+    envio: 'No se confirmó ningún envío. Revisa los mensajes pendientes antes de reintentar.',
+    bloqueada: 'La campaña ya comenzó a enviarse con otro contenido o canal. Crea una campaña nueva para cambiarlo.',
   };
 
   return (
@@ -52,7 +53,7 @@ export default async function CampaignPage({
           <Field label="Asunto"><input className={fieldClass} name="subject" defaultValue={campaign.subject || ''} /></Field>
           <Field label="Mensaje"><textarea className={fieldClass} name="body" rows={6} defaultValue={campaign.body || ''} /></Field>
           <p className="text-xs text-black/45">
-            Marcar enviada manda el correo a los {subscribers} suscriptores activos, hasta 200 por vez. SMS y WhatsApp salen a los contactos con teléfono cuando esas claves están cargadas.
+            Marcar enviada encola el correo para los {subscribers} suscriptores activos. El contenido y el canal quedan fijados al iniciar el envío. SMS y WhatsApp salen a los contactos con teléfono cuando esas claves están cargadas.
           </p>
           <button className={btn} type="submit">Guardar</button>
         </form>

@@ -1,6 +1,6 @@
 import { HStack } from '@astryxdesign/core/HStack';
 import { VStack } from '@astryxdesign/core/VStack';
-import { buildPayouts, markPayout, reconcilePayout, saveContract } from '@/lib/valux/actions';
+import { buildPayouts, markPayout, reconcilePayout, recoverPaypalPayout, saveContract } from '@/lib/valux/actions';
 import { formatDate } from '@/lib/crm/format';
 import { academyMoney as money } from '@/lib/valux/money';
 import { periodYm } from '@/lib/valux/money';
@@ -47,8 +47,15 @@ export default async function LiquidacionesPage() {
                   {item.status === 'en revisión' && paypal ? (
                     <form action={reconcilePayout} className="flex flex-wrap items-end gap-2">
                       <input type="hidden" name="id" value={item.id} />
-                      <Field label="Identificador del lote de PayPal"><input className={fieldClass} name="batch_id" required maxLength={100} /></Field>
+                      <Field label="Identificador del lote de PayPal"><input className={fieldClass} name="batch_id" defaultValue={item.paypal_batch_id} required maxLength={100} /></Field>
                       <button className={btnSmall} type="submit">Comprobar pago</button>
+                    </form>
+                  ) : null}
+                  {item.status === 'en revisión' && paypal && item.paypal_recoverable ? (
+                    <form action={recoverPaypalPayout}>
+                      <input type="hidden" name="id" value={item.id} />
+                      <button className={btnSmall} type="submit">Recuperar solicitud original</button>
+                      <p className="text-xs text-academy-muted">Si no se recibió el lote, se reintenta con el mismo identificador y los datos originales.</p>
                     </form>
                   ) : null}
                 </VStack>

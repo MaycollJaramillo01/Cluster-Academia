@@ -137,7 +137,10 @@ async function main() {
   const originalFetch = globalThis.fetch;
   process.env.RESEND_API_KEY = 'test';
   let mailCalls = 0;
-  globalThis.fetch = async () => { mailCalls += 1; return new Response('', { status: 400 }); };
+  globalThis.fetch = async (input, init) => {
+    if (!String(input).includes('api.resend.com')) return originalFetch(input, init);
+    mailCalls += 1; return new Response('', { status: 400 });
+  };
   try {
     assert.equal(await alertTeam('phase4-test', 'error simulado'), false);
     assert.equal(mailCalls, 1);
