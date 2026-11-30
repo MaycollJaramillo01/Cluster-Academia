@@ -24,12 +24,18 @@ export function periodYm(date = new Date()) {
   return date.toLocaleDateString('en-CA', { timeZone: 'America/Tegucigalpa' }).slice(0, 7);
 }
 
+export function validPeriodYm(period: string) {
+  return /^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(period);
+}
+
 export function previousYm(period: string) {
+  if (!validPeriodYm(period)) throw new Error('Periodo de liquidación inválido');
   const [year, month] = period.split('-').map(Number);
   return month === 1 ? `${year - 1}-12` : `${year}-${String(month - 1).padStart(2, '0')}`;
 }
 
 export function payoutDueAt(period: string) {
+  if (!validPeriodYm(period)) throw new Error('Periodo de liquidación inválido');
   const [year, month] = period.split('-').map(Number);
   // El día 10 a las 23:59:59 en Honduras equivale al día 11 a las 05:59:59 UTC.
   return new Date(Date.UTC(year, month, 11, 5, 59, 59));

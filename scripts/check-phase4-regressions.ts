@@ -70,7 +70,16 @@ async function main() {
   const token = issueSession(PRIMARY_ADMIN, 'Prueba', 'superadmin');
   headers.cookies = async () => ({ get: (name: string) => name === 'cluster_dashboard' ? { value: token } : undefined });
   require('next/cache').revalidatePath = () => {};
-  const { payoutDueAt } = await import('@/lib/valux/money');
+  const { payoutDueAt, previousYm, validPeriodYm } = await import('@/lib/valux/money');
+  assert.equal(validPeriodYm('2026-12'), true);
+  for (const period of ['2026-00', '2026-13', '2026-99', '0000-01', '2026-1']) {
+    assert.equal(validPeriodYm(period), false);
+    assert.throws(() => payoutDueAt(period));
+    assert.throws(() => previousYm(period));
+  }
+  const { computePayouts } = await import('@/lib/valux/fulfill');
+  await assert.rejects(computePayouts('2026-99'), /Periodo de liquidación inválido/);
+  assert.equal((await sql`SELECT 1 FROM valux_payouts WHERE period_ym = '2026-99'`).length, 0);
   const oldTz = process.env.TZ;
   process.env.TZ = 'UTC';
   const utc = payoutDueAt('2026-11').toISOString();

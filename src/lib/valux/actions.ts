@@ -14,7 +14,7 @@ import { courseAccessPaused } from '@/lib/crm/course-access-requests';
 import { challengeProgress, getChallenge } from './challenges';
 import { applyCoupon, cleanCode } from './coupons';
 import { computePayouts, ensurePerson, grantAccess, revokeSales, subscriptionCanceled, type GrantKind } from './fulfill';
-import { periodYm, slugify, USD_HNL_RATE } from './money';
+import { periodYm, slugify, USD_HNL_RATE, validPeriodYm } from './money';
 import { cancelPaypalSubscription, paypalAccountFingerprint, paypalConfigured, readPaypalPayout, readPaypalSubscription, sendPaypalPayout } from './paypal';
 import { bankDetails, createTransfer } from './transfers';
 import { academiaPersonId, clearAcademiaPerson, setAcademiaPerson } from './session';
@@ -672,7 +672,7 @@ export async function setSubscriptionStatus(formData: FormData) {
 export async function buildPayouts(formData: FormData) {
   await requireDashboard('finanzas');
   const period = field(formData, 'period') || periodYm();
-  if (!/^\d{4}-\d{2}$/.test(period)) return;
+  if (!validPeriodYm(period)) return;
   await computePayouts(period);
   refresh();
 }

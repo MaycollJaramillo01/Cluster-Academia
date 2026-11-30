@@ -4,7 +4,7 @@ import { paypalOrderPaid, paypalSubscriptionPayments, readPaypalSubscription } f
 import { readStripeCheckout, readStripeSubscription } from './stripe';
 import { sendQueuedAcademiaMail } from './mail-queue';
 import { site } from '@/lib/site';
-import { academyMoney, CURRENCY, hnlToUsdCents, usdToHnlCents, payoutDueAt, periodYm, previousYm, splitCents } from './money';
+import { academyMoney, CURRENCY, hnlToUsdCents, usdToHnlCents, payoutDueAt, periodYm, previousYm, splitCents, validPeriodYm } from './money';
 import { advanceStage, trackEvent } from './events';
 import { cleanCode } from './coupons';
 import type { NeonQueryFunctionInTransaction } from '@neondatabase/serverless';
@@ -487,6 +487,7 @@ export async function sellerCommission(sellerId: string, fallback: number) {
 
 // Liquidación de un mes (AAAA-MM). Las pendientes se recalculan; las transferidas no se tocan.
 export async function computePayouts(period: string) {
+  if (!validPeriodYm(period)) throw new Error('Periodo de liquidación inválido');
   const sql = await crm();
   // Por vendedor: ventas vigentes del mes, honorario fijo del contrato y, si el contrato lo dice,
   // el descuento de reembolsos de este mes sobre ventas de meses que ya se le pagaron,
