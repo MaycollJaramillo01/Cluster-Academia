@@ -47,6 +47,7 @@ export async function sendCareersResetEmail(to: string, resetUrl: string) {
     try {
       const response = await fetch(webhook, {
         method: 'POST',
+        signal: AbortSignal.timeout(8_000),
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           source: 'cluster-website-careers-reset',
@@ -71,6 +72,7 @@ export async function sendCareersResetEmail(to: string, resetUrl: string) {
   try {
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
+      signal: AbortSignal.timeout(8_000),
       headers: {
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
@@ -96,6 +98,7 @@ export async function notifyApplication(application: Application, deliveredChann
     try {
       const response = await fetch(webhook, {
         method: 'POST',
+        signal: AbortSignal.timeout(8_000),
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           source: 'cluster-website-careers',
@@ -125,6 +128,7 @@ export async function notifyApplication(application: Application, deliveredChann
   try {
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
+      signal: AbortSignal.timeout(8_000),
       headers: {
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
@@ -158,6 +162,7 @@ async function sendTextEmail(to: string[], subject: string, text: string, source
     try {
       const response = await fetch(webhook, {
         method: 'POST',
+        signal: AbortSignal.timeout(8_000),
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ source, to, subject, body: text }),
       });
@@ -176,6 +181,7 @@ async function sendTextEmail(to: string[], subject: string, text: string, source
   try {
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
+      signal: AbortSignal.timeout(8_000),
       headers: {
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
