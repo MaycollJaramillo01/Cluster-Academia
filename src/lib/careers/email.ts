@@ -1,5 +1,6 @@
 import { site } from '@/lib/site';
 import { ownerEmails } from './auth';
+import { careersWebhookUrl, previewEmailAllowed } from '@/lib/preview-safety';
 import type { Application } from './types';
 
 function asText(value: unknown) {
@@ -40,7 +41,7 @@ export async function sendCareersResetEmail(to: string, resetUrl: string) {
     'Si no lo pediste, ignorá este correo.',
   ].join('\n');
   const apiKey = process.env.RESEND_API_KEY;
-  const webhook = process.env.CONTACT_WEBHOOK_URL;
+  const webhook = careersWebhookUrl();
 
   if (webhook) {
     try {
@@ -61,7 +62,7 @@ export async function sendCareersResetEmail(to: string, resetUrl: string) {
     }
   }
 
-  if (!apiKey) {
+  if (!apiKey || !previewEmailAllowed(to)) {
     console.info('[careers] reset email unavailable: RESEND_API_KEY is not configured');
     return;
   }
@@ -82,13 +83,16 @@ export async function sendCareersResetEmail(to: string, resetUrl: string) {
   }
 }
 
-export async function notifyApplication(application: Application) {
+export async function notifyApplication(application: Application, deliveredChannels: { webhook: boolean; email: boolean }, recordDelivery: (channel: 'webhook' | 'email') => Promise<void>) {
   const subject = `Postulación · Editor de video · ${application.name}`;
   const body = buildApplicationEmail(application);
   const apiKey = process.env.RESEND_API_KEY;
-  const webhook = process.env.CONTACT_WEBHOOK_URL;
+  const webhook = careersWebhookUrl();
+  let delivered = deliveredChannels.webhook || deliveredChannels.email;
+  let failed = false;
 
-  if (webhook) {
+  if (webhook && !deliveredChannels.webhook) {
+    let accepted = false;
     try {
       const response = await fetch(webhook, {
         method: 'POST',
@@ -102,14 +106,22 @@ export async function notifyApplication(application: Application) {
         }),
       });
       if (!response.ok) throw new Error(`Webhook respondió ${response.status}`);
+      accepted = true;
     } catch (error) {
       console.error('[careers] webhook error:', error);
+      failed = true;
+    }
+    if (accepted) {
+      await recordDelivery('webhook');
+      delivered = true;
     }
   }
 
-  if (!apiKey) return;
+  if (!apiKey || deliveredChannels.email) return delivered && !failed;
+  if (!previewEmailAllowed(site.email)) return false;
 
   const from = process.env.CONTACT_FROM_EMAIL || 'Cluster Media <onboarding@resend.dev>';
+  let accepted = false;
   try {
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -126,13 +138,20 @@ export async function notifyApplication(application: Application) {
       }),
     });
     if (!response.ok) throw new Error(`Resend respondió ${response.status}`);
+    accepted = true;
   } catch (error) {
     console.error('[careers] email error:', error);
+    failed = true;
   }
+  if (accepted) {
+    await recordDelivery('email');
+    delivered = true;
+  }
+  return delivered && !failed;
 }
 
 async function sendTextEmail(to: string[], subject: string, text: string, source: string) {
-  const webhook = process.env.CONTACT_WEBHOOK_URL;
+  const webhook = careersWebhookUrl();
   const apiKey = process.env.RESEND_API_KEY;
 
   if (webhook) {
@@ -148,7 +167,7 @@ async function sendTextEmail(to: string[], subject: string, text: string, source
     }
   }
 
-  if (!apiKey) {
+  if (!apiKey || !previewEmailAllowed(to)) {
     console.info(`[careers] ${source}: RESEND_API_KEY no está configurada`);
     return;
   }

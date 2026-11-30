@@ -1,3 +1,5 @@
+import { previewEmailAllowed } from '@/lib/preview-safety';
+
 export function emailConfigured() {
   return Boolean(process.env.RESEND_API_KEY?.trim());
 }
@@ -23,7 +25,7 @@ export async function deliverEmail(
 ) {
   const key = process.env.RESEND_API_KEY?.trim();
   const email = to.trim().toLowerCase();
-  if (!key || !email.includes('@')) return false;
+  if (!key || !email.includes('@') || !previewEmailAllowed(email)) return false;
   try {
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -46,6 +48,7 @@ export async function deliverEmail(
 }
 
 export async function deliverSms(to: string, body: string) {
+  if (process.env.VERCEL_ENV === 'preview') return false;
   const sid = process.env.TWILIO_ACCOUNT_SID?.trim();
   const token = process.env.TWILIO_AUTH_TOKEN?.trim();
   const from = process.env.TWILIO_FROM?.trim();
@@ -67,6 +70,7 @@ export async function deliverSms(to: string, body: string) {
 }
 
 export async function deliverWhatsapp(to: string, body: string) {
+  if (process.env.VERCEL_ENV === 'preview') return false;
   const token = process.env.WHATSAPP_TOKEN?.trim();
   const phoneId = process.env.WHATSAPP_PHONE_ID?.trim();
   const phone = digits(to);

@@ -8,6 +8,8 @@ import { alertTeam } from '@/lib/valux/alerts';
 import { runFollowups } from '@/lib/valux/followups';
 import { retryAcademiaMail } from '@/lib/valux/mail-queue';
 import { retryApprovedTransfers } from '@/lib/valux/transfer-fulfillment';
+import { retryPendingSubscriptionSync } from '@/lib/valux/subscription-sync';
+import { processApplicationNotifications } from '@/lib/careers/notification-queue';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -38,6 +40,8 @@ export async function GET(request: Request) {
       await alertTeam('entrega de transferencias', error);
       return 'failed';
     });
+    result.subscriptionSync = await retryPendingSubscriptionSync();
+    result.careersNotifications = await processApplicationNotifications();
     result.mailQueue = await retryAcademiaMail();
     // La conciliación falla sola: no detiene las campañas.
     const reconcile = await nightlyReconcile().catch(async (error) => {

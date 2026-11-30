@@ -2,6 +2,7 @@ import { neon, type NeonQueryFunction } from '@neondatabase/serverless';
 import { connection } from 'next/server';
 import { migrateAcademiaCurrency } from '@/lib/valux/currency-migration';
 import { migrateCrmEnrollments } from './lms-enrollment';
+import { selectDatabaseUrl } from './database-config';
 
 export type Sql = NeonQueryFunction<false, false>;
 
@@ -504,6 +505,16 @@ const STATEMENTS = [
   `CREATE UNIQUE INDEX IF NOT EXISTS valux_subscriptions_gateway_idx ON valux_subscriptions (gateway_id)`,
   `ALTER TABLE valux_subscriptions ADD COLUMN IF NOT EXISTS sync_token TEXT`,
   `ALTER TABLE valux_subscriptions ADD COLUMN IF NOT EXISTS sync_locked_until TIMESTAMPTZ`,
+  `CREATE TABLE IF NOT EXISTS subscription_sync_pending (
+    provider TEXT NOT NULL,
+    gateway_id TEXT NOT NULL,
+    generation TEXT NOT NULL,
+    next_attempt TIMESTAMPTZ NOT NULL DEFAULT now(),
+    claim_token TEXT,
+    locked_until TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (provider, gateway_id)
+  )`,
   `CREATE TABLE IF NOT EXISTS automation_runs (
     automation_id TEXT NOT NULL,
     contact_id TEXT NOT NULL,
@@ -655,6 +666,16 @@ const STATEMENTS = [
     data JSONB NOT NULL,
     version INTEGER NOT NULL DEFAULT 1
   )`,
+  `CREATE TABLE IF NOT EXISTS careers_notification_jobs (
+    application_id TEXT PRIMARY KEY,
+    status TEXT NOT NULL DEFAULT 'pendiente',
+    claim_token TEXT,
+    locked_until TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  )`,
+  `ALTER TABLE careers_notification_jobs ADD COLUMN IF NOT EXISTS webhook_delivered_at TIMESTAMPTZ`,
+  `ALTER TABLE careers_notification_jobs ADD COLUMN IF NOT EXISTS email_delivered_at TIMESTAMPTZ`,
   `CREATE TABLE IF NOT EXISTS careers_jobs (
     slug TEXT PRIMARY KEY,
     data JSONB NOT NULL,
@@ -850,7 +871,7 @@ let clientUrl = '';
 let ready: Promise<void> | null = null;
 
 export function databaseUrl() {
-  return (process.env.DATABASE_URL || '').trim();
+  return selectDatabaseUrl(process.env);
 }
 
 async function clientFor() {

@@ -3,7 +3,8 @@ import { hnlToUsdCents } from './money';
 import { createHash } from 'crypto';
 
 export function paypalConfigured() {
-  return Boolean(process.env.PAYPAL_CLIENT_ID?.trim() && process.env.PAYPAL_CLIENT_SECRET?.trim());
+  return Boolean(process.env.PAYPAL_CLIENT_ID?.trim() && process.env.PAYPAL_CLIENT_SECRET?.trim())
+    && (process.env.VERCEL_ENV !== 'preview' || !paypalLive());
 }
 
 export function paypalAccountFingerprint() {
@@ -20,6 +21,7 @@ function paypalBase() {
 }
 
 async function paypalToken() {
+  if (process.env.VERCEL_ENV === 'preview' && paypalLive()) throw new Error('Preview requiere PayPal Sandbox');
   const auth = Buffer.from(`${process.env.PAYPAL_CLIENT_ID}:${process.env.PAYPAL_CLIENT_SECRET}`).toString('base64');
   const res = await fetch(`${paypalBase()}/v1/oauth2/token`, {
     method: 'POST',

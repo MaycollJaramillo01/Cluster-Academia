@@ -3,6 +3,7 @@ import { createPost, moderatePost } from '@/lib/crm/actions';
 import { formatDateTime } from '@/lib/crm/format';
 import { listCircles, listPosts } from '@/lib/crm/queries';
 import { Empty, Field, PageTitle, btn, btnTiny, fieldClass } from '@/components/dashboard/ui';
+import { HStack } from '@astryxdesign/core/HStack';
 
 const tabs = [
   { href: '/dashboard/comunidad/moderacion', label: 'Todos', kind: '', status: '' },
@@ -16,13 +17,23 @@ const tabs = [
 export default async function ModerationPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tipo?: string; estado?: string }>;
+  searchParams: Promise<{ tipo?: string; estado?: string; pagina?: string }>;
 }) {
   const params = await searchParams;
-  const [posts, circles] = await Promise.all([
-    listPosts({ kind: params.tipo, status: params.estado }),
+  const requested = Number(params.pagina || '1');
+  const page = Number.isSafeInteger(requested) && requested > 0 && requested <= 1000000 ? requested : 1;
+  const [rows, circles] = await Promise.all([
+    listPosts({ kind: params.tipo, status: params.estado, page }),
     listCircles(),
   ]);
+  const posts = rows.slice(0, 100);
+  const pageUrl = (next: number) => {
+    const query = new URLSearchParams();
+    if (params.tipo) query.set('tipo', params.tipo);
+    if (params.estado) query.set('estado', params.estado);
+    query.set('pagina', String(next));
+    return `/dashboard/comunidad/moderacion?${query.toString()}`;
+  };
 
   return (
     <div className="space-y-6">
@@ -82,6 +93,11 @@ export default async function ModerationPage({
           ))}
         </ul>
       )}
+      <HStack gap={3} wrap="wrap" aria-label="Páginas de moderación">
+        {page > 1 ? <Link className={btn} href={pageUrl(page - 1)}>Anterior</Link> : null}
+        <p>Página {page}</p>
+        {rows.length > 100 ? <Link className={btn} href={pageUrl(page + 1)}>Siguiente</Link> : null}
+      </HStack>
     </div>
   );
 }

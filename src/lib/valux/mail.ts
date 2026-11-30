@@ -1,8 +1,10 @@
+import { previewEmailAllowed } from '@/lib/preview-safety';
+
 // El resultado permite reintentar seguimientos sin marcarlos enviados por error.
 export async function sendAcademiaMail(to: string, subject: string, text: string, eventKey?: string): Promise<boolean> {
   const key = process.env.RESEND_API_KEY?.trim();
   const email = to.trim().toLowerCase();
-  if (!email.includes('@')) return false;
+  if (!email.includes('@') || !previewEmailAllowed(email)) return false;
   if (!key) {
     if (process.env.NODE_ENV === 'development') {
       console.info(`[correo a ${email}] ${subject}\n${text}`);
