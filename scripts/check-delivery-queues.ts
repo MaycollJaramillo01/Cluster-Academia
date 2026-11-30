@@ -26,6 +26,14 @@ async function main() {
     const { queueAutomations, processDue } = await import('@/lib/crm/automations');
     const { processCampaignSends, queueCampaign } = await import('@/lib/crm/campaigns');
     const { resolveDeliveryReview, saveCampaign } = await import('@/lib/crm/actions');
+    await sql`INSERT INTO careers_notification_jobs (application_id, status) VALUES ('review-application', 'revision')`;
+    const reviewApplication = new FormData();
+    for (const [key, value] of Object.entries({ kind: 'postulacion', id: 'review-application', decision: 'reintentar', checked: 'on' })) reviewApplication.set(key, value);
+    await Promise.all([resolveDeliveryReview(reviewApplication), resolveDeliveryReview(reviewApplication)]);
+    const [applicationJob] = await sql`SELECT status FROM careers_notification_jobs WHERE application_id = 'review-application'`;
+    const [applicationAudit] = await sql`SELECT count(*)::int AS count FROM crm_delivery_reviews WHERE kind = 'postulacion' AND record_id = 'review-application'`;
+    assert.equal(applicationJob.status, 'pendiente');
+    assert.equal(applicationAudit.count, 1);
     await sql`INSERT INTO contacts (id, name, email) VALUES ('queue-contact', 'Prueba', 'queue@example.test')`;
     const steps = JSON.stringify([{ kind: 'email', detail: 'Uno' }, { kind: 'espera', detail: '1 minuto' }, { kind: 'email', detail: 'Dos' }]);
     await sql`INSERT INTO automations (id, name, status, steps) VALUES ('queue-flow', 'Prueba', 'activa', ${steps})`;

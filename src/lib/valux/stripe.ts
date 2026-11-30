@@ -3,7 +3,8 @@ import { CURRENCY } from './money';
 import { paypalConfigured } from './paypal';
 
 export function stripeConfigured() {
-  return Boolean(process.env.STRIPE_SECRET_KEY?.trim());
+  const key = process.env.STRIPE_SECRET_KEY?.trim() || '';
+  return Boolean(key) && (process.env.VERCEL_ENV !== 'preview' || /^(sk|rk)_test_/.test(key));
 }
 
 export function paymentReady() {
@@ -11,6 +12,7 @@ export function paymentReady() {
 }
 
 async function stripeApi<T>(path: string, init?: { method?: string; body?: URLSearchParams }) {
+  if (process.env.VERCEL_ENV === 'preview' && !stripeConfigured()) throw new Error('Preview requiere una clave de prueba de Stripe');
   const res = await fetch(`https://api.stripe.com/v1/${path}`, {
     method: init?.method || (init?.body ? 'POST' : 'GET'),
     headers: {
@@ -165,7 +167,7 @@ export async function stripePaymentRefs(paymentIntent: string, invoiceId = '') {
   return { refs, subscriptionId, academySubscription };
 }
 
-export type StripeEvent = { id: string; type: string; data: { object: Record<string, unknown> } };
+export type StripeEvent = { id: string; type: string; livemode?: boolean; data: { object: Record<string, unknown> } };
 
 // Firma de Stripe: HMAC-SHA256 de "t.cuerpo" con el secreto del endpoint, 5 minutos de tolerancia.
 export function verifyStripeEvent(raw: string, header: string): StripeEvent | null {
@@ -182,7 +184,9 @@ export function verifyStripeEvent(raw: string, header: string): StripeEvent | nu
   });
   if (!valid) return null;
   try {
-    return JSON.parse(raw) as StripeEvent;
+    const event = JSON.parse(raw) as StripeEvent;
+    if (process.env.VERCEL_ENV === 'preview' && event.livemode !== false) return null;
+    return event;
   } catch {
     return null;
   }

@@ -483,6 +483,15 @@ export async function resolveDeliveryReview(formData: FormData) {
       ) INSERT INTO crm_delivery_reviews (id, kind, record_id, decision, actor)
       SELECT ${auditId}, ${kind}, id, ${decision}, ${session.email} FROM changed
     `;
+  } else if (kind === 'postulacion') {
+    await sql`
+      WITH changed AS (
+        UPDATE careers_notification_jobs SET status = ${decision === 'confirmar' ? 'enviado' : 'pendiente'},
+          claim_token = NULL, locked_until = NULL, updated_at = now()
+        WHERE application_id = ${id} AND status = 'revision' RETURNING application_id
+      ) INSERT INTO crm_delivery_reviews (id, kind, record_id, decision, actor)
+      SELECT ${auditId}, ${kind}, application_id, ${decision}, ${session.email} FROM changed
+    `;
   } else if (kind === 'automatizacion') {
     await sql`
       WITH changed AS (
@@ -500,6 +509,16 @@ export async function resolveDeliveryReview(formData: FormData) {
     `;
   }
   refresh();
+}
+
+export async function confirmDeliveryReview(formData: FormData) {
+  formData.set('decision', 'confirmar');
+  await resolveDeliveryReview(formData);
+}
+
+export async function retryDeliveryReview(formData: FormData) {
+  formData.set('decision', 'reintentar');
+  await resolveDeliveryReview(formData);
 }
 
 export async function deleteCampaign(formData: FormData) {

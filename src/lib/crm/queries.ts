@@ -605,18 +605,19 @@ export async function communityStats(days: number) {
   };
 }
 
-export async function listPosts(filter: { kind?: string; status?: string }) {
+export async function listPosts(filter: { kind?: string; status?: string; page?: number }) {
   const sql = await crm();
   const kind = filter.kind?.trim() || '';
   const status = filter.status?.trim() || '';
+  const page = Number.isSafeInteger(filter.page) && filter.page! > 0 && filter.page! <= 1000000 ? filter.page! : 1;
   const rows = await sql`
     SELECT p.id, p.circle_id, c.name AS circle_name, p.author, p.kind, p.body, p.status, p.created_at
     FROM community_posts p
     LEFT JOIN circles c ON c.id = p.circle_id
     WHERE (${kind} = '' OR p.kind = ${kind})
       AND (${status} = '' OR p.status = ${status})
-    ORDER BY p.created_at DESC
-    LIMIT 100
+    ORDER BY p.created_at DESC, p.id DESC
+    LIMIT 101 OFFSET ${(page - 1) * 100}
   `;
   return rows.map((row) => {
     const entry = row as Record<string, unknown>;

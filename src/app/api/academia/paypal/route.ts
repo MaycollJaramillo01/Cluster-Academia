@@ -5,7 +5,8 @@ import {
   fulfillPaypalSubscription,
   recordSubscriptionPayment,
 } from '@/lib/valux/fulfill';
-import { syncPaypalSubscription } from '@/lib/valux/subscription-sync';
+import { queueMissingSubscription, syncPaypalSubscription } from '@/lib/valux/subscription-sync';
+import { crm } from '@/lib/crm/db';
 import { readPaypalSubscription, verifyPaypalEvent } from '@/lib/valux/paypal';
 import { usdToHnlCents } from '@/lib/valux/money';
 
@@ -60,6 +61,14 @@ export async function POST(request: Request) {
       case 'BILLING.SUBSCRIPTION.SUSPENDED':
       case 'BILLING.SUBSCRIPTION.EXPIRED':
       case 'BILLING.SUBSCRIPTION.UPDATED':
+        if (id) {
+          const sql = await crm();
+          const [known] = await sql`SELECT 1 FROM valux_subscriptions WHERE gateway_id = ${id}`;
+          if (!known) {
+            const [intent] = await sql`SELECT 1 FROM valux_intents WHERE paypal_order_id = ${id} AND kind = 'suscripcion'`;
+            if (intent) { await queueMissingSubscription('paypal', id); break; }
+          }
+        }
         await syncPaypalSubscription(id);
         break;
     }

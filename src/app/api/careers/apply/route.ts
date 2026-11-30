@@ -13,7 +13,7 @@ import {
   isJobSlug,
 } from '@/lib/careers/types';
 import { saveApplicationAsset, saveApplicationJson } from '@/lib/careers/store';
-import { notifyApplication } from '@/lib/careers/email';
+import { processApplicationNotifications } from '@/lib/careers/notification-queue';
 import { emptyCrmFields } from '@/lib/careers/crm';
 import { getJob } from '@/lib/careers/jobs';
 import { captureLead } from '@/lib/crm/leads';
@@ -289,7 +289,7 @@ export async function POST(request: Request) {
     } catch (error) {
       console.error('[careers] crm:', error);
     }
-    await notifyApplication(application);
+    await processApplicationNotifications(1, id).catch((error) => console.error('[careers] aviso pendiente:', error));
 
     return NextResponse.json({ ok: true, id });
   } catch (error) {

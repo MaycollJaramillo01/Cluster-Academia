@@ -4,7 +4,7 @@ import { fulfillCrmOrder } from '@/lib/crm/order-payment';
 import { alertTeam } from '@/lib/valux/alerts';
 import { sendPaymentFailed } from '@/lib/valux/followups';
 import { fulfillStripeSession, recordSubscriptionPayment, revokeSales } from '@/lib/valux/fulfill';
-import { syncStripeSubscription } from '@/lib/valux/subscription-sync';
+import { queueMissingSubscription, syncStripeSubscription } from '@/lib/valux/subscription-sync';
 import { cancelStripeSubscription, stripePaymentRefs, verifyStripeEvent } from '@/lib/valux/stripe';
 import { CURRENCY } from '@/lib/valux/money';
 
@@ -93,6 +93,14 @@ export async function POST(request: Request) {
       case 'customer.subscription.deleted':
       case 'customer.subscription.paused':
       case 'customer.subscription.resumed':
+        if (ref(item.id)) {
+          const [known] = await sql`SELECT 1 FROM valux_subscriptions WHERE gateway_id = ${ref(item.id)}`;
+          const metadata = item.metadata as Record<string, unknown> | undefined;
+          if (!known && metadata?.kind === 'suscripcion' && metadata.buyer_email) {
+            await queueMissingSubscription('stripe', ref(item.id));
+            break;
+          }
+        }
         await syncStripeSubscription(ref(item.id));
         break;
       case 'charge.refunded':

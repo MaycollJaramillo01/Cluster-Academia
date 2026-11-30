@@ -1,10 +1,68 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { createHmac } from 'node:crypto';
 
 /* eslint-disable @typescript-eslint/no-require-imports */
 async function main() {
   if (!process.env.LMS_TEST_SCHEMA) throw new Error('Usa una base de pruebas aislada');
+  const { selectDatabaseUrl } = await import('@/lib/crm/database-config');
+  const mainUrl = 'postgresql://user:pass@ep-main.us-east-2.aws.neon.tech/app';
+  const qaUrl = 'postgresql://user:pass@ep-qa.us-east-2.aws.neon.tech/app';
+  assert.equal(selectDatabaseUrl({ VERCEL_ENV: 'production', DATABASE_URL: mainUrl, QA_DATABASE_URL: qaUrl }), mainUrl);
+  assert.equal(selectDatabaseUrl({ VERCEL_ENV: 'preview', DATABASE_URL: mainUrl, QA_DATABASE_URL: qaUrl }), qaUrl);
+  assert.throws(() => selectDatabaseUrl({ VERCEL_ENV: 'preview', DATABASE_URL: mainUrl }));
+  assert.throws(() => selectDatabaseUrl({ VERCEL_ENV: 'preview', DATABASE_URL: mainUrl, QA_DATABASE_URL: 'invalid' }));
+  assert.throws(() => selectDatabaseUrl({ VERCEL_ENV: 'preview', DATABASE_URL: mainUrl, QA_DATABASE_URL: mainUrl.replace('ep-main.', 'ep-main-pooler.') }));
+  const savedEnvironment = { VERCEL_ENV: process.env.VERCEL_ENV, STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,
+    STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET, PAYPAL_MODE: process.env.PAYPAL_MODE,
+    PAYPAL_CLIENT_ID: process.env.PAYPAL_CLIENT_ID, PAYPAL_CLIENT_SECRET: process.env.PAYPAL_CLIENT_SECRET,
+    PREVIEW_EMAIL_ALLOWLIST: process.env.PREVIEW_EMAIL_ALLOWLIST, QA_CONTACT_WEBHOOK_URL: process.env.QA_CONTACT_WEBHOOK_URL,
+    CONTACT_WEBHOOK_URL: process.env.CONTACT_WEBHOOK_URL };
+  try {
+    process.env.VERCEL_ENV = 'preview';
+    process.env.STRIPE_SECRET_KEY = 'sk_live_fake';
+    process.env.STRIPE_WEBHOOK_SECRET = 'whsec_fake';
+    process.env.PAYPAL_CLIENT_ID = 'fake';
+    process.env.PAYPAL_CLIENT_SECRET = 'fake';
+    process.env.PAYPAL_MODE = 'live';
+    const { stripeConfigured, verifyStripeEvent, readStripeSubscription } = await import('@/lib/valux/stripe');
+    const { paypalConfigured, readPaypalSubscription } = await import('@/lib/valux/paypal');
+    assert.equal(stripeConfigured(), false);
+    assert.equal(paypalConfigured(), false);
+    await assert.rejects(readStripeSubscription('sub_fake'), /clave de prueba/);
+    await assert.rejects(readPaypalSubscription('sub_fake'), /PayPal Sandbox/);
+    const signedEvent = (livemode: boolean) => {
+      const raw = JSON.stringify({ id: 'evt_fake', type: 'test', livemode, data: { object: {} } });
+      const stamp = String(Math.floor(Date.now() / 1000));
+      const signature = createHmac('sha256', 'whsec_fake').update(`${stamp}.${raw}`).digest('hex');
+      return verifyStripeEvent(raw, `t=${stamp},v1=${signature}`);
+    };
+    assert.equal(signedEvent(true), null);
+    assert.ok(signedEvent(false));
+    process.env.STRIPE_SECRET_KEY = 'sk_test_fake';
+    process.env.PAYPAL_MODE = 'sandbox';
+    assert.equal(stripeConfigured(), true);
+    assert.equal(paypalConfigured(), true);
+    const { previewEmailAllowed, careersWebhookUrl } = await import('@/lib/preview-safety');
+    const { deliverEmail, deliverSms, deliverWhatsapp } = await import('@/lib/crm/deliver');
+    const { sendAcademiaMail } = await import('@/lib/valux/mail');
+    process.env.PREVIEW_EMAIL_ALLOWLIST = 'test@example.test';
+    process.env.CONTACT_WEBHOOK_URL = 'https://live.example.test';
+    delete process.env.QA_CONTACT_WEBHOOK_URL;
+    assert.equal(previewEmailAllowed('test@example.test'), true);
+    assert.equal(previewEmailAllowed(['test@example.test', 'other@example.test']), false);
+    assert.equal(careersWebhookUrl(), '');
+    assert.equal(await deliverEmail('other@example.test', 'Prueba', 'Prueba'), false);
+    assert.equal(await sendAcademiaMail('other@example.test', 'Prueba', 'Prueba'), false);
+    assert.equal(await deliverSms('+15551234567', 'Prueba'), false);
+    assert.equal(await deliverWhatsapp('+15551234567', 'Prueba'), false);
+  } finally {
+    for (const [key, value] of Object.entries(savedEnvironment)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
   const { crm } = require('@/lib/crm/db') as typeof import('@/lib/crm/db');
   const sql = await crm();
   const headers = require('next/headers');
@@ -29,7 +87,17 @@ async function main() {
   assert.equal(first.length, 201);
   assert.equal(second.length, 1);
   assert.equal(new Set([...first.slice(0, 200), ...second].map((item) => item.id)).size, 201);
-  const { listSubscribers, listOrders, paidOrdersTotal } = await import('@/lib/crm/queries');
+  const { listSubscribers, listOrders, paidOrdersTotal, listPosts } = await import('@/lib/crm/queries');
+  await sql`INSERT INTO community_posts (id, author, kind, body, status, created_at)
+    SELECT 'phase-post-' || i, 'Prueba', 'blog', 'Contenido', 'pendiente', '2026-02-01T00:00:00Z'::timestamptz FROM generate_series(1, 201) i`;
+  await sql`INSERT INTO community_posts (id, author, kind, body, status) VALUES ('phase-other', 'Prueba', 'muro', 'Otro', 'publicado')`;
+  const postFirst = await listPosts({ kind: 'blog', status: 'pendiente', page: 1 });
+  const postSecond = await listPosts({ kind: 'blog', status: 'pendiente', page: 2 });
+  const postThird = await listPosts({ kind: 'blog', status: 'pendiente', page: 3 });
+  assert.equal(postFirst.length, 101);
+  assert.equal(postSecond.length, 101);
+  assert.equal(postThird.length, 1);
+  assert.equal(new Set([...postFirst.slice(0, 100), ...postSecond.slice(0, 100), ...postThird].map((post) => post.id)).size, 201);
   await sql`INSERT INTO subscribers (id, name, email, status, created_at)
     SELECT 'subscriber-' || i, 'Persona', 'subscriber-' || i || '@example.test', 'subscribed', '2026-02-01T00:00:00Z'::timestamptz
     FROM generate_series(1, 201) i`;

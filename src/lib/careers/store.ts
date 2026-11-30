@@ -132,7 +132,12 @@ export function safeFileName(name: string) {
 
 export async function saveApplicationJson(application: Application) {
   const sql = await crm();
-  await sql`INSERT INTO careers_applications (id, data) VALUES (${application.id}, ${JSON.stringify(application)}::jsonb)`;
+  await sql`
+    WITH saved AS (
+      INSERT INTO careers_applications (id, data) VALUES (${application.id}, ${JSON.stringify(application)}::jsonb) RETURNING id
+    )
+    INSERT INTO careers_notification_jobs (application_id) SELECT id FROM saved
+  `;
 }
 
 export async function saveApplicationAsset(opts: {

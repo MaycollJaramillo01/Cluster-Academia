@@ -6,7 +6,7 @@ import { VStack } from '@astryxdesign/core/VStack';
 import { HStack } from '@astryxdesign/core/HStack';
 import { crm } from '@/lib/crm/db';
 import { requireDashboard } from '@/lib/crm/session';
-import { resolveDeliveryReview } from '@/lib/crm/actions';
+import { confirmDeliveryReview, retryDeliveryReview } from '@/lib/crm/actions';
 
 export default async function MessagingHome() {
   await requireDashboard('crm');
@@ -20,6 +20,10 @@ export default async function MessagingHome() {
       SELECT 'automatizacion' AS kind, j.id, d.channel, d.recipient, a.name AS title
       FROM automation_jobs j JOIN automation_deliveries d ON d.job_id = j.id AND d.step_index = j.step_index
       JOIN automations a ON a.id = j.automation_id WHERE j.delivery_state = 'revision' AND d.status = 'revision'
+      UNION ALL
+      SELECT 'postulacion' AS kind, j.application_id AS id, 'correo y webhook' AS channel,
+        '' AS recipient, 'Postulación: ' || COALESCE(a.data->>'name', j.application_id) AS title
+      FROM careers_notification_jobs j JOIN careers_applications a ON a.id = j.application_id WHERE j.status = 'revision'
       ORDER BY title LIMIT 50
     `,
   ]);
@@ -38,15 +42,16 @@ export default async function MessagingHome() {
                 const item = raw as { kind: string; id: string; channel: string; recipient: string; title: string };
                 return <li key={`${item.kind}:${item.id}`} className="border-t border-black/10 py-4">
                   <VStack gap={2}>
-                    <p className="font-medium">{item.title} · {item.channel} · {item.recipient}</p>
-                    <form action={resolveDeliveryReview}>
+                    <p className="font-medium">{item.title} · {item.channel}{item.recipient ? ` · ${item.recipient}` : ''}</p>
+                    {item.kind === 'postulacion' ? <p className="text-sm">Comprueba los canales configurados. El reenvío omite los envíos confirmados, pero podría duplicar un envío cuya respuesta se perdió.</p> : null}
+                    <form>
                       <input type="hidden" name="kind" value={item.kind} />
                       <input type="hidden" name="id" value={item.id} />
                       <VStack gap={2}>
                         <label className="text-sm"><input type="checkbox" name="checked" required /> Verifiqué este envío con el proveedor.</label>
                         <HStack gap={2} wrap="wrap">
-                          <button className={btn} name="decision" value="confirmar" type="submit">Confirmar enviado</button>
-                          <button className={btn} name="decision" value="reintentar" type="submit">Autorizar reenvío</button>
+                          <button className={btn} formAction={confirmDeliveryReview} type="submit">Confirmar enviado</button>
+                          <button className={btn} formAction={retryDeliveryReview} type="submit">Autorizar reenvío</button>
                         </HStack>
                       </VStack>
                     </form>

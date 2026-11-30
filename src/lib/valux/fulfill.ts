@@ -404,6 +404,9 @@ export async function activateSubscription(input: {
     await trackEvent('subscription_started', { id: `subscription_started:${input.gatewayId}`, personId, email: input.email, data: { plan: input.planId || null } });
     await advanceStage({ personId }, 'miembro');
   }
+  // Si el aviso de cambio llegó antes del alta, aplica el estado actual al crearla.
+  const { retryPendingSubscriptionSync } = await import('./subscription-sync');
+  await retryPendingSubscriptionSync(1, input.gatewayId).catch((error) => console.error('[academia] sincronización pendiente:', error));
   return personId;
 }
 
