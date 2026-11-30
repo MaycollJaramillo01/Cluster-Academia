@@ -208,6 +208,13 @@ async function main() {
   assert.equal((await getCourseReviews('versiones-curso', '')).count, 1);
   assert.equal((await getCourseReviews('versiones-curso', 'versiones-b')).eligible, false);
   assert.match(await redirected(() => saveCourseReview(review)), /resena=acceso/);
+  await sql`UPDATE valux_people SET role = 'suscriptor' WHERE id = 'versiones-b'`;
+  await sql`UPDATE lms_courses SET plan_level = 0 WHERE id = 'versiones-curso'`;
+  assert.equal(await canReadCourse('versiones-b', { id: 'versiones-curso', price_cents: 30000, teacher_id: 'versiones-teacher', plan_level: 0 }), false);
+  assert.equal((await getCourseReviews('versiones-curso', 'versiones-b')).eligible, false);
+  await sql`UPDATE lms_courses SET plan_level = 1 WHERE id = 'versiones-curso'`;
+  assert.equal((await getCourseReviews('versiones-curso', 'versiones-b')).eligible, true);
+  await sql`UPDATE valux_people SET role = 'usuario' WHERE id = 'versiones-b'`;
   console.log('OK Reseñas por membresía vigente sin convertirla en compra permanente');
   await sql`INSERT INTO valux_people (id, name, email)
     SELECT 'moderation-person-' || i, 'Prueba', 'moderation-' || i || '@example.test' FROM generate_series(1, 201) i`;

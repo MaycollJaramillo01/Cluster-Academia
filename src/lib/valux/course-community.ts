@@ -7,11 +7,12 @@ export const reviewAccessSql = `NOT EXISTS (
     SELECT 1 FROM lms_course_access_requests access
     WHERE access.course_id = c.id AND access.person_id = v.id AND access.paused
   ) AND (
-    c.price_cents <= 0 OR v.role IN ('junta', 'suscriptor')
+    c.price_cents <= 0 OR v.role = 'junta'
     OR (v.role = 'profesor' AND c.teacher_id = v.id)
     OR EXISTS (SELECT 1 FROM lms_enrollments e WHERE e.course_id = c.id AND e.person_id = v.id)
     OR (c.plan_level > 0 AND (
-      (v.role = 'asociado' AND NOT EXISTS (SELECT 1 FROM valux_subscriptions s WHERE s.person_id = v.id))
+      v.role = 'suscriptor'
+      OR (v.role = 'asociado' AND NOT EXISTS (SELECT 1 FROM valux_subscriptions s WHERE s.person_id = v.id))
       OR EXISTS (SELECT 1 FROM valux_subscriptions s LEFT JOIN valux_plans plan ON plan.id = s.plan_id
         WHERE s.person_id = v.id AND s.status IN ('activa', 'no_renueva') AND s.current_period_end > now()
           AND (CASE WHEN s.plan_id IS NULL THEN 99 ELSE COALESCE(plan.level, 0) END) >= c.plan_level)
