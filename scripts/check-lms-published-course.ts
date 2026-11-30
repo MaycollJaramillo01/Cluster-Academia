@@ -31,8 +31,8 @@ async function main() {
   const { createCourseRevision, publishCourseRevision } = await import('@/lib/crm/course-revisions');
   const { deleteLesson, requestReview, setCoursePublication, startCourseRevision } = await import('@/lib/crm/lms-actions');
   const { canReadCourse, myCourses, ownsCourse, publishedCourse } = await import('@/lib/valux/data');
-  const { postLessonQuestion, answerLessonQuestion, saveCourseReview, moderateCourseReview } = await import('@/lib/valux/community-actions');
-  const { getLessonQuestions, getCourseReviews, listReviewsForModeration } = await import('@/lib/valux/course-community');
+  const { postLessonQuestion, answerLessonQuestion, saveCourseReview, moderateCourseReview, publishCourseReview, hideCourseReview } = await import('@/lib/valux/community-actions');
+  const { getLessonQuestions, getCourseReviews, listLessonQuestions, listReviewsForModeration } = await import('@/lib/valux/course-community');
   const { courseAccessRequests } = await import('@/lib/crm/course-access-requests');
   const { requestCourseAccessChange, resolveCourseAccessChange } = await import('@/lib/crm/course-access-request-actions');
   const { courseLessonReports, courseQuizAttempts, courseStudentProgress, progressCsv } = await import('@/lib/crm/course-reports');
@@ -118,8 +118,14 @@ async function main() {
   signIn('profesor', teacher);
   assert.equal(await redirected(() => moderateCourseReview(moderation)), '/dashboard/profesor');
   signIn('superadmin', PRIMARY_ADMIN);
-  assert.match(await redirected(() => moderateCourseReview(moderation)), /resultado=resena/);
+  moderation.delete('status');
+  assert.match(await redirected(() => publishCourseReview(moderation)), /resultado=resena/);
   assert.equal((await getCourseReviews('versiones-curso', '')).average, 5);
+  moderation.set('version', (await listReviewsForModeration('versiones-curso'))[0].version);
+  assert.match(await redirected(() => hideCourseReview(moderation)), /resultado=resena/);
+  assert.equal((await getCourseReviews('versiones-curso', '')).count, 0);
+  moderation.set('version', (await listReviewsForModeration('versiones-curso'))[0].version);
+  assert.match(await redirected(() => publishCourseReview(moderation)), /resultado=resena/);
   assert.match(await redirected(() => postLessonQuestion(form({ lesson_id: 'versiones-first', question: '¿Cómo mido las reservas?' }))), /pregunta=ok/);
   assert.equal((await getLessonQuestions('versiones-first', 'versiones-b')).length, 0);
   const [question] = await getLessonQuestions('versiones-first', 'versiones-a');
@@ -186,6 +192,38 @@ async function main() {
   assert.equal((await request()).status, 200);
   assert.equal((await sql`SELECT id FROM lms_progress WHERE id = 'versiones-done'`).length, 1);
   console.log('OK Solicitudes de acceso con aprobación, permisos, rechazo, descarga y conservación de la matrícula');
+
+  await sql`UPDATE lms_courses SET plan_level = 1 WHERE id = 'versiones-curso'`;
+  await sql`INSERT INTO valux_subscriptions (id, person_id, status, current_period_end)
+    VALUES ('review-membership', 'versiones-b', 'activa', now() + interval '1 day')`;
+  await sql`INSERT INTO lms_progress (id, person_id, lesson_id, completed_at)
+    VALUES ('review-member-progress', 'versiones-b', 'versiones-first', now())`;
+  signInStudent('versiones-b');
+  assert.equal((await getCourseReviews('versiones-curso', 'versiones-b')).eligible, true);
+  assert.match(await redirected(() => saveCourseReview(form({ slug: 'versiones-qa', rating: '4', body: 'Reseña de membresía' }))), /resena=ok/);
+  assert.equal(await ownsCourse('versiones-b', 'versiones-curso'), false);
+  await sql`UPDATE lms_course_reviews SET status = 'publicada' WHERE course_id = 'versiones-curso' AND person_id = 'versiones-b'`;
+  assert.equal((await getCourseReviews('versiones-curso', '')).count, 2);
+  await sql`UPDATE valux_subscriptions SET current_period_end = now() - interval '1 second' WHERE id = 'review-membership'`;
+  assert.equal((await getCourseReviews('versiones-curso', '')).count, 1);
+  assert.equal((await getCourseReviews('versiones-curso', 'versiones-b')).eligible, false);
+  assert.match(await redirected(() => saveCourseReview(review)), /resena=acceso/);
+  console.log('OK Reseñas por membresía vigente sin convertirla en compra permanente');
+  await sql`INSERT INTO valux_people (id, name, email)
+    SELECT 'moderation-person-' || i, 'Prueba', 'moderation-' || i || '@example.test' FROM generate_series(1, 201) i`;
+  await sql`INSERT INTO lms_course_reviews (course_id, person_id, rating, updated_at)
+    SELECT 'versiones-curso', 'moderation-person-' || i, 4, '2026-01-01'::timestamptz FROM generate_series(1, 201) i`;
+  await sql`INSERT INTO lms_lesson_questions (id, lesson_id, person_id, question, created_at)
+    SELECT 'moderation-question-' || i, 'versiones-first', 'versiones-a', 'Pregunta', '2026-01-01'::timestamptz FROM generate_series(1, 201) i`;
+  const q1 = await listLessonQuestions(courseId, 'pendientes', 1);
+  const q2 = await listLessonQuestions(courseId, 'pendientes', 2);
+  const q3 = await listLessonQuestions(courseId, 'pendientes', 3);
+  assert.equal(new Set([...q1.slice(0, 100), ...q2.slice(0, 100), ...q3].map((item) => item.id)).size, 201);
+  const r1 = await listReviewsForModeration(courseId, 1);
+  const r2 = await listReviewsForModeration(courseId, 2);
+  const r3 = await listReviewsForModeration(courseId, 3);
+  assert.equal(new Set([...r1.slice(0, 100), ...r2.slice(0, 100), ...r3].map((item) => item.person_id)).size, 203);
+  console.log('OK Paginación estable de preguntas y reseñas');
 }
 
 main().catch((error) => { console.error(error); process.exitCode = 1; });

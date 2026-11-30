@@ -47,14 +47,22 @@ export async function POST(request: Request) {
   try {
     switch (event.type) {
       case 'checkout.session.completed':
-      case 'checkout.session.async_payment_succeeded':
+      case 'checkout.session.async_payment_succeeded': {
         if (!(await fulfillStripeSession(ref(item.id), event.type))) {
           const order = await fulfillCrmOrder(ref(item.id), 'stripe');
           if (order.matched && !order.paid && (order.confirmed || event.type === 'checkout.session.async_payment_succeeded')) {
             throw new Error('El pago del pedido no coincide con Stripe');
           }
+          const metadata = item.metadata as Record<string, unknown> | undefined;
+          const academia = ['curso', 'producto', 'suscripcion', 'donacion'].includes(String(metadata?.kind || ''))
+            && Boolean(metadata?.buyer_email);
+          if (!order.matched && (academia || metadata?.order_id)) {
+            const [intent] = await sql`SELECT 1 FROM valux_intents WHERE paypal_order_id = ${ref(item.id)}`;
+            if (!intent) throw new Error('La sesión llegó antes de guardar el pedido; reintentar');
+          }
         }
         break;
+      }
       case 'invoice.paid':
       case 'invoice.payment_failed': {
         type SubscriptionDetails = { subscription?: unknown; metadata?: Record<string, string> };

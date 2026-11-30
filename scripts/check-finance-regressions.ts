@@ -21,6 +21,7 @@ async function main() {
   let createdAmount = '';
   let captured = false;
   let paypalAmount = '100.00';
+  let paypalCurrency = 'USD';
   let payoutCalls = 0;
   let payoutStatus = 'PENDING';
   let payoutBehavior: 'normal' | 'lost' | 'duplicate' | 'hostile' = 'normal';
@@ -52,14 +53,14 @@ async function main() {
       createdAmount = body.purchase_units[0].amount.value;
       return Response.json({ id: 'test-order', links: [{ rel: 'approve', href: 'https://example.test' }] });
     }
-    if (url.includes('/v2/checkout/orders/test-order') || url.includes('/v2/checkout/orders/webhook-order')) {
+    if (url.includes('/v2/checkout/orders/test-order') || url.includes('/v2/checkout/orders/webhook-order') || url.includes('/v2/checkout/orders/academy-order')) {
       if (url.endsWith('/capture')) {
         if (captured) return Response.json({ error: 'already_captured' }, { status: 422 });
         captured = true;
       }
-      return Response.json({ status: captured ? 'COMPLETED' : 'APPROVED', purchase_units: [{ amount: { value: paypalAmount, currency_code: 'USD' } }] });
+      return Response.json({ status: captured ? 'COMPLETED' : 'APPROVED', purchase_units: [{ amount: { value: paypalAmount, currency_code: paypalCurrency } }] });
     }
-    if (url.endsWith('/checkout/sessions/cs_finance')) {
+    if (url.endsWith('/checkout/sessions/cs_finance') || url.endsWith('/checkout/sessions/cs_finance_early')) {
       return Response.json({ payment_status: 'paid', currency: 'usd', amount_total: 10000 });
     }
     if (url.endsWith('/checkout/sessions/cs_mismatch')) {
@@ -75,7 +76,7 @@ async function main() {
     const { GET } = await import('@/app/dashboard/(panel)/tienda/retorno/route');
     const { POST } = await import('@/app/api/academia/stripe/route');
     const paypalWebhook = await import('@/app/api/academia/paypal/route');
-    const { grantAccess } = await import('@/lib/valux/fulfill');
+    const { grantAccess, fulfillPaypalOrder } = await import('@/lib/valux/fulfill');
     const { setSubscriptionStatus, markPayout, reconcilePayout, recoverPaypalPayout } = await import('@/lib/valux/actions');
 
     await createPaypalOrder({ amountCents: 10000, currency: 'USD', description: 'Prueba', returnUrl: 'https://example.test', cancelUrl: 'https://example.test' });
@@ -120,6 +121,16 @@ async function main() {
     const [webhookOrder] = await sql`SELECT status FROM orders WHERE id = 'finance-stripe-order'`;
     assert.equal(webhookOrder.status, 'pagado');
 
+    const earlyBody = JSON.stringify({ id: 'evt_store_early', type: 'checkout.session.completed', data: { object: { id: 'cs_finance_early', metadata: { order_id: 'finance-store-early' } } } });
+    const earlySignature = createHmac('sha256', process.env.STRIPE_WEBHOOK_SECRET).update(`${timestamp}.${earlyBody}`).digest('hex');
+    const earlyRequest = () => new Request('https://example.test/api/academia/stripe', {
+      method: 'POST', body: earlyBody, headers: { 'stripe-signature': `t=${timestamp},v1=${earlySignature}` },
+    });
+    assert.equal((await POST(earlyRequest())).status, 500);
+    await sql`INSERT INTO orders (id, product_id, amount_cents, status, gateway_id) VALUES ('finance-store-early', 'finance-product', 10000, 'pendiente', 'cs_finance_early')`;
+    assert.equal((await POST(earlyRequest())).status, 200);
+    assert.equal((await sql`SELECT status FROM orders WHERE id = 'finance-store-early'`)[0].status, 'pagado');
+
     await sql`INSERT INTO orders (id, product_id, amount_cents, status, gateway_id) VALUES ('finance-mismatch', 'finance-product', 10000, 'pendiente', 'cs_mismatch')`;
     const mismatch = await GET(new Request('https://example.test/dashboard/tienda/retorno?session_id=cs_mismatch'));
     assert.match(mismatch.headers.get('location') || '', /error=pago/);
@@ -137,6 +148,20 @@ async function main() {
     await sql`UPDATE valux_settings SET commission_percent = 0 WHERE id = 'valux'`;
     await sql`INSERT INTO valux_people (id, name, email, role) VALUES ('finance-teacher', 'Docente', 'finance-teacher@example.test', 'profesor')`;
     await sql`INSERT INTO lms_courses (id, slug, title, price_cents, teacher_id) VALUES ('finance-course', 'finance-course', 'Curso', 10000, 'finance-teacher')`;
+    await sql`INSERT INTO valux_intents (id, paypal_order_id, kind, item_id, buyer_name, buyer_email, amount_cents, months)
+      VALUES ('academy-intent', 'academy-order', 'curso', 'finance-course', 'Alumno', 'paypal-student@example.test', 27000, 1)`;
+    captured = false;
+    paypalAmount = '10.00';
+    paypalCurrency = 'JPY';
+    assert.equal(await fulfillPaypalOrder('academy-order'), null);
+    assert.equal(captured, false);
+    paypalCurrency = 'USD';
+    paypalAmount = '9.99';
+    assert.equal(await fulfillPaypalOrder('academy-order'), null);
+    assert.equal(captured, false);
+    paypalAmount = '10.00';
+    assert.ok(await fulfillPaypalOrder('academy-order'));
+    assert.equal(captured, true);
     await grantAccess({ kind: 'curso', itemId: 'finance-course', name: 'Alumno', email: 'finance-student@example.test', paypalOrderId: 'finance-payment', amountCents: 10000 });
     const [sale] = await sql`SELECT fee_cents, seller_cents FROM valux_sales WHERE paypal_order_id = 'finance-payment'`;
     assert.equal(Number(sale.fee_cents), 0);

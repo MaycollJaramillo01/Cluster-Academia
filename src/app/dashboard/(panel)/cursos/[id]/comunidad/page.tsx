@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import Link from 'next/link';
 import { HStack } from '@astryxdesign/core/HStack';
 import { VStack } from '@astryxdesign/core/VStack';
 import { AcademySubmit } from '@/components/academia/AcademySubmit';
@@ -7,7 +8,7 @@ import { requireCourseEditor } from '@/lib/crm/course-access';
 import { crm } from '@/lib/crm/db';
 import { canDo } from '@/lib/crm/roles';
 import { listLessonQuestions, listReviewsForModeration } from '@/lib/valux/course-community';
-import { answerLessonQuestion, moderateCourseReview } from '@/lib/valux/community-actions';
+import { answerLessonQuestion, hideCourseReview, publishCourseReview } from '@/lib/valux/community-actions';
 
 const REVIEW: Record<string, { label: string; tone: 'ok' | 'wait' | 'off' }> = {
   publicada: { label: 'Publicada', tone: 'ok' },
@@ -16,21 +17,33 @@ const REVIEW: Record<string, { label: string; tone: 'ok' | 'wait' | 'off' }> = {
 
 export default async function CourseCommunity({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ filtro?: string; resultado?: string }>;
+  searchParams: Promise<{ filtro?: string; resultado?: string; preguntas?: string; resenas?: string }>;
 }) {
   const { id } = await params;
-  const { filtro, resultado } = await searchParams;
+  const { filtro, resultado, preguntas, resenas } = await searchParams;
+  const safePage = (value?: string) => {
+    const page = Number(value || '1');
+    return Number.isSafeInteger(page) && page > 0 && page <= 1000000 ? page : 1;
+  };
+  const questionPage = safePage(preguntas);
+  const reviewPage = safePage(resenas);
   const { session } = await requireCourseEditor(id);
   const sql = await crm();
   const [course] = await sql`SELECT title FROM lms_courses WHERE id = ${id} AND published`;
   if (!course) notFound();
   const filter = filtro === 'respondidas' ? 'respondidas' : 'pendientes';
   const canModerate = canDo(session.role, 'contenido');
-  const [questions, reviews] = await Promise.all([
-    listLessonQuestions(id, filter),
-    canModerate ? listReviewsForModeration(id) : [],
+  const [questionRows, reviewRows] = await Promise.all([
+    listLessonQuestions(id, filter, questionPage),
+    canModerate ? listReviewsForModeration(id, reviewPage) : [],
   ]);
+  const questions = questionRows.slice(0, 100);
+  const reviews = reviewRows.slice(0, 100);
   const base = `/dashboard/cursos/${id}`;
+  const pageUrl = (nextQuestions: number, nextReviews: number, anchor: string) => {
+    const query = new URLSearchParams({ filtro: filter, preguntas: String(nextQuestions), resenas: String(nextReviews) });
+    return `${base}/comunidad?${query.toString()}#${anchor}`;
+  };
   return (
     <VStack gap={8} className="mx-auto w-full max-w-5xl">
       <PageTitle back={{ href: base, label: String(course.title) }} title="Comunidad del curso" />
@@ -59,6 +72,11 @@ export default async function CourseCommunity({ params, searchParams }: {
             ))}
           </ul>
         ) : <Empty title={`No hay preguntas ${filter}.`} />}
+        <HStack gap={3} wrap="wrap" aria-label="Páginas de preguntas">
+          {questionPage > 1 ? <Link className={btnGhost} href={pageUrl(questionPage - 1, reviewPage, 'bandeja')}>Anterior</Link> : null}
+          <p>Página {questionPage}</p>
+          {questionRows.length > 100 ? <Link className={btnGhost} href={pageUrl(questionPage + 1, reviewPage, 'bandeja')}>Siguiente</Link> : null}
+        </HStack>
       </VStack>
 
       {canModerate ? (
@@ -76,18 +94,23 @@ export default async function CourseCommunity({ params, searchParams }: {
                       <Pill tone={status.tone}>{status.label}</Pill>
                     </HStack>
                     {review.body ? <p className="whitespace-pre-wrap break-words text-sm">{review.body}</p> : null}
-                    <form action={moderateCourseReview} className="flex flex-wrap gap-2">
+                    <form className="flex flex-wrap gap-2">
                       <input type="hidden" name="course_id" value={id} />
                       <input type="hidden" name="person_id" value={review.person_id} />
                       <input type="hidden" name="version" value={review.version} />
-                      {review.status !== 'publicada' ? <button name="status" value="publicada" className={btn}>Publicar reseña</button> : null}
-                      {review.status !== 'oculta' ? <button name="status" value="oculta" className={btnGhost}>Ocultar reseña</button> : null}
+                      {review.status !== 'publicada' ? <button formAction={publishCourseReview} className={btn}>Publicar reseña</button> : null}
+                      {review.status !== 'oculta' ? <button formAction={hideCourseReview} className={btnGhost}>Ocultar reseña</button> : null}
                     </form>
                   </li>
                 );
               })}
             </ul>
           ) : <Empty title="Aún no hay reseñas." />}
+          <HStack gap={3} wrap="wrap" aria-label="Páginas de reseñas">
+            {reviewPage > 1 ? <Link className={btnGhost} href={pageUrl(questionPage, reviewPage - 1, 'moderacion')}>Anterior</Link> : null}
+            <p>Página {reviewPage}</p>
+            {reviewRows.length > 100 ? <Link className={btnGhost} href={pageUrl(questionPage, reviewPage + 1, 'moderacion')}>Siguiente</Link> : null}
+          </HStack>
         </VStack>
       ) : null}
     </VStack>

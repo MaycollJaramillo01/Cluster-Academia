@@ -47,10 +47,22 @@ export async function approveTransfer(formData: FormData) {
   if (!id) return;
   const sql = await crm();
   if (bankRef) {
-    await sql`
-      UPDATE valux_transfers SET status = 'aprobando', bank_ref = ${bankRef}, reviewed_at = now()
-      WHERE id = ${id} AND status IN ('pendiente', 'vencida')
-    `;
+    if (bankRef.length > 120) redirect('/dashboard/cursos/transferencias?error=banco');
+    const normalized = bankRef.toUpperCase();
+    const [, rows] = await sql.transaction((tx) => [
+      tx`SELECT pg_advisory_xact_lock(hashtextextended(${'transferencia-banco:' + normalized}, 0))`,
+      tx`UPDATE valux_transfers SET status = 'aprobando', bank_ref = ${bankRef}, reviewed_at = now()
+        WHERE id = ${id} AND status IN ('pendiente', 'vencida')
+          AND NOT EXISTS (SELECT FROM valux_transfers other WHERE other.id <> ${id}
+            AND other.status IN ('aprobando', 'aprobada', 'reembolsada') AND upper(btrim(other.bank_ref)) = ${normalized})
+        RETURNING id`,
+    ]);
+    if (!rows.length) {
+      const [transfer] = await sql`SELECT status, bank_ref FROM valux_transfers WHERE id = ${id}`;
+      if (transfer?.status !== 'aprobando' || String(transfer.bank_ref || '').trim().toUpperCase() !== normalized) {
+        redirect('/dashboard/cursos/transferencias?error=banco-duplicado');
+      }
+    }
   } else {
     const [transfer] = await sql`SELECT status FROM valux_transfers WHERE id = ${id}`;
     if (transfer?.status !== 'aprobando') redirect('/dashboard/cursos/transferencias?error=banco');

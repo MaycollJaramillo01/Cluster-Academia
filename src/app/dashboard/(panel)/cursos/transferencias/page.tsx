@@ -18,6 +18,7 @@ const FILTERS = [
 
 const ERRORS: Record<string, string> = {
   banco: 'Anota el número de operación del banco antes de aprobar.',
+  'banco-duplicado': 'La operación ya está vinculada a otra transferencia. Comprueba el depósito antes de continuar.',
   acceso: 'El depósito quedó confirmado, pero el acceso no se entregó. El sistema volverá a intentarlo; también puedes reintentarlo aquí.',
 };
 

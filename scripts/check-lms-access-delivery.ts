@@ -42,6 +42,9 @@ async function main() {
     if (String(url) === 'https://api.stripe.com/v1/checkout/sessions/cs_fase1') {
       return Response.json({ payment_status: 'paid', currency: 'hnl', amount_total: 10000 });
     }
+    if (String(url) === 'https://api.stripe.com/v1/checkout/sessions/cs_fase1_early') {
+      return Response.json({ payment_status: 'paid', currency: 'hnl', amount_total: 10000 });
+    }
     if (String(url) === 'https://api.stripe.com/v1/checkout/sessions/cs_fase1_expired') {
       return Response.json({ payment_status: 'paid', currency: 'hnl', amount_total: 35000, subscription: 'sub_fase1_expired', invoice: 'in_fase1_expired' });
     }
@@ -174,6 +177,17 @@ async function main() {
     customer_email: 'renew-fase1@example.test',
     subscription_details: { metadata: owned ? { kind: 'suscripcion', buyer_email: 'renew-fase1@example.test' } : {} },
   });
+  const earlyCheckout = () => sendEvent('evt_early_checkout', 'checkout.session.completed', {
+    id: 'cs_fase1_early', metadata: { kind: 'curso', item_id: 'phase1-paid', buyer_email: 'early@example.test' },
+  });
+  assert.equal((await earlyCheckout()).status, 500);
+  assert.equal((await sql`SELECT processed_at FROM stripe_events WHERE id = 'evt_early_checkout'`)[0].processed_at, null);
+  await sql`INSERT INTO valux_intents(id,paypal_order_id,kind,item_id,buyer_name,buyer_email,amount_cents,months)
+    VALUES ('early-checkout-intent','cs_fase1_early','curso','phase1-paid','Estudiante','early@example.test',10000,1)`;
+  assert.equal((await earlyCheckout()).status, 200);
+  assert.equal((await sql`SELECT id FROM valux_sales WHERE paypal_order_id = 'cs_fase1_early'`).length, 1);
+  assert.equal((await earlyCheckout()).status, 200);
+  assert.equal((await sql`SELECT id FROM valux_sales WHERE paypal_order_id = 'cs_fase1_early'`).length, 1);
   assert.equal((await sendInvoice()).status, 500);
   await activateSubscription({ gatewayId: 'sub_fase1', email: 'renew-fase1@example.test', name: 'Renovación', planId: 'pro', periodEnd: null });
   assert.equal((await sendInvoice()).status, 200);
@@ -239,6 +253,17 @@ async function main() {
   assert.equal((await retryApprovedTransfers()).delivered, 0);
   assert.equal((await sql`SELECT status FROM valux_transfers WHERE id='phase1-trans'`)[0].status, 'aprobada');
   assert.equal((await sql`SELECT id FROM valux_sales WHERE paypal_order_id='tr_CL-FASE1'`).length, 1);
+  await sql`INSERT INTO valux_transfers(id,reference,kind,item_id,buyer_name,buyer_email,amount_cents,expires_at)
+    VALUES ('bank-race-a','CL-RACE-A','curso','phase1-transfer','Uno','bank-a@example.test',5000,now()+interval '1 day'),
+      ('bank-race-b','CL-RACE-B','curso','phase1-transfer','Dos','bank-b@example.test',5000,now()+interval '1 day')`;
+  const bankRace = await Promise.allSettled([
+    approveTransfer(form({ id: 'bank-race-a', bank_ref: ' Operacion-Compartida ' })),
+    approveTransfer(form({ id: 'bank-race-b', bank_ref: 'operacion-compartida' })),
+  ]);
+  assert.equal(bankRace.filter((r) => r.status === 'rejected' && redirectTo('/dashboard/cursos/transferencias?ok=1')(r.reason)).length, 1);
+  assert.equal(bankRace.filter((r) => r.status === 'rejected' && redirectTo('/dashboard/cursos/transferencias?error=banco-duplicado')(r.reason)).length, 1);
+  assert.equal((await sql`SELECT id FROM valux_transfers WHERE id IN ('bank-race-a','bank-race-b') AND status = 'aprobada'`).length, 1);
+  assert.equal((await sql`SELECT id FROM valux_sales WHERE paypal_order_id IN ('tr_CL-RACE-A','tr_CL-RACE-B')`).length, 1);
   await sql`INSERT INTO valux_transfers(id,reference,kind,item_id,description,buyer_name,buyer_email,amount_cents,months,expires_at,status,bank_ref,reviewed_at,bump_item_id,bump_cents)
     VALUES
       ('phase1-old-transfer','CL-FASE1-OLD','curso','phase1-transfer','Curso','Banco anterior','old-bank-fase1@example.test',5000,1,now()-interval '31 days','aprobada','previa',now()-interval '32 days',NULL,0),

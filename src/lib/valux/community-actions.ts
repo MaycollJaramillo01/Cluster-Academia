@@ -7,6 +7,7 @@ import { crm } from '@/lib/crm/db';
 import { requireDashboard } from '@/lib/crm/session';
 import { academiaPersonId } from './session';
 import { lessonContext } from './lesson-progress';
+import { reviewAccessSql } from './course-community';
 
 export async function postLessonQuestion(form: FormData) {
   const personId = await academiaPersonId();
@@ -51,15 +52,14 @@ export async function saveCourseReview(form: FormData) {
   const path = `/academia/${encodeURIComponent(slug)}`;
   if (!Number.isInteger(rating) || rating < 1 || rating > 5 || body.length > 1500) redirect(`${path}?resena=error#resenas`);
   const sql = await crm();
-  const [row] = await sql`INSERT INTO lms_course_reviews (course_id, person_id, rating, body)
-    SELECT c.id, e.person_id, ${rating}, ${body} FROM lms_courses c
-    JOIN lms_enrollments e ON e.course_id = c.id AND e.person_id = ${personId}
-    JOIN valux_people v ON v.id = e.person_id AND v.is_active
-    WHERE c.slug = ${slug} AND c.published AND c.teacher_id IS DISTINCT FROM v.id
+  const [row] = await sql.query(`INSERT INTO lms_course_reviews (course_id, person_id, rating, body)
+    SELECT c.id, v.id, $1, $2 FROM lms_courses c
+    JOIN valux_people v ON v.id = $3 AND v.is_active
+    WHERE c.slug = $4 AND c.published AND c.teacher_id IS DISTINCT FROM v.id AND ${reviewAccessSql}
       AND EXISTS (SELECT FROM lms_progress p JOIN lms_lessons l ON l.id = p.lesson_id
         WHERE p.person_id = v.id AND l.course_id = c.id AND p.completed_at IS NOT NULL)
     ON CONFLICT (course_id, person_id) DO UPDATE SET rating = EXCLUDED.rating, body = EXCLUDED.body,
-      status = 'pendiente', updated_at = now() RETURNING course_id`;
+      status = 'pendiente', updated_at = now() RETURNING course_id`, [rating, body, personId, slug]);
   if (!row) redirect(`${path}?resena=acceso#resenas`);
   revalidatePath(path);
   revalidatePath(`/dashboard/cursos/${row.course_id}/comunidad`);
@@ -81,4 +81,14 @@ export async function moderateCourseReview(form: FormData) {
   revalidatePath(`/academia/${row.slug}`);
   revalidatePath(path);
   redirect(`${path}?resultado=resena#moderacion`);
+}
+
+export async function publishCourseReview(form: FormData) {
+  form.set('status', 'publicada');
+  await moderateCourseReview(form);
+}
+
+export async function hideCourseReview(form: FormData) {
+  form.set('status', 'oculta');
+  await moderateCourseReview(form);
 }

@@ -4,7 +4,7 @@ import { paypalOrderPaid, paypalSubscriptionPayments, readPaypalSubscription } f
 import { readStripeCheckout, readStripeSubscription } from './stripe';
 import { sendQueuedAcademiaMail } from './mail-queue';
 import { site } from '@/lib/site';
-import { academyMoney, CURRENCY, usdToHnlCents, payoutDueAt, periodYm, previousYm, splitCents } from './money';
+import { academyMoney, CURRENCY, hnlToUsdCents, usdToHnlCents, payoutDueAt, periodYm, previousYm, splitCents } from './money';
 import { advanceStage, trackEvent } from './events';
 import { cleanCode } from './coupons';
 import type { NeonQueryFunctionInTransaction } from '@neondatabase/serverless';
@@ -330,8 +330,9 @@ export async function fulfillPaypalOrder(orderId: string): Promise<Fulfilled> {
   const intent = await getIntent(orderId);
   if (!intent) return null;
   if (!(await alreadyPaid(orderId))) {
-    const order = await paypalOrderPaid(orderId);
-    if (!order.paid || usdToHnlCents(order.amountCents) + 1 < intent.amountCents) return null;
+    const expectedUsdCents = hnlToUsdCents(intent.amountCents);
+    const order = await paypalOrderPaid(orderId, expectedUsdCents);
+    if (!order.paid || order.currency !== 'USD' || order.amountCents !== expectedUsdCents) return null;
   }
   return grantFromIntent(intent, orderId);
 }
