@@ -29,43 +29,41 @@ export async function GET(request: Request) {
   if (!authorized(request)) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   const started = Date.now();
   const result: Record<string, unknown> & { automations: number; sent: number; failed: number; expired: number } = { automations: 0, sent: 0, failed: 0, expired: 0 };
-  try {
-    result.automations = await processDue(200);
-    result.expired = await expireTransfers();
-    result.stripeAccess = await retryPendingStripePayments().catch(async (error) => {
-      await alertTeam('entrega de pagos con tarjeta', error);
-      return 'failed';
-    });
-    result.transferAccess = await retryApprovedTransfers().catch(async (error) => {
-      await alertTeam('entrega de transferencias', error);
-      return 'failed';
-    });
-    result.subscriptionSync = await retryPendingSubscriptionSync();
-    result.careersNotifications = await processApplicationNotifications();
-    result.mailQueue = await retryAcademiaMail();
-    // La conciliación falla sola: no detiene las campañas.
-    const reconcile = await nightlyReconcile().catch(async (error) => {
-      await alertTeam('conciliación nocturna', error);
-      return 'failed' as const;
-    });
-    result.reconcile = reconcile;
-    if (reconcile && reconcile !== 'failed' && (reconcile.failed > 0 || reconcile.eventErrors > 0)) {
-      await alertTeam('conciliación con pendientes', `Pagos de Stripe sin entregar: ${reconcile.failed}. Eventos de Stripe sin procesar (2 días): ${reconcile.eventErrors}. Revisa stripe_events y los logs.`);
+  const errors: string[] = [];
+  const run = async <T>(label: string, task: () => Promise<T>): Promise<T | undefined> => {
+    try { return await task(); } catch (error) {
+      errors.push(label);
+      try { await alertTeam(label, error); } catch (alertError) { console.error('[cron] alerta fallida:', alertError); }
+      return undefined;
     }
-    result.followups = await runFollowups().catch(async (error) => {
-      await alertTeam('correos de seguimiento', error);
-      return 'failed';
-    });
+  };
+  try {
+    result.automations = await run('automatizaciones', () => processDue(200)) ?? 0;
+    result.expired = await run('vencimiento de transferencias', expireTransfers) ?? 0;
+    result.stripeAccess = await run('entrega de pagos con tarjeta', retryPendingStripePayments) ?? 'failed';
+    result.transferAccess = await run('entrega de transferencias', retryApprovedTransfers) ?? 'failed';
+    result.subscriptionSync = await run('sincronización de suscripciones', retryPendingSubscriptionSync) ?? 'failed';
+    result.careersNotifications = await run('avisos de postulaciones', processApplicationNotifications) ?? 'failed';
+    result.mailQueue = await run('cola de correo de academia', retryAcademiaMail) ?? 'failed';
+    // La conciliación falla sola: no detiene las campañas.
+    const reconcile = await run('conciliación nocturna', nightlyReconcile);
+    result.reconcile = reconcile === undefined ? 'failed' : reconcile;
+    if (reconcile && (reconcile.failed > 0 || reconcile.eventErrors > 0)) {
+      await run('alerta de conciliación', () => alertTeam('conciliación con pendientes', `Pagos de Stripe sin entregar: ${reconcile.failed}. Eventos de Stripe sin procesar (2 días): ${reconcile.eventErrors}. Revisa stripe_events y los logs.`));
+    }
+    result.followups = await run('correos de seguimiento', runFollowups) ?? 'failed';
     // Lotes de campañas hasta acercarse al límite de la función.
     while (Date.now() - started < 240_000) {
-      const batch = await processCampaignSends(80);
+      const batch = await run('campañas', () => processCampaignSends(80));
+      if (!batch) break;
       result.sent += batch.sent;
       result.failed += batch.failed;
       if (batch.sent + batch.failed + batch.skipped === 0) break;
     }
   } catch (error) {
-    await alertTeam('tarea programada', error);
+    await run('tarea programada', async () => { throw error; });
     return NextResponse.json({ ...result, error: 'failed' }, { status: 500 });
   }
+  if (errors.length) return NextResponse.json({ ...result, error: 'failed', errors }, { status: 500 });
   return NextResponse.json(result);
 }

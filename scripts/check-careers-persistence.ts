@@ -54,8 +54,13 @@ async function main() {
     let webhookCalls = 0;
     let emailCalls = 0;
     globalThis.fetch = async (input, init) => {
-      if (String(input).includes('hook.example.test')) { webhookCalls += 1; return Response.json({ ok: true }); }
+      if (String(input).includes('hook.example.test')) {
+        assert.ok(init?.signal instanceof AbortSignal);
+        webhookCalls += 1;
+        return Response.json({ ok: true });
+      }
       if (String(input).includes('api.resend.com')) {
+        assert.ok(init?.signal instanceof AbortSignal);
         emailCalls += 1;
         if (emailCalls === 1) throw new Error('Respuesta perdida');
         return Response.json({ id: 'test' });
