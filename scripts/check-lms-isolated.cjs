@@ -41,7 +41,8 @@ if (process.env.LMS_TEST_SCHEMA) {
       'check-lms-certificates.ts', 'check-lms-published-course.ts', 'check-crm-ingest.ts',
       'check-finance-regressions.ts', 'check-security-regressions.ts', 'check-careers-security.ts',
       'check-careers-persistence.ts', 'check-delivery-queues.ts', 'check-phase4-regressions.ts',
-      'check-subscription-sync.ts', 'check-cron-isolation.ts',
+      'check-subscription-sync.ts', 'check-cron-isolation.ts', 'check-payment-recovery.ts',
+      'check-subscription-lifecycle.ts',
     ];
     for (const test of tests) {
       const schema = 'lms_test_' + require('node:crypto').randomBytes(8).toString('hex');

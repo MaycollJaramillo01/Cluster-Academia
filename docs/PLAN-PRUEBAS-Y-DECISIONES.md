@@ -90,7 +90,7 @@ Lectura de la revisión `3c8d7ab` del 30 de noviembre de 2026. Describe lo que h
 | Fallos, excepciones y responsable | Pendiente |
 | Limpieza de datos y esquemas de prueba | Pendiente |
 
-Referencias existentes: [suite aislada](../scripts/check-lms-isolated.cjs), [regresiones financieras](../scripts/check-finance-regressions.ts), [seguridad LMS](../scripts/check-lms-security.ts), [estudiantes](../scripts/check-lms-student.ts), [certificados](../scripts/check-lms-certificates.ts), [sincronización de suscripciones](../scripts/check-subscription-sync.ts), [colas](../scripts/check-delivery-queues.ts) y [cron](../scripts/check-cron-isolation.ts). La existencia de un archivo no implica que cubra todos los casos listados ni que haya pasado en el entorno actual.
+Referencias existentes: [suite aislada](../scripts/check-lms-isolated.cjs), [regresiones financieras](../scripts/check-finance-regressions.ts), [seguridad LMS](../scripts/check-lms-security.ts), [estudiantes](../scripts/check-lms-student.ts), [certificados](../scripts/check-lms-certificates.ts), [sincronización de suscripciones](../scripts/check-subscription-sync.ts), [recuperación de pagos](../scripts/check-payment-recovery.ts), [ciclo de membresías](../scripts/check-subscription-lifecycle.ts), [colas](../scripts/check-delivery-queues.ts) y [cron](../scripts/check-cron-isolation.ts). La existencia de un archivo no implica que cubra todos los casos listados ni que haya pasado en el entorno actual.
 
 ## 4. Puertas de entrega
 
@@ -195,4 +195,32 @@ Riesgos, recuperación y responsable:
 - Ninguna cola distingue un rechazo confirmado de una respuesta perdida; el correo de la academia reintenta sin límite.
 - Responsable: por asignar.
 Estado: AC-305 verificado como documento.
+```
+
+### 30 de noviembre de 2026 · AC-205 y AC-206
+
+```text
+ID y alcance: AC-205 y AC-206, pruebas de fallos, solicitudes paralelas y ciclo de membresías con Stripe y PayPal simulados. Solo pruebas.
+Revisión inicial y final: código de 05a1be0, igual en src/ a 3c8d7ab. Final: el commit que añade las dos suites.
+Archivos y entidades afectadas: scripts/check-payment-recovery.ts, scripts/check-subscription-lifecycle.ts, la lista de scripts/check-lms-isolated.cjs, el mapa de pagos, este registro y el backlog. Las suites escriben solo en el esquema temporal de su ejecución.
+Comportamiento anterior y nuevo: la aplicación no cambia. Las pruebas fijan el comportamiento vigente, incluidas las observaciones 1, 5 y 11 del mapa de pagos.
+Migración y compatibilidad: no aplica.
+Entorno y tipo de datos, sin secretos: estación local sin base aislada. Datos ficticios con correos example.test; Stripe, PayPal y Resend se sustituyen en fetch con claves de prueba inventadas.
+Comandos, suites y resultado:
+- npx tsc --noEmit: sin errores.
+- npx eslint sobre las dos suites y el ejecutor: sin avisos.
+- npm run test:lms: pendiente; necesita LMS_TEST_DATABASE_URL, que solo existe en CI.
+Casos cubiertos:
+- T08: firma con otro secreto (400, sin registro); pago dos centavos menor (sin entrega en el retorno; 500 y evento sin procesar en el webhook); un centavo menor se acepta.
+- T06: si falla la entrega del bump, el curso principal queda y el reenvío completa el bump sin duplicar la venta; la conciliación repone el bump de una intención antigua.
+- T05 y T09: dos clics simultáneos en la devolución manual devuelven la venta y su bump una vez; devolver solo el bump conserva el curso principal; devolver a mano un cobro de membresía con Stripe deja la membresía activa.
+- Observación 5: sin sesión se crean dos pagos del mismo curso, sin Idempotency-Key, que dejan dos ventas y una matrícula; con sesión se vuelve al curso sin cobrar.
+- T07 y T10: alta por Checkout y primera factura con una venta y un aviso; renovación que extiende el periodo; factura reenviada; periodo vencido que reactiva la renovación tardía; baja seguida de factura y al revés; cancelación del alumno con fallo de Stripe y al fin del periodo; cancelación del panel que una factura tardía no reabre; PayPal anterior con ACTIVATED repetido, cobro antes del alta, renovación en HNL y vencimiento.
+Casos no probados y motivo: captura concurrente de órdenes PayPal anteriores (ya no se crean), cierre de disputas y devolución parcial (sin decisión N04), cupones (N06) y proveedores reales en sandbox (AC-207).
+Riesgos, recuperación y responsable:
+- Hasta pasar en CI, las suites pueden fallar por un supuesto del entorno; un fallo detiene el ejecutor en esa suite.
+- Una factura procesada después de la baja en Stripe reactiva la membresía; con el orden inverso queda vencida (N03).
+- Las pruebas de las observaciones 1 y 5 cambiarán si una decisión cambia ese comportamiento.
+- Responsable: por asignar.
+Estado: AC-205 y AC-206 en curso hasta que las suites pasen en CI.
 ```

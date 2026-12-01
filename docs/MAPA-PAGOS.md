@@ -282,15 +282,15 @@ Todas simulan al proveedor reemplazando `fetch` y corren con `npm run test:lms` 
 
 | Flujo | Suites |
 |---|---|
-| Compra con Stripe | [check-lms-access-delivery.ts](../scripts/check-lms-access-delivery.ts), [check-academia-currency.ts](../scripts/check-academia-currency.ts) |
-| Membresía con Stripe | [check-lms-access-delivery.ts](../scripts/check-lms-access-delivery.ts), [check-subscription-sync.ts](../scripts/check-subscription-sync.ts), [check-lms-cierre.ts](../scripts/check-lms-cierre.ts), [check-phase4-regressions.ts](../scripts/check-phase4-regressions.ts) |
+| Compra con Stripe | [check-lms-access-delivery.ts](../scripts/check-lms-access-delivery.ts), [check-academia-currency.ts](../scripts/check-academia-currency.ts), [check-payment-recovery.ts](../scripts/check-payment-recovery.ts) |
+| Membresía con Stripe | [check-lms-access-delivery.ts](../scripts/check-lms-access-delivery.ts), [check-subscription-sync.ts](../scripts/check-subscription-sync.ts), [check-lms-cierre.ts](../scripts/check-lms-cierre.ts), [check-phase4-regressions.ts](../scripts/check-phase4-regressions.ts), [check-subscription-lifecycle.ts](../scripts/check-subscription-lifecycle.ts) |
 | Transferencia | [check-lms-access-delivery.ts](../scripts/check-lms-access-delivery.ts), [check-lms-security.ts](../scripts/check-lms-security.ts), [check-cron-isolation.ts](../scripts/check-cron-isolation.ts) |
-| Devolución y disputa | [check-academia.ts](../scripts/check-academia.ts), [check-lms-access-delivery.ts](../scripts/check-lms-access-delivery.ts), [check-lms-cierre.ts](../scripts/check-lms-cierre.ts) |
+| Devolución y disputa | [check-academia.ts](../scripts/check-academia.ts), [check-lms-access-delivery.ts](../scripts/check-lms-access-delivery.ts), [check-lms-cierre.ts](../scripts/check-lms-cierre.ts), [check-payment-recovery.ts](../scripts/check-payment-recovery.ts) |
 | Liquidación | [check-finance-regressions.ts](../scripts/check-finance-regressions.ts), [check-lms-cierre.ts](../scripts/check-lms-cierre.ts), [check-phase4-regressions.ts](../scripts/check-phase4-regressions.ts) |
-| PayPal anterior y tienda | [check-finance-regressions.ts](../scripts/check-finance-regressions.ts), [check-subscription-sync.ts](../scripts/check-subscription-sync.ts) |
-| Reintentos y conciliación | [check-lms-access-delivery.ts](../scripts/check-lms-access-delivery.ts), [check-lms-cierre.ts](../scripts/check-lms-cierre.ts), [check-delivery-queues.ts](../scripts/check-delivery-queues.ts), [check-cron-isolation.ts](../scripts/check-cron-isolation.ts) |
+| PayPal anterior y tienda | [check-finance-regressions.ts](../scripts/check-finance-regressions.ts), [check-subscription-sync.ts](../scripts/check-subscription-sync.ts), [check-subscription-lifecycle.ts](../scripts/check-subscription-lifecycle.ts) |
+| Reintentos y conciliación | [check-lms-access-delivery.ts](../scripts/check-lms-access-delivery.ts), [check-lms-cierre.ts](../scripts/check-lms-cierre.ts), [check-delivery-queues.ts](../scripts/check-delivery-queues.ts), [check-cron-isolation.ts](../scripts/check-cron-isolation.ts), [check-payment-recovery.ts](../scripts/check-payment-recovery.ts) |
 
-Sin prueba: la acción `refundSale`, `createOrder` de la tienda y el alta y los cobros de suscripciones de PayPal (`BILLING.SUBSCRIPTION.ACTIVATED`, `PAYMENT.SALE.COMPLETED`).
+Sin prueba: `createOrder` de la tienda. La acción `refundSale` y el alta y los cobros de suscripciones de PayPal (`BILLING.SUBSCRIPTION.ACTIVATED`, `PAYMENT.SALE.COMPLETED`) tienen prueba desde AC-205 y AC-206.
 
 ## 9. Observaciones para AC-205 a AC-209 y AC-303
 
@@ -306,5 +306,6 @@ Comportamiento vigente que no se cambia sin decisión:
 8. PayPal anterior no tiene registro de eventos, devoluciones, disputas ni conciliación.
 9. `setSubscriptionEnded` no tiene llamadas en `src/`; solo lo usan pruebas ([fulfill.ts:461](../src/lib/valux/fulfill.ts#L461)).
 10. `orders.gateway_id` no tiene índice único y la tienda no tiene devoluciones ni conciliación.
+11. Una factura de Stripe procesada después de la baja de la suscripción la reactiva hasta el fin del periodo cobrado; si la factura llega antes, la baja la deja vencida. El estado final depende del orden de los avisos (N03, AC-206).
 
 **Estado:** mapa completo de los flujos vigentes, sin cambios de código ni pruebas ejecutadas. AC-205, AC-206 y AC-209 ya tienen la base que pedían; AC-207 necesita credenciales sandbox.
