@@ -360,3 +360,43 @@ Riesgos, recuperación y responsable:
 - Responsable: por asignar.
 Estado: AC-205, AC-206 y AC-209 verificados. AC-306 verificado en los seguimientos; la cola de correo de la academia y las del CRM esperan N14.
 ```
+
+### 1 de diciembre de 2026 · Decisiones, accesos, AC-307 y AC-101
+
+```text
+ID y alcance: complemento de AC-005 y de los bloqueos vigentes (efecto de cada respuesta N01–N15 y forma de entregar cada acceso); AC-307 (propuesta de alertas); AC-101 (inventario del arranque del esquema y diseño del ejecutor). Solo documentación; AC-307 espera N14 y AC-101, AC-002.
+Revisión inicial y final: a24b731 → 2b0f084 (decisiones y accesos), 6c3afbe (AC-307) y 5fa5544 (AC-101), en la rama local maycoll/plan-maestro-preparacion, sin publicar. Final: el commit que añade esta entrada.
+Archivos y entidades afectadas: este registro, el backlog, PROPUESTA-ALERTAS-OPERACION.md y PLAN-MIGRACIONES-IDENTIDAD.md. Ninguna tabla ni ruta.
+Comportamiento anterior y nuevo: sin cambios. No se recomienda ninguna regla de negocio ni se fijan responsables o umbrales.
+Migración y compatibilidad: el diseño de AC-101 parte de que las 195 sentencias actuales se pueden repetir y propone una transición en dos pasos; no se aplica nada.
+Entorno y tipo de datos, sin secretos: estación local sin base.
+Comandos, suites y resultado:
+- git diff --check y verificación de enlaces relativos, rangos de línea y anclas: correctos.
+- Cada referencia por línea nueva se comprobó contra el código citado.
+- Conteo de STATEMENTS por tipo de sentencia con un script que solo lee db.ts: 195 en total.
+Casos no probados y motivo: las consultas de AC-307 no se ejecutaron contra datos reales (AC-002); el bloqueo de tablas que causa el arranque se mide en la copia de AC-004.
+Riesgos, recuperación y responsable:
+- La propuesta y el diseño pueden cambiar con N14 y con la comparación de AC-002.
+- Responsable: por asignar.
+Estado: decisiones N01–N15 pendientes; AC-307 propuesto; AC-101 diseñado, sin línea base.
+```
+
+### 1 de diciembre de 2026 · Suites de la matriz de acceso y de las consultas de alertas
+
+```text
+ID y alcance: prueba de la matriz vigente de AC-201 (check-access-matrix.ts) y validación de las consultas de AC-307 (check-alert-queries.ts). No cambian permisos ni comportamiento.
+Revisión inicial y final: a24b731 → c0d8e8c y 6c3afbe, sin publicar. Final: el commit que añade esta entrada.
+Archivos y entidades afectadas: las dos suites, el ejecutor aislado, INVENTARIO-AUTORIZACION.md y las referencias de este registro. Cada suite usa su propio esquema lms_test_.
+Comportamiento anterior y nuevo: sin cambios. check-access-matrix.ts fija canReadProduct (gratuito sin persona; persona activa; junta o autor; cualquier membresía vigente sin mirar su nivel; venta sin reembolso), el orden de canReadCourse (pausa, gratuidad, persona, rol, matrícula y nivel, también leído de la base) y la descarga de productos (gratuito sin sesión, compra, reembolso, revisión y archivo). check-alert-queries.ts ejecuta las ocho consultas de la propuesta sobre el esquema de la aplicación.
+Migración y compatibilidad: no aplica.
+Entorno y tipo de datos, sin secretos: estación local sin base; datos ficticios con correos example.test.
+Comandos, suites y resultado:
+- npx tsc --noEmit: correcto.
+- npx eslint sobre las suites: los mismos avisos no-require-imports que las suites existentes, por el require que sustituye módulos; CI no ejecuta eslint.
+- npm run test:lms no se ejecutó: no hay base aislada local. Pendiente de CI.
+Casos no probados y motivo: las páginas que llaman a estas funciones (la ruta de descargas sí se prueba) y la configuración real de Bunny y Vercel Blob (AC-203).
+Riesgos, recuperación y responsable:
+- Si un caso falla en CI, la diferencia indica una regla mal leída en el inventario o un cambio de comportamiento: se corrige el inventario o se investiga el cambio, sin ajustar la prueba a ciegas.
+- Responsable: por asignar.
+Estado: pendiente de CI.
+```
