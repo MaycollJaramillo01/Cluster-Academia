@@ -1,6 +1,6 @@
 # Inventario de colas y tareas (AC-305)
 
-Lectura del código de `3d5d988` del 30 de noviembre de 2026, actualizada con el cambio de AC-306 en el correo de la academia y los seguimientos. Cumple los pasos 1 y 2 del [apartado 6 del plan maestro](PLAN-MAESTRO-ACADEMIA.md#6-colas-cron-y-observabilidad-ac-305-a-ac-308): enumera cada punto que encola o ejecuta trabajo y qué controla cada variable de activación. El inventario no cambia variables, código ni datos. El valor de las variables en cada entorno no se consultó (AC-001). Los flujos de pago se detallan en el [mapa de pagos](MAPA-PAGOS.md).
+Lectura del código de `3d5d988` del 30 de noviembre de 2026, actualizada con los cambios de AC-306 en el correo de la academia y los seguimientos, y de AC-209 en la conciliación. Cumple los pasos 1 y 2 del [apartado 6 del plan maestro](PLAN-MAESTRO-ACADEMIA.md#6-colas-cron-y-observabilidad-ac-305-a-ac-308): enumera cada punto que encola o ejecuta trabajo y qué controla cada variable de activación. El inventario no cambia variables, código ni datos. El valor de las variables en cada entorno no se consultó (AC-001). Los flujos de pago se detallan en el [mapa de pagos](MAPA-PAGOS.md).
 
 ## 1. Variables de activación
 
@@ -29,7 +29,7 @@ Con `CRM_OPERATIONS_ENABLED` distinto de `true` no corre ningún reintento: los 
 | Transferencias aprobadas: `valux_transfers` | Aprobación en el panel. | Cron, 25 ([transfer-fulfillment.ts:37](../src/lib/valux/transfer-fulfillment.ts#L37)). | `fulfillment_attempted_at`, 15 minutos, con `SKIP LOCKED`. | Entrega idempotente. | Sin límite. |
 | Vencimiento de transferencias | — | Cron ([transfers.ts:150](../src/lib/valux/transfers.ts#L150)). | Una sola sentencia. | No aplica. | No aplica. |
 | Sincronización de membresías: `subscription_sync_pending` ([db.ts:508](../src/lib/crm/db.ts#L508)) | Webhooks de Stripe y PayPal que llegan antes del alta. | Cron, 20; el alta de esa membresía, 1 ([subscription-sync.ts:74](../src/lib/valux/subscription-sync.ts#L74)). | Token 5 minutos; la generación conserva el aviso más reciente. | Lectura del estado vigente en el proveedor. | Cada 5 minutos, sin límite. |
-| Conciliación nocturna: `crm_reconcile_runs` ([db.ts:689](../src/lib/crm/db.ts#L689)) | — | Cron, una vez al día desde las 3:00 de Tegucigalpa ([reconcile.ts:35](../src/lib/valux/reconcile.ts#L35)). | Token por día durante 15 minutos. | Con fallos, el día queda abierto. | A los 5 minutos; alerta con pagos sin entregar o eventos sin procesar. |
+| Conciliación nocturna: `crm_reconcile_runs` ([db.ts:689](../src/lib/crm/db.ts#L689)) | — | Cron, una vez al día desde las 3:00 de Tegucigalpa, hasta 10 páginas de cada lista por pasada ([reconcile.ts:54](../src/lib/valux/reconcile.ts#L54)). | Token por día durante 15 minutos; ventana, cursores y casos pendientes en `progress`. | Con fallos o páginas pendientes, el día queda abierto. Un pago que no se puede entregar por importe o moneda queda en revisión sin impedir el cierre. | A los 5 minutos, desde el cursor y repitiendo solo lo que falló; alerta con pagos sin entregar o eventos sin procesar. |
 | Webhook de Stripe: `stripe_events` ([db.ts:793](../src/lib/crm/db.ts#L793)) | Stripe. | Cada entrega del evento. | Registro por ID de evento. | Responde 500 y guarda el error. | Reintenta Stripe; la conciliación cuenta los pendientes de 2 días. |
 | Liquidaciones por PayPal: `valux_payouts` | Finanzas. | Acciones del panel; no hay cron. | Token 5 minutos y `sender_batch_id`. | Queda `en revisión` con una nota. | Manual: recuperar o registrar el lote ([mapa de pagos](MAPA-PAGOS.md#37-liquidación-a-docentes)). |
 | Alertas: `crm_meta` con clave `alert:<tema>` | Cron, webhooks de pago y errores de servidor ([instrumentation.ts:2](../src/instrumentation.ts#L2)). | En línea ([alerts.ts:10](../src/lib/valux/alerts.ts#L10)). | Un correo por tema cada 60 minutos. | Si el correo falla, el tema se libera a los 5 minutos. | No aplica. |
@@ -51,11 +51,11 @@ Los envíos del CRM devuelven solo `true` o `false` ([deliver.ts:19](../src/lib/
 | Avisos de Postulaciones | Probado | Probado | Probado, con entrega parcial | Probado | [check-careers-persistence.ts](../scripts/check-careers-persistence.ts), [check-delivery-queues.ts](../scripts/check-delivery-queues.ts) |
 | Correo de la academia | Probado | Probado | Probado, también rechazo | Probado | [check-lms-security.ts](../scripts/check-lms-security.ts), [check-queue-recovery.ts](../scripts/check-queue-recovery.ts) |
 | Seguimientos | Probado | Probado | Probado | Probado, también rechazo dentro de una tanda | [check-lms-security.ts](../scripts/check-lms-security.ts), [check-queue-recovery.ts](../scripts/check-queue-recovery.ts); [check-seguimiento.ts](../scripts/check-seguimiento.ts) prueba la selección de destinatarios |
-| Conciliación nocturna | Probado | Probado | No aplica | Probado | [check-delivery-queues.ts](../scripts/check-delivery-queues.ts) |
+| Conciliación nocturna | Probado | Probado, también reanudación desde el cursor | No aplica | Probado | [check-delivery-queues.ts](../scripts/check-delivery-queues.ts), [check-reconcile-continuation.ts](../scripts/check-reconcile-continuation.ts) |
 | Pagos, transferencias y membresías | Ver el [mapa de pagos](MAPA-PAGOS.md#8-pruebas-que-ya-ejercitan-cada-flujo) | | | | |
 | Cron completo | No aplica | No aplica | No aplica | Fallos aislados por tarea | [check-cron-isolation.ts](../scripts/check-cron-isolation.ts) |
 
-Ninguna suite se ejecutó para este inventario. Los casos que cita [check-queue-recovery.ts](../scripts/check-queue-recovery.ts), añadida en AC-306, quedan pendientes de que esa suite pase en CI.
+Ninguna suite se ejecutó para este inventario. Los casos que citan [check-queue-recovery.ts](../scripts/check-queue-recovery.ts), de AC-306, y [check-reconcile-continuation.ts](../scripts/check-reconcile-continuation.ts), de AC-209, quedan pendientes de que esas suites pasen en CI.
 
 ## 5. Observaciones para AC-306 y AC-307
 

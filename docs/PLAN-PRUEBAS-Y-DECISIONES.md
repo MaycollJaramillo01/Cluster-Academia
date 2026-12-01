@@ -44,7 +44,7 @@ Lectura de la revisión `3c8d7ab` del 30 de noviembre de 2026. Describe lo que h
 | N08 | Un curso publicado se cambia mediante un borrador revisado que, al publicarse, se aplica al mismo curso para todos. Conserva los ID de las lecciones y con ellos el progreso; puede borrar secciones y recursos, pero no lecciones existentes. No hay versión fija por alumno: una lección completada sigue completada aunque cambie su contenido o actividad. Dos revisiones en conflicto se detectan con `authoring_version`. | [course-revisions.ts:46](../src/lib/crm/course-revisions.ts#L46), [course-revisions.ts:53](../src/lib/crm/course-revisions.ts#L53), [actions.ts:841](../src/lib/valux/actions.ts#L841) | AC-402 sobre este comportamiento. |
 | N09 | Cuestionario y lista de pasos se corrigen en el servidor y aprueban solo con todo correcto, con intentos ilimitados. Se guarda el XP de la aprobación y un evento con aciertos y total, no las respuestas. La tarea escrita tiene una fila por alumno y lección: el reenvío tras pedir cambios sobrescribe la respuesta e incrementa `attempt`. | [mission.ts:72](../src/lib/valux/mission.ts#L72), [actions.ts:868](../src/lib/valux/actions.ts#L868), [assignment-actions.ts:34](../src/lib/valux/assignment-actions.ts#L34) | Nada de AC-404 sin la decisión. |
 | N10 | Se emite una vez por alumno y curso si la persona está activa, el curso está publicado y accesible, el nombre es válido y todas las lecciones están completadas con su actividad aprobada. Guarda copia del título, el nombre y el número de lecciones, y se verifica con `share_code`. No hay revocación ni reemisión. | [certificates.ts:47](../src/lib/valux/certificates.ts#L47), [db.ts:749](../src/lib/crm/db.ts#L749) | Pruebas de emisión simultánea de AC-405. |
-| N11 | `contacts` (CRM) y `valux_people` (Academia) son tablas distintas. Cada compra localiza o crea a la persona por correo normalizado. La migración de producción `lms_contact_identity_v1` vincula matrículas y avance de contactos con personas por correo y los marca como acceso manual; no se ha comprobado si llegó a ejecutarse en la base real. | [fulfill.ts:44](../src/lib/valux/fulfill.ts#L44), [lms-enrollment.ts:33](../src/lib/crm/lms-enrollment.ts#L33), [db.ts:915](../src/lib/crm/db.ts#L915) | Conteos por identidad de AC-003; AC-106 la necesita. |
+| N11 | `contacts` (CRM) y `valux_people` (Academia) son tablas distintas. Cada compra localiza o crea a la persona por correo normalizado. La migración de producción `lms_contact_identity_v1` vincula matrículas y avance de contactos con personas por correo y los marca como acceso manual; no se ha comprobado si llegó a ejecutarse en la base real. | [fulfill.ts:44](../src/lib/valux/fulfill.ts#L44), [lms-enrollment.ts:33](../src/lib/crm/lms-enrollment.ts#L33), [db.ts:916](../src/lib/crm/db.ts#L916) | Conteos por identidad de AC-003; AC-106 la necesita. |
 | N12 | Una sola organización: no hay columnas de empresa. Leads y eventos externos se distinguen por sitio de origen, con un token por hostname en `CRM_INGEST_KEYS`. | [ingest:16](../src/app/api/crm/ingest/route.ts#L16), [db.ts:770](../src/lib/crm/db.ts#L770) | Todo el plan, que supone una organización. |
 | N13 | Existen moderación de comunidad, reseñas `pendiente`/`publicada`/`oculta`, preguntas por lección respondidas por el equipo y solicitudes de pausa o reanudación con motivo y revisión. No hay casos de soporte ni apelaciones. | [db.ts:183](../src/lib/crm/db.ts#L183), [db.ts:722](../src/lib/crm/db.ts#L722), [db.ts:288](../src/lib/crm/db.ts#L288) | Nada de AC-409 sin la decisión. |
 | N14 | Cron cada cinco minutos, inactivo salvo con `CRM_OPERATIONS_ENABLED=true`, con fallos aislados por tarea. `alertTeam` envía un correo a `ALERT_EMAIL`, o al del sitio, como máximo una vez por hora y tema. No hay guardia, objetivos de recuperación ni responsable definidos. | [vercel.json](../vercel.json), [cron:28](../src/app/api/cron/crm/route.ts#L28), [alerts.ts:10](../src/lib/valux/alerts.ts#L10) | AC-305 (inventario de ejecutores). |
@@ -90,7 +90,7 @@ Lectura de la revisión `3c8d7ab` del 30 de noviembre de 2026. Describe lo que h
 | Fallos, excepciones y responsable | Pendiente |
 | Limpieza de datos y esquemas de prueba | Pendiente |
 
-Referencias existentes: [suite aislada](../scripts/check-lms-isolated.cjs), [regresiones financieras](../scripts/check-finance-regressions.ts), [seguridad LMS](../scripts/check-lms-security.ts), [estudiantes](../scripts/check-lms-student.ts), [certificados](../scripts/check-lms-certificates.ts), [sincronización de suscripciones](../scripts/check-subscription-sync.ts), [recuperación de pagos](../scripts/check-payment-recovery.ts), [ciclo de membresías](../scripts/check-subscription-lifecycle.ts), [colas](../scripts/check-delivery-queues.ts), [recuperación de colas](../scripts/check-queue-recovery.ts) y [cron](../scripts/check-cron-isolation.ts). La existencia de un archivo no implica que cubra todos los casos listados ni que haya pasado en el entorno actual.
+Referencias existentes: [suite aislada](../scripts/check-lms-isolated.cjs), [regresiones financieras](../scripts/check-finance-regressions.ts), [seguridad LMS](../scripts/check-lms-security.ts), [estudiantes](../scripts/check-lms-student.ts), [certificados](../scripts/check-lms-certificates.ts), [sincronización de suscripciones](../scripts/check-subscription-sync.ts), [recuperación de pagos](../scripts/check-payment-recovery.ts), [ciclo de membresías](../scripts/check-subscription-lifecycle.ts), [colas](../scripts/check-delivery-queues.ts), [recuperación de colas](../scripts/check-queue-recovery.ts), [conciliación con continuación](../scripts/check-reconcile-continuation.ts) y [cron](../scripts/check-cron-isolation.ts). La existencia de un archivo no implica que cubra todos los casos listados ni que haya pasado en el entorno actual.
 
 ## 4. Puertas de entrega
 
@@ -261,4 +261,39 @@ Riesgos, recuperación y responsable:
 - Hasta pasar en CI, la suite puede fallar por un supuesto del entorno; un fallo detiene el ejecutor en esa suite.
 - Responsable: por asignar.
 Estado: AC-306 en curso hasta que la suite pase en CI. La distinción está hecha en los seguimientos; la cola de correo y las del CRM esperan N14.
+```
+
+### 30 de noviembre de 2026 · AC-209
+
+```text
+ID y alcance: AC-209, conciliación nocturna de Stripe con cursor, reanudación, resumen por ventana y casos en revisión. Cambio de código y pruebas.
+Revisión inicial y final: d65594b. Final: el commit que añade la suite.
+Archivos y entidades afectadas: src/lib/valux/reconcile.ts, src/lib/valux/stripe.ts, src/lib/crm/db.ts, scripts/check-reconcile-continuation.ts, la lista de scripts/check-lms-isolated.cjs, MAPA-PAGOS.md, INVENTARIO-COLAS.md, un enlace de este registro y el backlog. Tablas crm_reconcile_runs y crm_meta.
+Comportamiento anterior y nuevo:
+- Antes, cada ejecución del día revisaba hasta 100 intenciones pendientes y hasta 10 páginas de las sesiones de las 48 h previas a ese momento, sin cursor, y cerraba el día si nada fallaba aunque quedaran intenciones o páginas. Un fallo dejaba el día abierto y la ejecución siguiente repetía todo.
+- Ahora la primera ejecución fija la ventana de 48 h. Cada ejecución recorre hasta 10 páginas de 100 de intenciones pendientes, ordenadas por ID, y de sesiones, y guarda el cursor después de cada página. La siguiente sigue desde el cursor y repite solo las sesiones que fallaron. El día se cierra cuando las dos listas se agotan y no quedan reintentos.
+- Un pago con intención que no se puede entregar (sin pagar, otra moneda o importe menor) se anota en la lista de revisión del día y no impide cerrarlo; antes la conciliación lo pasaba por alto.
+- El resumen de crm_meta.academia_reconcile añade complete, review, from, to y openDays (días anteriores sin terminar).
+- Sin cambios: la entrega, que es idempotente; la reserva del día; la alerta del cron con fallos o eventos sin procesar; la marca de miembros inactivos.
+Migración y compatibilidad: ALTER TABLE crm_reconcile_runs ADD COLUMN IF NOT EXISTS progress JSONB, nula y al final de STATEMENTS. Una fila anterior sin progress empieza una ventana nueva al retomarse. listPaidStripeSessions no tiene otras llamadas.
+Entorno y tipo de datos, sin secretos: estación local sin base aislada. Datos ficticios con correos example.test; Stripe y Resend se sustituyen en fetch con una clave de prueba inventada.
+Comandos, suites y resultado:
+- npx tsc --noEmit: sin errores.
+- npx eslint sobre los archivos cambiados y la suite: sin avisos.
+- Script local que imprime la línea de cada enlace a código del mapa de pagos y del inventario de colas: todas apuntan a la función o sentencia citada.
+- Enlaces relativos y git diff --check: correctos.
+- npm run test:lms: pendiente; necesita LMS_TEST_DATABASE_URL, que solo existe en CI.
+Casos cubiertos (T16):
+- 101 intenciones pendientes se recorren en dos páginas por cursor.
+- Quince páginas de Stripe: la primera ejecución entrega la intención validada y las tres primeras páginas y falla en la cuarta; el cursor queda en la tercera.
+- Dos ejecuciones simultáneas: una sola continúa desde la cuarta página, con diez como máximo. La sesión que falla queda para reintento, la de importe menor en revisión, el día abierto y un día anterior sin terminar, contado.
+- La ejecución siguiente repite la sesión que falló, pide solo las dos últimas páginas y cierra el día. Todas las páginas usan la misma ventana y cada pago deja una venta.
+Casos no probados y motivo: clasificación de sesiones pagadas sin intención, devoluciones, renovaciones, PayPal y banco (D4 del plan de pagos); Stripe real en sandbox (AC-207).
+Riesgos, recuperación y responsable:
+- Una sesión que falla siempre deja el día abierto y se repite en cada pasada, con la alerta agrupada por hora, como antes; ya no repite la ventana entera.
+- Un día sin terminar no se retoma al día siguiente: queda contado en openDays, con su ventana y su cursor en su fila. La ventana del día siguiente cubre la mitad más reciente de la suya.
+- La lista de revisión y openDays solo se ven en crm_meta, en la respuesta del cron y en la tabla; avisar de ellos corresponde a AC-307 (N14).
+- Hasta pasar en CI, la suite puede fallar por un supuesto del entorno.
+- Responsable: por asignar.
+Estado: AC-209 en curso hasta que la suite pase en CI.
 ```

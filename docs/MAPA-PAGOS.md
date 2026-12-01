@@ -1,6 +1,6 @@
 # Mapa de pagos (AC-204)
 
-Lectura del código de `08b98f1` del 30 de noviembre de 2026; `src/` no cambia desde `3c8d7ab`. Cumple el [apartado D1](PLAN-PAGOS-CONCILIACION.md#d1-mapa-por-proveedor) del plan de pagos: describe cada flujo vigente con sus IDs, claves y recuperación. No cambia pagos, proveedores ni datos, ni adopta políticas; devoluciones, monedas y liquidaciones siguen pendientes de N03–N07 ([comportamiento vigente](PLAN-PRUEBAS-Y-DECISIONES.md#comportamiento-vigente-en-el-código-ac-005)).
+Lectura del código de `08b98f1` del 30 de noviembre de 2026, actualizada con el cambio de AC-209 en la conciliación. Cumple el [apartado D1](PLAN-PAGOS-CONCILIACION.md#d1-mapa-por-proveedor) del plan de pagos: describe cada flujo vigente con sus IDs, claves y recuperación. No cambia pagos, proveedores ni datos, ni adopta políticas; devoluciones, monedas y liquidaciones siguen pendientes de N03–N07 ([comportamiento vigente](PLAN-PRUEBAS-Y-DECISIONES.md#comportamiento-vigente-en-el-código-ac-005)).
 
 ## 1. Alcance
 
@@ -45,7 +45,7 @@ La intención no tiene columna de estado: se crea al iniciar el pago, `payment_v
 | Inicio y webhook | Acción `checkout` ([actions.ts:50](../src/lib/valux/actions.ts#L50)). Retorno `/academia/stripe/retorno?session_id=` ([route.ts:5](../src/app/academia/stripe/retorno/route.ts#L5)). Webhook `POST /api/academia/stripe` con `checkout.session.completed` y `checkout.session.async_payment_succeeded` ([route.ts:49](../src/app/api/academia/stripe/route.ts#L49)). |
 | Objeto e ID | Sesión `cs_…` en modo `payment`, con una segunda línea para el *bump* ([stripe.ts:28](../src/lib/valux/stripe.ts#L28)). Intención con el ID de la sesión en `paypal_order_id`, guardada antes de redirigir a Stripe ([actions.ts:121](../src/lib/valux/actions.ts#L121)). |
 | Idempotencia propia | Intención única por sesión. La entrega toma bloqueos `academia:pago:<cs_…>` y `academia:curso:<curso>:<persona>` y escribe con `ON CONFLICT` sobre `valux_sales.paypal_order_id` y la matrícula ([fulfill.ts:147](../src/lib/valux/fulfill.ts#L147)). El *bump* es otra venta con ID `<cs_…>:bump` ([fulfill.ts:267](../src/lib/valux/fulfill.ts#L267)). La creación de la sesión no envía `Idempotency-Key`. |
-| Datos firmados | Webhook con HMAC-SHA256 y 5 minutos de tolerancia; en preview se rechazan eventos reales ([stripe.ts:173](../src/lib/valux/stripe.ts#L173)). El retorno no está firmado: su ID solo sirve para leer la sesión en la API. Monto y artículo salen de la intención, no de la metadata. |
+| Datos firmados | Webhook con HMAC-SHA256 y 5 minutos de tolerancia; en preview se rechazan eventos reales ([stripe.ts:169](../src/lib/valux/stripe.ts#L169)). El retorno no está firmado: su ID solo sirve para leer la sesión en la API. Monto y artículo salen de la intención, no de la metadata. |
 | Validación | En retorno, webhook o reintento: la API indica `paid`, moneda HNL y un monto no menor que el de la intención menos un centavo ([fulfill.ts:291](../src/lib/valux/fulfill.ts#L291)). |
 | Cambios locales | Persona (por correo), venta con `entitlement_applied_at`, matrícula si es curso, uso del cupón y correo en cola, en una sola sentencia ([fulfill.ts:151](../src/lib/valux/fulfill.ts#L151)); después, envío del correo y eventos `payment_succeeded` y `purchase_completed`. La donación crea `valux_donations` en lugar de una venta ([fulfill.ts:95](../src/lib/valux/fulfill.ts#L95)). Al final, `fulfilled_at` ([fulfill.ts:325](../src/lib/valux/fulfill.ts#L325)). |
 | Reintentos | Stripe reintenta si el webhook responde 500; el error queda en `stripe_events.error` ([route.ts:122](../src/app/api/academia/stripe/route.ts#L122)). Cron: intenciones validadas sin entregar, 25 por pasada y 5 minutos entre intentos ([reconcile.ts:5](../src/lib/valux/reconcile.ts#L5)). Conciliación nocturna (apartado 6). Recargar el retorno repite la entrega sin duplicarla. |
@@ -61,7 +61,7 @@ La intención no tiene columna de estado: se crea al iniciar el pago, `payment_v
 | Inicio y webhook | Como 3.1, con la sesión en modo `subscription` y la metadata copiada a la suscripción ([stripe.ts:60](../src/lib/valux/stripe.ts#L60)). También `invoice.paid`. |
 | Objeto e ID | Sesión `cs_…`, suscripción `sub_…` y primera factura `in_…`. Localmente: intención con `cs_…`, membresía con `gateway_id` y `paypal_order_id` iguales a `sub_…`, venta con `paypal_order_id` igual a `in_…`. |
 | Idempotencia propia | Membresía única por `gateway_id` ([db.ts:505](../src/lib/crm/db.ts#L505)); bloqueos por `sub_…`, `cs_…` e `in_…`; una venta por factura, así que el alta y `invoice.paid` registran la misma factura una vez ([fulfill.ts:415](../src/lib/valux/fulfill.ts#L415)). |
-| Datos firmados | Como 3.1; además se lee la suscripción en la API ([stripe.ts:105](../src/lib/valux/stripe.ts#L105)). |
+| Datos firmados | Como 3.1; además se lee la suscripción en la API ([stripe.ts:101](../src/lib/valux/stripe.ts#L101)). |
 | Validación | Sesión pagada en HNL por el monto; si la suscripción o su fin de periodo aún no existen, se lanza un error para reintentar ([fulfill.ts:301](../src/lib/valux/fulfill.ts#L301)). Queda activa solo con `active` o `trialing` y periodo futuro. |
 | Cambios locales | Persona, membresía cuyo vencimiento solo avanza, correo y `subscription_started` si se creó activa, venta de la primera factura y `fulfilled_at`. Al terminar aplica una sincronización pendiente de esa suscripción ([fulfill.ts:367](../src/lib/valux/fulfill.ts#L367)). |
 | Reintentos | Los de 3.1. |
@@ -137,7 +137,7 @@ stateDiagram-v2
 |---|---|
 | Actor | Stripe, cuando se reembolsa en su panel, o Finanzas con el botón "Reembolsar" de Ventas. |
 | Inicio y webhook | `charge.refunded` ([route.ts:114](../src/app/api/academia/stripe/route.ts#L114)); acción `refundSale` ([actions.ts:948](../src/lib/valux/actions.ts#L948)). |
-| Objeto e ID | Cargo y `payment_intent` de Stripe, que la API traduce a sesión, factura y suscripción ([stripe.ts:138](../src/lib/valux/stripe.ts#L138)). En la devolución manual, el ID de la venta y su `paypal_order_id`. |
+| Objeto e ID | Cargo y `payment_intent` de Stripe, que la API traduce a sesión, factura y suscripción ([stripe.ts:134](../src/lib/valux/stripe.ts#L134)). En la devolución manual, el ID de la venta y su `paypal_order_id`. |
 | Idempotencia propia | `valux_revoked_orders` con clave por orden y `refunded_at IS NULL` en la actualización; bloqueos de pago y de curso ([fulfill.ts:551](../src/lib/valux/fulfill.ts#L551)). |
 | Datos firmados | Firma del webhook; `refunded` (devolución total) se toma del evento. |
 | Validación | Solo devolución total; la parcial se ignora ([route.ts:115](../src/app/api/academia/stripe/route.ts#L115)). Un cargo que no corresponde a una venta, intención o membresía registradas se ignora, salvo que su factura sea de una suscripción de la academia ([route.ts:20](../src/app/api/academia/stripe/route.ts#L20)). |
@@ -231,7 +231,7 @@ El nombre es histórico: la columna guarda IDs de varios proveedores y tipos, y 
 | `orders.gateway_id` | Sesión `cs_…` u orden de PayPal de la tienda | Sin índice ([db.ts:469](../src/lib/crm/db.ts#L469)) |
 | `stripe_events.id` | Evento `evt_…` | Clave primaria ([db.ts:793](../src/lib/crm/db.ts#L793)) |
 
-El código distingue por prefijo en tres sitios: `cs_%` en la conciliación ([reconcile.ts:72](../src/lib/valux/reconcile.ts#L72)), `tr_` en la devolución ([fulfill.ts:594](../src/lib/valux/fulfill.ts#L594)) e `I-`/`sub_` al cancelar ([actions.ts:271](../src/lib/valux/actions.ts#L271)). Las órdenes y ventas de PayPal no tienen prefijo fijo. Antes de sustituir la columna por proveedor y referencia hay que contar los valores por prefijo en cada base (AC-002, AC-301).
+El código distingue por prefijo en tres sitios: `cs_%` en la conciliación ([reconcile.ts:123](../src/lib/valux/reconcile.ts#L123)), `tr_` en la devolución ([fulfill.ts:594](../src/lib/valux/fulfill.ts#L594)) e `I-`/`sub_` al cancelar ([actions.ts:271](../src/lib/valux/actions.ts#L271)). Las órdenes y ventas de PayPal no tienen prefijo fijo. Antes de sustituir la columna por proveedor y referencia hay que contar los valores por prefijo en cada base (AC-002, AC-301).
 
 ## 5. Claves de concurrencia
 
@@ -252,13 +252,14 @@ El código distingue por prefijo en tres sitios: `cs_%` en la conciliación ([re
 
 El cron `/api/cron/crm` corre cada 5 minutos y solo actúa con `CRM_OPERATIONS_ENABLED=true` y `CRON_SECRET` ([route.ts:27](../src/app/api/cron/crm/route.ts#L27), [vercel.json](../vercel.json)). En pagos ejecuta, con fallos aislados por tarea: vencimiento de transferencias, entrega de pagos con tarjeta validados, entrega de transferencias aprobadas, sincronización de membresías pendientes y conciliación nocturna ([route.ts:41](../src/app/api/cron/crm/route.ts#L41)).
 
-La conciliación corre una vez al día desde las 3:00 de Tegucigalpa ([reconcile.ts:35](../src/lib/valux/reconcile.ts#L35)):
+La conciliación corre una vez al día desde las 3:00 de Tegucigalpa ([reconcile.ts:54](../src/lib/valux/reconcile.ts#L54)):
 
-1. Entrega las intenciones `cs_` validadas o con venta incompleta, hasta 100, sin límite de antigüedad, y las sesiones pagadas creadas en las últimas 48 h, hasta 10 páginas de 100 y sin cursor ([stripe.ts:68](../src/lib/valux/stripe.ts#L68)).
-2. Marca como inactivos a los miembros sin membresía vigente ([reconcile.ts:94](../src/lib/valux/reconcile.ts#L94)).
-3. Cuenta los eventos de Stripe sin procesar de los últimos 2 días y guarda el resumen en `crm_meta.academia_reconcile`. Con fallos o eventos sin procesar alerta al equipo; con fallos, además, el día queda abierto y se reintenta pasados 5 minutos.
+1. Entrega las intenciones `cs_` validadas o con venta incompleta, sin límite de antigüedad, y las sesiones pagadas de la ventana de 48 h que fija la primera ejecución del día ([stripe.ts:69](../src/lib/valux/stripe.ts#L69)). Cada ejecución recorre hasta 10 páginas de 100 de cada lista y guarda el avance en `crm_reconcile_runs.progress` ([reconcile.ts:35](../src/lib/valux/reconcile.ts#L35)); la pasada siguiente del cron sigue desde ahí, también tras una interrupción.
+2. Una sesión cuya entrega falla se repite en la ejecución siguiente. Un pago con intención que no se puede entregar (sin pagar, otra moneda o importe menor) queda en la lista de revisión del día y no impide cerrarlo.
+3. Marca como inactivos a los miembros sin membresía vigente ([reconcile.ts:149](../src/lib/valux/reconcile.ts#L149)).
+4. Guarda el resumen en `crm_meta.academia_reconcile`: ventana, si terminó, entregas, fallos, casos en revisión, eventos de Stripe sin procesar de los últimos 2 días y días anteriores sin terminar. Con fallos o eventos sin procesar alerta al equipo. Mientras falten páginas o reintentos, el día queda abierto y se retoma pasados 5 minutos.
 
-No cubre PayPal, el banco, facturas de renovación, devoluciones, disputas ni liquidaciones (AC-209).
+No cubre PayPal, el banco, facturas de renovación, devoluciones, disputas ni liquidaciones, y no clasifica las sesiones pagadas sin intención, que pueden ser de la tienda del CRM ([D4 del plan de pagos](PLAN-PAGOS-CONCILIACION.md#d4-conciliación)).
 
 ## 7. Recuperación por punto de fallo
 
@@ -288,7 +289,7 @@ Todas simulan al proveedor reemplazando `fetch` y corren con `npm run test:lms` 
 | Devolución y disputa | [check-academia.ts](../scripts/check-academia.ts), [check-lms-access-delivery.ts](../scripts/check-lms-access-delivery.ts), [check-lms-cierre.ts](../scripts/check-lms-cierre.ts), [check-payment-recovery.ts](../scripts/check-payment-recovery.ts) |
 | Liquidación | [check-finance-regressions.ts](../scripts/check-finance-regressions.ts), [check-lms-cierre.ts](../scripts/check-lms-cierre.ts), [check-phase4-regressions.ts](../scripts/check-phase4-regressions.ts) |
 | PayPal anterior y tienda | [check-finance-regressions.ts](../scripts/check-finance-regressions.ts), [check-subscription-sync.ts](../scripts/check-subscription-sync.ts), [check-subscription-lifecycle.ts](../scripts/check-subscription-lifecycle.ts) |
-| Reintentos y conciliación | [check-lms-access-delivery.ts](../scripts/check-lms-access-delivery.ts), [check-lms-cierre.ts](../scripts/check-lms-cierre.ts), [check-delivery-queues.ts](../scripts/check-delivery-queues.ts), [check-cron-isolation.ts](../scripts/check-cron-isolation.ts), [check-payment-recovery.ts](../scripts/check-payment-recovery.ts) |
+| Reintentos y conciliación | [check-lms-access-delivery.ts](../scripts/check-lms-access-delivery.ts), [check-lms-cierre.ts](../scripts/check-lms-cierre.ts), [check-delivery-queues.ts](../scripts/check-delivery-queues.ts), [check-cron-isolation.ts](../scripts/check-cron-isolation.ts), [check-payment-recovery.ts](../scripts/check-payment-recovery.ts), [check-reconcile-continuation.ts](../scripts/check-reconcile-continuation.ts) |
 
 Sin prueba: `createOrder` de la tienda. La acción `refundSale` y el alta y los cobros de suscripciones de PayPal (`BILLING.SUBSCRIPTION.ACTIVATED`, `PAYMENT.SALE.COMPLETED`) tienen prueba desde AC-205 y AC-206.
 
@@ -301,7 +302,7 @@ Comportamiento vigente que no se cambia sin decisión:
 3. Una disputa revoca al abrirse y su cierre no se procesa (N04).
 4. Stripe acepta un pago hasta un centavo menor que la intención o cualquier importe mayor; PayPal y la tienda exigen el importe exacto.
 5. Sin sesión no se comprueba si el correo ya tiene el curso, y la sesión de Stripe se crea sin `Idempotency-Key`: dos pagos del mismo curso dejan dos ventas y una matrícula (AC-205).
-6. La conciliación solo cubre Stripe, con un tope de páginas sin cursor y 100 intenciones por noche sin continuación; renovaciones, devoluciones, PayPal, banco y liquidaciones quedan fuera (AC-209).
+6. La conciliación solo cubre Stripe. Hasta AC-209 tenía un tope de páginas sin cursor y 100 intenciones por noche sin continuación, y daba el día por terminado igual; ahora sigue por cursor y no lo cierra sin agotar la ventana. Renovaciones, devoluciones, PayPal, banco, liquidaciones y sesiones pagadas sin intención quedan fuera (D4).
 7. `invoice.paid` y `PAYMENT.SALE.COMPLETED` toman el importe del evento sin releerlo en el proveedor; el de PayPal se convierte con la tasa fija (N05, AC-301).
 8. PayPal anterior no tiene registro de eventos, devoluciones, disputas ni conciliación.
 9. `setSubscriptionEnded` no tiene llamadas en `src/`; solo lo usan pruebas ([fulfill.ts:461](../src/lib/valux/fulfill.ts#L461)).

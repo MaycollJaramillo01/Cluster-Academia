@@ -864,6 +864,7 @@ const STATEMENTS = [
   `ALTER TABLE valux_transfers ADD COLUMN IF NOT EXISTS fulfillment_attempted_at TIMESTAMPTZ`,
   `CREATE INDEX IF NOT EXISTS valux_intents_pending_fulfillment_idx ON valux_intents (payment_validated_at)
     WHERE payment_validated_at IS NOT NULL AND fulfilled_at IS NULL`,
+  `ALTER TABLE crm_reconcile_runs ADD COLUMN IF NOT EXISTS progress JSONB`,
 ];
 
 let client: Sql | null = null;
