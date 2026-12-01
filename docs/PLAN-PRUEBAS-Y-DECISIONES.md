@@ -174,3 +174,25 @@ Riesgos, recuperación y responsable:
 - Responsable: por asignar.
 Estado: AC-204 verificado como documento.
 ```
+
+### 30 de noviembre de 2026 · AC-305
+
+```text
+ID y alcance: AC-305, inventario de colas, ejecutores y variables de activación del cron, el panel, las acciones y los webhooks. Solo documentación.
+Revisión inicial y final: código de 3d5d988, igual en src/ a 3c8d7ab. Final: el commit que añade INVENTARIO-COLAS.md.
+Archivos y entidades afectadas: INVENTARIO-COLAS.md, este registro y el backlog. Ninguna tabla, ruta ni variable.
+Comportamiento anterior y nuevo: sin cambios.
+Migración y compatibilidad: no aplica.
+Entorno y tipo de datos, sin secretos: estación local, solo lectura de código. No se consultó el valor de las variables en ningún entorno.
+Comandos, suites y resultado:
+- Búsqueda en src/ de cada productor y ejecutor de colas, de los usos de CRM_OPERATIONS_ENABLED y de las rutas de api/; lectura de las suites de colas para la tabla de cobertura.
+- Script local que imprime la línea de cada enlace a código: todas apuntan a la función o sentencia citada.
+- Enlaces relativos y git diff --check: correctos.
+- Suites: no ejecutadas; el inventario no cambia código.
+Casos no probados y motivo: no se reprodujo ninguna cola; eso corresponde a AC-306, que necesita la base aislada de CI.
+Riesgos, recuperación y responsable:
+- CRM_OPERATIONS_ENABLED no silencia un entorno: crear o importar contactos y enviar campañas ejecutan envíos sin depender de ella.
+- Ninguna cola distingue un rechazo confirmado de una respuesta perdida; el correo de la academia reintenta sin límite.
+- Responsable: por asignar.
+Estado: AC-305 verificado como documento.
+```
