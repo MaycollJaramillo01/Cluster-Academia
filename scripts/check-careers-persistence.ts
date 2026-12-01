@@ -3,7 +3,6 @@ import { mkdtemp, mkdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-/* eslint-disable @typescript-eslint/no-require-imports */
 async function main() {
   if (!process.env.LMS_TEST_SCHEMA) throw new Error('Usa una base de pruebas aislada');
   const dir = await mkdtemp(path.join(tmpdir(), 'cluster-careers-store-'));

@@ -60,7 +60,7 @@ export default async function LessonPage({ params, searchParams }: {
   if (!lesson || !detail) notFound();
   const { course } = detail;
   const readOnly = teacher && Boolean(course.published || course.review_requested_at);
-  const module = detail.sections.find((item) => item.id === lesson.section_id);
+  const section = detail.sections.find((item) => item.id === lesson.section_id);
   const activity = parseMission(lesson.mission);
   const video = lessonEmbed(lesson.video_url || '');
   const directVideo = video ? '' : directLessonVideo(lesson.video_url || '');
@@ -82,7 +82,7 @@ export default async function LessonPage({ params, searchParams }: {
         <Link href={`/dashboard/cursos/${id}?vista=temario#temario`} className="academy-nav academy-focus -ml-3 w-fit"><Icon name="arrow-right" size={16} className="rotate-180" />Volver al temario</Link>
         <HStack gap={4} justify="between" align="end" wrap="wrap">
           <VStack gap={2} className="min-w-0">
-            <p className="break-words text-sm font-semibold text-academy-muted">{course.title}{module ? ` · ${module.title}` : ''}</p>
+            <p className="break-words text-sm font-semibold text-academy-muted">{course.title}{section ? ` · ${section.title}` : ''}</p>
             <Heading level={1} className="academy-title">{lesson.title}</Heading>
           </VStack>
           <Link href={preview} className={btnGhost}><Icon name="play" size={16} aria-hidden="true" />Vista de alumno</Link>

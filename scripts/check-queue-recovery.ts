@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 
 // AC-306: recuperación de colas con Resend simulado. Completa check-delivery-queues y check-lms-security con la
 // cola de correo de la academia, las campañas y las tandas de seguimientos ante rechazo, caída y respuesta perdida.
-/* eslint-disable @typescript-eslint/no-require-imports */
 async function main() {
   if (!process.env.LMS_TEST_SCHEMA) throw new Error('Usa npm run test:lms para aislar los datos');
   const { crm } = require('@/lib/crm/db') as typeof import('@/lib/crm/db');

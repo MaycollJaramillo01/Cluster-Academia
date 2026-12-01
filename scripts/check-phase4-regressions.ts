@@ -3,7 +3,6 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { createHmac } from 'node:crypto';
 
-/* eslint-disable @typescript-eslint/no-require-imports */
 async function main() {
   if (!process.env.LMS_TEST_SCHEMA) throw new Error('Usa una base de pruebas aislada');
   const { selectDatabaseUrl } = await import('@/lib/crm/database-config');

@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { scryptSync } from 'node:crypto';
 
-/* eslint-disable @typescript-eslint/no-require-imports */
 async function main() {
   if (!process.env.LMS_TEST_SCHEMA) throw new Error('Usa una base de pruebas aislada');
   const dir = await mkdtemp(path.join(tmpdir(), 'cluster-careers-security-'));

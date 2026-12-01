@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 
 // AC-209: conciliación nocturna con varias páginas, interrupción, dos ejecuciones, reintento y revisión,
 // con Stripe simulado. Completa check-delivery-queues, que prueba la reserva del día sin Stripe.
-/* eslint-disable @typescript-eslint/no-require-imports */
 async function main() {
   if (!process.env.LMS_TEST_SCHEMA) throw new Error('Usa npm run test:lms para aislar los datos');
   const { crm } = require('@/lib/crm/db') as typeof import('@/lib/crm/db');

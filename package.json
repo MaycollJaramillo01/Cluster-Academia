@@ -42,5 +42,13 @@
     "tsx": "^4.21.0",
     "typescript": "5.7.3",
     "vercel": "^63.1.2"
+  },
+  "overrides": {
+    "next": {
+      "postcss": "$postcss"
+    },
+    "@vercel/cli-config": {
+      "zod": "^4.6.7"
+    }
   }
 }

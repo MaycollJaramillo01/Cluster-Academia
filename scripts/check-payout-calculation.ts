@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 
 // AC-304: cálculo de liquidaciones con el modelo vigente de un docente por curso.
 // Completa check-finance-regressions (envío, respuesta perdida y recuperación) y check-lms-cierre (contratos y saldo).
-/* eslint-disable @typescript-eslint/no-require-imports */
 async function main() {
   if (!process.env.LMS_TEST_SCHEMA) throw new Error('Usa npm run test:lms para aislar los datos');
   const { crm } = require('@/lib/crm/db') as typeof import('@/lib/crm/db');

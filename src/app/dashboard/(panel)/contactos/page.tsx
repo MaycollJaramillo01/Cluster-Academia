@@ -25,6 +25,8 @@ export default async function ContactsPage({
     <div className="space-y-6">
       <PageTitle
         title="Personas"
+        // Es una descarga de una ruta, no una página: Link intentaría precargarla.
+        // eslint-disable-next-line @next/next/no-html-link-for-pages
         action={<a className={btnGhost} href="/dashboard/contactos/exportar">Exportar CSV</a>}
       />
       {params.error ? <Notice>{errors[params.error] || 'No se pudo guardar.'}</Notice> : null}

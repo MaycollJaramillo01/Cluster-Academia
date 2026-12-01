@@ -3,7 +3,6 @@ import { createHmac } from 'node:crypto';
 
 // AC-205: fallos y solicitudes paralelas en compras de la academia con Stripe simulado.
 // Completa check-lms-access-delivery: firma, importe, bump, devolución manual y compra repetida sin sesión.
-/* eslint-disable @typescript-eslint/no-require-imports */
 async function main() {
   if (!process.env.LMS_TEST_SCHEMA) throw new Error('Usa npm run test:lms para aislar los datos');
   const { crm } = require('@/lib/crm/db') as typeof import('@/lib/crm/db');
