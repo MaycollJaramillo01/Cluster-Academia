@@ -491,15 +491,18 @@ export async function computePayouts(period: string) {
   const sql = await crm();
   // Por vendedor: ventas vigentes del mes, honorario fijo del contrato y, si el contrato lo dice,
   // el descuento de reembolsos de este mes sobre ventas de meses que ya se le pagaron,
-  // más el saldo negativo que dejó el mes anterior.
+  // más el saldo negativo que dejó el mes anterior. Solo se descuentan ventas que entraron en el importe
+  // transferido; las liquidaciones sin sale_ids son anteriores a la columna y se descuentan completas.
   const previous = previousYm(period);
   const rows = await sql`
     SELECT p.id AS seller_id, p.contract_kind, p.contract_fee_cents, p.contract_refund,
       COALESCE((SELECT sum(s.seller_cents) FROM valux_sales s
         WHERE s.seller_id = p.id AND s.period_ym = ${period} AND s.refunded_at IS NULL), 0) AS sales,
+      COALESCE((SELECT array_agg(s.id) FROM valux_sales s
+        WHERE s.seller_id = p.id AND s.period_ym = ${period} AND s.refunded_at IS NULL), '{}') AS sale_ids,
       COALESCE((SELECT sum(s.seller_cents) FROM valux_sales s
         JOIN valux_payouts y ON y.seller_id = s.seller_id AND y.period_ym = s.period_ym AND y.status = 'transferida'
-        WHERE s.seller_id = p.id AND s.period_ym < ${period}
+        WHERE s.seller_id = p.id AND s.period_ym < ${period} AND (y.sale_ids IS NULL OR s.id = ANY(y.sale_ids))
           AND to_char(s.refunded_at AT TIME ZONE 'America/Tegucigalpa', 'YYYY-MM') = ${period}), 0) AS clawback,
       COALESCE((SELECT y.carry_cents FROM valux_payouts y WHERE y.seller_id = p.id AND y.period_ym = ${previous}), 0) AS carry
     FROM valux_people p
@@ -511,7 +514,7 @@ export async function computePayouts(period: string) {
   `;
   const dueAt = payoutDueAt(period).toISOString();
   for (const row of rows) {
-    const entry = row as { seller_id: string; contract_kind: string; contract_fee_cents: unknown; contract_refund: string; sales: unknown; clawback: unknown; carry: unknown };
+    const entry = row as { seller_id: string; contract_kind: string; contract_fee_cents: unknown; contract_refund: string; sales: unknown; sale_ids: string[]; clawback: unknown; carry: unknown };
     const sales = Number(entry.sales) || 0;
     const fee = entry.contract_kind === 'honorario' ? Number(entry.contract_fee_cents) || 0 : 0;
     const clawback = entry.contract_refund === 'academia' ? 0 : Number(entry.clawback) || 0;
@@ -535,12 +538,13 @@ export async function computePayouts(period: string) {
     }
     const status = amount ? 'pendiente' : 'sin saldo';
     await sql`
-      INSERT INTO valux_payouts (id, seller_id, period_ym, amount_cents, status, due_at, detail, carry_cents)
-      VALUES (${crypto.randomUUID()}, ${entry.seller_id}, ${period}, ${amount}, ${status}, ${dueAt}, ${detail}, ${carry})
+      INSERT INTO valux_payouts (id, seller_id, period_ym, amount_cents, status, due_at, detail, carry_cents, sale_ids)
+      VALUES (${crypto.randomUUID()}, ${entry.seller_id}, ${period}, ${amount}, ${status}, ${dueAt}, ${detail}, ${carry}, ${entry.sale_ids}::text[])
       ON CONFLICT (seller_id, period_ym) DO UPDATE SET
         amount_cents = CASE WHEN valux_payouts.status IN ('pendiente', 'sin saldo') THEN EXCLUDED.amount_cents ELSE valux_payouts.amount_cents END,
         detail = CASE WHEN valux_payouts.status IN ('pendiente', 'sin saldo') THEN EXCLUDED.detail ELSE valux_payouts.detail END,
         carry_cents = CASE WHEN valux_payouts.status IN ('pendiente', 'sin saldo') THEN EXCLUDED.carry_cents ELSE valux_payouts.carry_cents END,
+        sale_ids = CASE WHEN valux_payouts.status IN ('pendiente', 'sin saldo') THEN EXCLUDED.sale_ids ELSE valux_payouts.sale_ids END,
         status = CASE WHEN valux_payouts.status IN ('pendiente', 'sin saldo') THEN EXCLUDED.status ELSE valux_payouts.status END
     `;
   }
