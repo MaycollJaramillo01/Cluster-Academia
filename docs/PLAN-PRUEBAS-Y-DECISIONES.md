@@ -34,7 +34,7 @@ Lectura de la revisión `3c8d7ab` del 30 de noviembre de 2026. Describe lo que h
 
 | ID | Comportamiento vigente | Evidencia | Avanza sin la decisión |
 |---|---|---|---|
-| N01 | Coexisten compra de curso, compra de producto, membresía por niveles (Esencial 1, Pro 2, Premium 3) y donación. Se cobra con Stripe, PayPal o transferencia, con oferta adicional (*bump*) y posterior (*upsell*). Un curso entra en las membresías de nivel igual o mayor a su `plan_level`; con nivel 0 no entra en ninguna. | [fulfill.ts:12](../src/lib/valux/fulfill.ts#L12), [db.ts:581](../src/lib/crm/db.ts#L581), [data.ts:542](../src/lib/valux/data.ts#L542) | AC-201, AC-204 y AC-205 con las cuatro fuentes. |
+| N01 | Coexisten compra de curso, compra de producto, membresía por niveles (Esencial 1, Pro 2, Premium 3) y donación. Se cobra con tarjeta (Stripe) o transferencia, con oferta adicional (*bump*) y posterior (*upsell*); PayPal ya no se ofrece, pero se procesan sus órdenes y suscripciones anteriores. Un curso entra en las membresías de nivel igual o mayor a su `plan_level`; con nivel 0 no entra en ninguna. | [fulfill.ts:12](../src/lib/valux/fulfill.ts#L12), [ui.tsx:116](../src/components/academia/ui.tsx#L116), [db.ts:581](../src/lib/crm/db.ts#L581), [data.ts:542](../src/lib/valux/data.ts#L542) | AC-201, AC-204 y AC-205 con las cuatro fuentes. |
 | N02 | La compra no vence: la matrícula no tiene fecha de fin. Para leer se exige persona activa, acceso no pausado y curso publicado; al despublicar un curso sus páginas responden 404 también para quien lo compró. `canReadCourse` admite un curso gratuito sin comprobar la persona, salvo pausa. | [data.ts:541](../src/lib/valux/data.ts#L541), [data.ts:410](../src/lib/valux/data.ts#L410), [lección](../src/app/academia/%5Bslug%5D/%5Blesson%5D/page.tsx#L149) | Matriz de rutas de AC-201 con este comportamiento. |
 | N03 | Estados locales `activa`, `no_renueva`, `vencida` y `cancelada`. Dan acceso `activa` y `no_renueva` hasta `current_period_end`, sin gracia posterior. En Stripe, `past_due`, `unpaid`, `incomplete` o `paused` no cambian el estado local ni el periodo, y `invoice.payment_failed` solo envía un aviso. En PayPal, `SUSPENDED` y `CANCELLED` pasan a `no_renueva`; `EXPIRED`, a `vencida`. | [data.ts:529](../src/lib/valux/data.ts#L529), [subscription-sync.ts:56](../src/lib/valux/subscription-sync.ts#L56), [webhook Stripe:79](../src/app/api/academia/stripe/route.ts#L79) | AC-206 sobre estas transiciones. |
 | N04 | Un reembolso total o una disputa marcan la venta con `refunded_at`, borran la matrícula salvo acceso manual u otra compra vigente del curso, cancelan al momento la membresía ligada y bloquean la orden para entregas futuras. Un reembolso parcial de Stripe no cambia el acceso. Al docente se le descuenta un reembolso sobre una venta de un mes ya transferido si su contrato dice `descontar`, que es el valor por defecto; el saldo negativo pasa al mes siguiente. Las constancias emitidas no se revocan. | [fulfill.ts:549](../src/lib/valux/fulfill.ts#L549), [webhook Stripe:114](../src/app/api/academia/stripe/route.ts#L114), [fulfill.ts:500](../src/lib/valux/fulfill.ts#L500) | AC-205 y AC-210 con estas reglas; AC-303 la necesita. |
@@ -44,7 +44,7 @@ Lectura de la revisión `3c8d7ab` del 30 de noviembre de 2026. Describe lo que h
 | N08 | Un curso publicado se cambia mediante un borrador revisado que, al publicarse, se aplica al mismo curso para todos. Conserva los ID de las lecciones y con ellos el progreso; puede borrar secciones y recursos, pero no lecciones existentes. No hay versión fija por alumno: una lección completada sigue completada aunque cambie su contenido o actividad. Dos revisiones en conflicto se detectan con `authoring_version`. | [course-revisions.ts:46](../src/lib/crm/course-revisions.ts#L46), [course-revisions.ts:53](../src/lib/crm/course-revisions.ts#L53), [actions.ts:841](../src/lib/valux/actions.ts#L841) | AC-402 sobre este comportamiento. |
 | N09 | Cuestionario y lista de pasos se corrigen en el servidor y aprueban solo con todo correcto, con intentos ilimitados. Se guarda el XP de la aprobación y un evento con aciertos y total, no las respuestas. La tarea escrita tiene una fila por alumno y lección: el reenvío tras pedir cambios sobrescribe la respuesta e incrementa `attempt`. | [mission.ts:72](../src/lib/valux/mission.ts#L72), [actions.ts:868](../src/lib/valux/actions.ts#L868), [assignment-actions.ts:34](../src/lib/valux/assignment-actions.ts#L34) | Nada de AC-404 sin la decisión. |
 | N10 | Se emite una vez por alumno y curso si la persona está activa, el curso está publicado y accesible, el nombre es válido y todas las lecciones están completadas con su actividad aprobada. Guarda copia del título, el nombre y el número de lecciones, y se verifica con `share_code`. No hay revocación ni reemisión. | [certificates.ts:47](../src/lib/valux/certificates.ts#L47), [db.ts:749](../src/lib/crm/db.ts#L749) | Pruebas de emisión simultánea de AC-405. |
-| N11 | `contacts` (CRM) y `valux_people` (Academia) son tablas distintas. Cada compra localiza o crea a la persona por correo normalizado. La migración de producción `lms_contact_identity_v1` vincula matrículas y avance de contactos con personas por correo y los marca como acceso manual; no se ha comprobado si llegó a ejecutarse en la base real. | [fulfill.ts:44](../src/lib/valux/fulfill.ts#L44), [lms-enrollment.ts:33](../src/lib/crm/lms-enrollment.ts#L33), [db.ts:915](../src/lib/crm/db.ts#L915) | Conteos por identidad de AC-003; AC-106 la necesita. |
+| N11 | `contacts` (CRM) y `valux_people` (Academia) son tablas distintas. Cada compra localiza o crea a la persona por correo normalizado. La migración de producción `lms_contact_identity_v1` vincula matrículas y avance de contactos con personas por correo y los marca como acceso manual; no se ha comprobado si llegó a ejecutarse en la base real. | [fulfill.ts:44](../src/lib/valux/fulfill.ts#L44), [lms-enrollment.ts:33](../src/lib/crm/lms-enrollment.ts#L33), [db.ts:916](../src/lib/crm/db.ts#L916) | Conteos por identidad de AC-003; AC-106 la necesita. |
 | N12 | Una sola organización: no hay columnas de empresa. Leads y eventos externos se distinguen por sitio de origen, con un token por hostname en `CRM_INGEST_KEYS`. | [ingest:16](../src/app/api/crm/ingest/route.ts#L16), [db.ts:770](../src/lib/crm/db.ts#L770) | Todo el plan, que supone una organización. |
 | N13 | Existen moderación de comunidad, reseñas `pendiente`/`publicada`/`oculta`, preguntas por lección respondidas por el equipo y solicitudes de pausa o reanudación con motivo y revisión. No hay casos de soporte ni apelaciones. | [db.ts:183](../src/lib/crm/db.ts#L183), [db.ts:722](../src/lib/crm/db.ts#L722), [db.ts:288](../src/lib/crm/db.ts#L288) | Nada de AC-409 sin la decisión. |
 | N14 | Cron cada cinco minutos, inactivo salvo con `CRM_OPERATIONS_ENABLED=true`, con fallos aislados por tarea. `alertTeam` envía un correo a `ALERT_EMAIL`, o al del sitio, como máximo una vez por hora y tema. No hay guardia, objetivos de recuperación ni responsable definidos. | [vercel.json](../vercel.json), [cron:28](../src/app/api/cron/crm/route.ts#L28), [alerts.ts:10](../src/lib/valux/alerts.ts#L10) | AC-305 (inventario de ejecutores). |
@@ -90,7 +90,7 @@ Lectura de la revisión `3c8d7ab` del 30 de noviembre de 2026. Describe lo que h
 | Fallos, excepciones y responsable | Pendiente |
 | Limpieza de datos y esquemas de prueba | Pendiente |
 
-Referencias existentes: [suite aislada](../scripts/check-lms-isolated.cjs), [regresiones financieras](../scripts/check-finance-regressions.ts), [seguridad LMS](../scripts/check-lms-security.ts), [estudiantes](../scripts/check-lms-student.ts), [certificados](../scripts/check-lms-certificates.ts), [sincronización de suscripciones](../scripts/check-subscription-sync.ts), [colas](../scripts/check-delivery-queues.ts) y [cron](../scripts/check-cron-isolation.ts). La existencia de un archivo no implica que cubra todos los casos listados ni que haya pasado en el entorno actual.
+Referencias existentes: [suite aislada](../scripts/check-lms-isolated.cjs), [regresiones financieras](../scripts/check-finance-regressions.ts), [seguridad LMS](../scripts/check-lms-security.ts), [estudiantes](../scripts/check-lms-student.ts), [certificados](../scripts/check-lms-certificates.ts), [sincronización de suscripciones](../scripts/check-subscription-sync.ts), [recuperación de pagos](../scripts/check-payment-recovery.ts), [ciclo de membresías](../scripts/check-subscription-lifecycle.ts), [colas](../scripts/check-delivery-queues.ts), [recuperación de colas](../scripts/check-queue-recovery.ts), [conciliación con continuación](../scripts/check-reconcile-continuation.ts) y [cron](../scripts/check-cron-isolation.ts). La existencia de un archivo no implica que cubra todos los casos listados ni que haya pasado en el entorno actual.
 
 ## 4. Puertas de entrega
 
@@ -110,7 +110,7 @@ Simular en entorno aislado: el proveedor confirma una compra, se interrumpe el p
 
 ```text
 ID y alcance: AC-001 (rama, remoto, CI y producción); AC-002 a AC-004 (comprobación de bloqueos); AC-005 (comportamiento vigente de N01–N15). Solo documentación.
-Revisión inicial y final: 3c8d7ab, igual a origin/main y sin cambios preparados. Final: el commit que añade este registro, sobre 3c8d7ab.
+Revisión inicial y final: 3c8d7ab, igual a origin/main y sin cambios preparados. Final: 3c0c71f, que main incorporó en c7e09d6.
 Archivos y entidades afectadas: este registro, BACKLOG-IMPLEMENTACION-ACADEMIA.md y PLAN-CORRECCIONES-BACKEND.md. Ninguna tabla ni ruta.
 Comportamiento anterior y nuevo: sin cambios.
 Migración y compatibilidad: no aplica.
@@ -128,4 +128,213 @@ Riesgos, recuperación y responsable:
 - migrateCrmEnrollments vincula contactos y personas por correo. Choca con la regla de AC-106 de no unir por correo; falta comprobar si se ejecutó en la base real.
 - Responsable: por asignar.
 Estado: AC-001 en curso; AC-002, AC-003 y AC-004 bloqueados; AC-005 verificado como documento, con las quince decisiones pendientes.
+```
+
+### 30 de noviembre de 2026 · AC-201
+
+```text
+ID y alcance: AC-201, inventario de autorización de la academia y del panel, con resumen del CRM y Postulaciones. Solo documentación.
+Revisión inicial y final: código de 3c8d7ab. Final: 08b98f1.
+Archivos y entidades afectadas: INVENTARIO-AUTORIZACION.md, este registro y el backlog. Ninguna tabla ni ruta.
+Comportamiento anterior y nuevo: sin cambios.
+Migración y compatibilidad: no aplica.
+Entorno y tipo de datos, sin secretos: estación local, solo lectura de código.
+Comandos, suites y resultado:
+- Revisión de todos los page.tsx, route.ts y archivos 'use server' de la academia y del panel con un script local que lista las comprobaciones de cada función. Las acciones sin comprobación directa se leyeron una a una: todas delegan en otra que la tiene.
+- Enlaces relativos y git diff --check: correctos.
+- Suites: no ejecutadas; el inventario no cambia código.
+Casos no probados y motivo: no se reprodujo cada fila de la matriz con pruebas (AC-202, AC-210) ni se revisó la configuración de Bunny, Vercel Blob o enlaces externos (AC-203).
+Riesgos, recuperación y responsable:
+- La regla de lectura de cursos existe en TypeScript y en SQL; un cambio en una sola abriría o cerraría las reseñas de forma distinta a la lectura.
+- La protección de videos y archivos externos depende del proveedor y no está verificada.
+- canReadProduct no tiene prueba.
+- Responsable: por asignar.
+Estado: AC-201 verificado como documento.
+```
+
+### 30 de noviembre de 2026 · AC-204
+
+```text
+ID y alcance: AC-204, mapa de IDs, estados, claves y recuperación de Stripe, transferencias, PayPal anterior, liquidaciones y tienda del CRM. Solo documentación.
+Revisión inicial y final: código de 08b98f1, igual en src/ a 3c8d7ab. Final: 3d5d988.
+Archivos y entidades afectadas: MAPA-PAGOS.md, este registro, incluida la fila N01, y el backlog. Ninguna tabla ni ruta.
+Comportamiento anterior y nuevo: sin cambios.
+Migración y compatibilidad: no aplica.
+Entorno y tipo de datos, sin secretos: estación local, solo lectura de código.
+Comandos, suites y resultado:
+- Lectura de acciones, webhooks, retornos, cron y tablas de pagos; búsqueda en src/ y scripts/ de las llamadas a cada función de pago.
+- Script local que imprime la línea de cada enlace a código: todas apuntan a la función o sentencia citada.
+- Enlaces relativos y git diff --check: correctos.
+- Suites: no ejecutadas; el mapa no cambia código.
+Casos no probados y motivo: los diagramas Mermaid no se renderizaron en local. Las observaciones 1 y 5 del mapa salen de leer el SQL y quedan para pruebas en AC-205.
+Riesgos, recuperación y responsable:
+- La devolución manual de una venta de membresía no cancela la membresía ni el cobro recurrente, salvo en transferencias.
+- La conciliación solo cubre Stripe; renovaciones, devoluciones, PayPal y banco no se concilian.
+- La fila N01 decía que la academia cobra con PayPal; se corrigió: PayPal ya no se ofrece para pagos nuevos.
+- Responsable: por asignar.
+Estado: AC-204 verificado como documento.
+```
+
+### 30 de noviembre de 2026 · AC-305
+
+```text
+ID y alcance: AC-305, inventario de colas, ejecutores y variables de activación del cron, el panel, las acciones y los webhooks. Solo documentación.
+Revisión inicial y final: código de 3d5d988, igual en src/ a 3c8d7ab. Final: 05a1be0.
+Archivos y entidades afectadas: INVENTARIO-COLAS.md, este registro y el backlog. Ninguna tabla, ruta ni variable.
+Comportamiento anterior y nuevo: sin cambios.
+Migración y compatibilidad: no aplica.
+Entorno y tipo de datos, sin secretos: estación local, solo lectura de código. No se consultó el valor de las variables en ningún entorno.
+Comandos, suites y resultado:
+- Búsqueda en src/ de cada productor y ejecutor de colas, de los usos de CRM_OPERATIONS_ENABLED y de las rutas de api/; lectura de las suites de colas para la tabla de cobertura.
+- Script local que imprime la línea de cada enlace a código: todas apuntan a la función o sentencia citada.
+- Enlaces relativos y git diff --check: correctos.
+- Suites: no ejecutadas; el inventario no cambia código.
+Casos no probados y motivo: no se reprodujo ninguna cola; eso corresponde a AC-306, que necesita la base aislada de CI.
+Riesgos, recuperación y responsable:
+- CRM_OPERATIONS_ENABLED no silencia un entorno: crear o importar contactos y enviar campañas ejecutan envíos sin depender de ella.
+- Ninguna cola distingue un rechazo confirmado de una respuesta perdida; el correo de la academia reintenta sin límite.
+- Responsable: por asignar.
+Estado: AC-305 verificado como documento.
+```
+
+### 30 de noviembre de 2026 · AC-205 y AC-206
+
+```text
+ID y alcance: AC-205 y AC-206, pruebas de fallos, solicitudes paralelas y ciclo de membresías con Stripe y PayPal simulados. Solo pruebas.
+Revisión inicial y final: código de 05a1be0, igual en src/ a 3c8d7ab. Final: c280f05.
+Archivos y entidades afectadas: scripts/check-payment-recovery.ts, scripts/check-subscription-lifecycle.ts, la lista de scripts/check-lms-isolated.cjs, el mapa de pagos, este registro y el backlog. Las suites escriben solo en el esquema temporal de su ejecución.
+Comportamiento anterior y nuevo: la aplicación no cambia. Las pruebas fijan el comportamiento vigente, incluidas las observaciones 1, 5 y 11 del mapa de pagos.
+Migración y compatibilidad: no aplica.
+Entorno y tipo de datos, sin secretos: estación local sin base aislada. Datos ficticios con correos example.test; Stripe, PayPal y Resend se sustituyen en fetch con claves de prueba inventadas.
+Comandos, suites y resultado:
+- npx tsc --noEmit: sin errores.
+- npx eslint sobre las dos suites y el ejecutor: sin avisos.
+- npm run test:lms: pendiente; necesita LMS_TEST_DATABASE_URL, que solo existe en CI.
+Casos cubiertos:
+- T08: firma con otro secreto (400, sin registro); pago dos centavos menor (sin entrega en el retorno; 500 y evento sin procesar en el webhook); un centavo menor se acepta.
+- T06: si falla la entrega del bump, el curso principal queda y el reenvío completa el bump sin duplicar la venta; la conciliación repone el bump de una intención antigua.
+- T05 y T09: dos clics simultáneos en la devolución manual devuelven la venta y su bump una vez; devolver solo el bump conserva el curso principal; devolver a mano un cobro de membresía con Stripe deja la membresía activa.
+- Observación 5: sin sesión se crean dos pagos del mismo curso, sin Idempotency-Key, que dejan dos ventas y una matrícula; con sesión se vuelve al curso sin cobrar.
+- T07 y T10: alta por Checkout y primera factura con una venta y un aviso; renovación que extiende el periodo; factura reenviada; periodo vencido que reactiva la renovación tardía; baja seguida de factura y al revés; cancelación del alumno con fallo de Stripe y al fin del periodo; cancelación del panel que una factura tardía no reabre; PayPal anterior con ACTIVATED repetido, cobro antes del alta, renovación en HNL y vencimiento.
+Casos no probados y motivo: captura concurrente de órdenes PayPal anteriores (ya no se crean), cierre de disputas y devolución parcial (sin decisión N04), cupones (N06) y proveedores reales en sandbox (AC-207).
+Riesgos, recuperación y responsable:
+- Hasta pasar en CI, las suites pueden fallar por un supuesto del entorno; un fallo detiene el ejecutor en esa suite.
+- Una factura procesada después de la baja en Stripe reactiva la membresía; con el orden inverso queda vencida (N03).
+- Las pruebas de las observaciones 1 y 5 cambiarán si una decisión cambia ese comportamiento.
+- Responsable: por asignar.
+Estado: AC-205 y AC-206 en curso hasta que las suites pasen en CI.
+```
+
+### 30 de noviembre de 2026 · AC-306
+
+```text
+ID y alcance: AC-306, recuperación de colas ante rechazo, proveedor caído, respuesta perdida, dos ejecutores y proceso interrumpido, con Resend simulado. Cambio de código en el correo de la academia y los seguimientos, y pruebas.
+Revisión inicial y final: c280f05, igual en src/ a 3c8d7ab. Final: d65594b.
+Archivos y entidades afectadas: src/lib/valux/mail.ts, src/lib/valux/followups.ts, scripts/check-queue-recovery.ts, la lista de scripts/check-lms-isolated.cjs, INVENTARIO-COLAS.md, un enlace de MAPA-PAGOS.md, este registro y el backlog. Tablas academia_followups y crm_meta, sin cambio de estructura.
+Comportamiento anterior y nuevo:
+- Antes, el envío de correo de la academia devolvía true o false, y un seguimiento que Resend rechazaba cortaba su tanda y los tipos siguientes en cada pasada del cron, mientras el destinatario siguiera siendo candidato.
+- Ahora deliverAcademiaMail devuelve enviado, rechazado (dirección sin @, fuera de la lista permitida en preview, 400 o 422 de Resend) o pendiente (otro 4xx, 409, 429, 5xx, sin respuesta o sin RESEND_API_KEY fuera de desarrollo). Los reintentos dentro de un envío no cambian.
+- En una tanda de seguimientos, un rechazo borra la reserva, avisa al equipo con alertTeam (un correo por hora) y la tanda sigue; el rechazado se repite en la pasada siguiente. Un envío pendiente sigue cortando la tanda.
+- Sin cambios: sendAcademiaMail devuelve true solo si Resend aceptó, así que la cola de correo de la academia, la entrega de compras y las alertas se comportan igual. El aviso de cobro fallido responde 500 ante rechazo o caída para que Stripe reintente. Los envíos del CRM y de Postulaciones no cambian.
+Migración y compatibilidad: no aplica; sin cambio de esquema.
+Entorno y tipo de datos, sin secretos: estación local sin base aislada. Datos ficticios con correos example.test; Resend se sustituye en fetch con una clave inventada y las alertas van a una dirección ficticia.
+Comandos, suites y resultado:
+- npx tsc --noEmit: sin errores.
+- npx eslint sobre los archivos cambiados y la suite: sin avisos.
+- Script local que imprime la línea de cada enlace a código del inventario de colas y del mapa de pagos: todas apuntan a la función o sentencia citada.
+- Enlaces relativos y git diff --check: correctos.
+- npm run test:lms: pendiente; necesita LMS_TEST_DATABASE_URL, que solo existe en CI.
+Casos cubiertos (T15):
+- Correo de la academia: dos ejecutores sobre la misma fila y dos pasadas simultáneas del cron envían una vez cada fila; la reserva de un proceso caído espera a vencer y la fila sale una vez; tres respuestas perdidas dejan la fila pendiente y el reintento usa la misma llave, con un solo mensaje aceptado; un rechazo queda pendiente y se repite (observación 3 del inventario).
+- Campañas: una respuesta perdida y un rechazo pasan los dos a revisión.
+- Seguimientos: con Resend caído, la tanda se corta tras tres intentos sin dejar avisos marcados; con un destinatario rechazado, el otro recibe su aviso y el equipo una alerta, y la pasada siguiente solo repite el rechazado; el aviso de cobro fallido sigue fallando ante un rechazo.
+Corrección: la tabla del apartado 4 del inventario de colas marcaba los seguimientos sin prueba, pero check-lms-security.ts ya probaba dos ejecutores, proceso caído, respuesta perdida y reintento con el aviso de cobro fallido. Se corrigió.
+Opciones que esperan N14 (no se implementan sin decisión):
+- Cola de correo de la academia: A) reintento sin límite, vigente; B) estado fallido tras un rechazo, con revisión manual en Mensajes; C) espera creciente con tope de intentos y después revisión.
+- Envíos del CRM y de Postulaciones: A) todo a revisión, vigente; B) rechazo confirmado a fallido y respuesta incierta a revisión.
+- Ninguna opción reemplaza la revisión por un reenvío automático (paso 2 del apartado 6 del plan maestro).
+Casos no probados y motivo: rechazo en automatizaciones y Postulaciones, que lo pasan a revisión igual que una respuesta perdida, ya probada; proveedores reales en sandbox (AC-207).
+Riesgos, recuperación y responsable:
+- Resend conserva la llave de idempotencia unas 24 horas: un reintento posterior con la misma llave puede duplicar el mensaje.
+- Un seguimiento rechazado se intenta en cada pasada mientras su destinatario siga siendo candidato; la alerta se agrupa por hora.
+- En preview, un destinatario fuera de la lista permitida cuenta como rechazo y genera la alerta.
+- Hasta pasar en CI, la suite puede fallar por un supuesto del entorno; un fallo detiene el ejecutor en esa suite.
+- Responsable: por asignar.
+Estado: AC-306 en curso hasta que la suite pase en CI. La distinción está hecha en los seguimientos; la cola de correo y las del CRM esperan N14.
+```
+
+### 30 de noviembre de 2026 · AC-209
+
+```text
+ID y alcance: AC-209, conciliación nocturna de Stripe con cursor, reanudación, resumen por ventana y casos en revisión. Cambio de código y pruebas.
+Revisión inicial y final: d65594b. Final: 8225037.
+Archivos y entidades afectadas: src/lib/valux/reconcile.ts, src/lib/valux/stripe.ts, src/lib/crm/db.ts, scripts/check-reconcile-continuation.ts, la lista de scripts/check-lms-isolated.cjs, MAPA-PAGOS.md, INVENTARIO-COLAS.md, un enlace de este registro y el backlog. Tablas crm_reconcile_runs y crm_meta.
+Comportamiento anterior y nuevo:
+- Antes, cada ejecución del día revisaba hasta 100 intenciones pendientes y hasta 10 páginas de las sesiones de las 48 h previas a ese momento, sin cursor, y cerraba el día si nada fallaba aunque quedaran intenciones o páginas. Un fallo dejaba el día abierto y la ejecución siguiente repetía todo.
+- Ahora la primera ejecución fija la ventana de 48 h. Cada ejecución recorre hasta 10 páginas de 100 de intenciones pendientes, ordenadas por ID, y de sesiones, y guarda el cursor después de cada página. La siguiente sigue desde el cursor y repite solo las sesiones que fallaron. El día se cierra cuando las dos listas se agotan y no quedan reintentos.
+- Un pago con intención que no se puede entregar (sin pagar, otra moneda o importe menor) se anota en la lista de revisión del día y no impide cerrarlo; antes la conciliación lo pasaba por alto.
+- El resumen de crm_meta.academia_reconcile añade complete, review, from, to y openDays (días anteriores sin terminar).
+- Sin cambios: la entrega, que es idempotente; la reserva del día; la alerta del cron con fallos o eventos sin procesar; la marca de miembros inactivos.
+Migración y compatibilidad: ALTER TABLE crm_reconcile_runs ADD COLUMN IF NOT EXISTS progress JSONB, nula y al final de STATEMENTS. Una fila anterior sin progress empieza una ventana nueva al retomarse. listPaidStripeSessions no tiene otras llamadas.
+Entorno y tipo de datos, sin secretos: estación local sin base aislada. Datos ficticios con correos example.test; Stripe y Resend se sustituyen en fetch con una clave de prueba inventada.
+Comandos, suites y resultado:
+- npx tsc --noEmit: sin errores.
+- npx eslint sobre los archivos cambiados y la suite: sin avisos.
+- Script local que imprime la línea de cada enlace a código del mapa de pagos y del inventario de colas: todas apuntan a la función o sentencia citada.
+- Enlaces relativos y git diff --check: correctos.
+- npm run test:lms: pendiente; necesita LMS_TEST_DATABASE_URL, que solo existe en CI.
+Casos cubiertos (T16):
+- 101 intenciones pendientes se recorren en dos páginas por cursor.
+- Quince páginas de Stripe: la primera ejecución entrega la intención validada y las tres primeras páginas y falla en la cuarta; el cursor queda en la tercera.
+- Dos ejecuciones simultáneas: una sola continúa desde la cuarta página, con diez como máximo. La sesión que falla queda para reintento, la de importe menor en revisión, el día abierto y un día anterior sin terminar, contado.
+- La ejecución siguiente repite la sesión que falló, pide solo las dos últimas páginas y cierra el día. Todas las páginas usan la misma ventana y cada pago deja una venta.
+Casos no probados y motivo: clasificación de sesiones pagadas sin intención, devoluciones, renovaciones, PayPal y banco (D4 del plan de pagos); Stripe real en sandbox (AC-207).
+Riesgos, recuperación y responsable:
+- Una sesión que falla siempre deja el día abierto y se repite en cada pasada, con la alerta agrupada por hora, como antes; ya no repite la ventana entera.
+- Un día sin terminar no se retoma al día siguiente: queda contado en openDays, con su ventana y su cursor en su fila. La ventana del día siguiente cubre la mitad más reciente de la suya.
+- La lista de revisión y openDays solo se ven en crm_meta, en la respuesta del cron y en la tabla; avisar de ellos corresponde a AC-307 (N14).
+- Hasta pasar en CI, la suite puede fallar por un supuesto del entorno.
+- Responsable: por asignar.
+Estado: AC-209 en curso hasta que la suite pase en CI.
+```
+
+### 30 de noviembre de 2026 · Bloqueos vigentes
+
+```text
+ID y alcance: revisión de las dependencias de los paquetes pendientes del backlog y de los commits finales de este registro. Solo documentación.
+Revisión inicial y final: 8225037. Final: el commit que añade esta entrada.
+Archivos y entidades afectadas: BACKLOG-IMPLEMENTACION-ACADEMIA.md y este registro. Ninguna tabla ni ruta.
+Comportamiento anterior y nuevo: sin cambios.
+Migración y compatibilidad: no aplica.
+Entorno y tipo de datos, sin secretos: estación local; git fetch de solo lectura del remoto.
+Comandos, suites y resultado:
+- Comparación de la columna Bloqueo de cada paquete con el estado registrado: ningún paquete pendiente tiene sus dependencias cumplidas. El backlog los agrupa por lo que falta, con las opciones de cada decisión.
+- git log y git fetch: main incorporó 3c0c71f en c7e09d6. Los commits de AC-201 en adelante, desde 08b98f1, no están publicados. Las entradas anteriores anotan su commit final.
+- Enlaces relativos y git diff --check: correctos.
+- Suites: no ejecutadas; no cambia código.
+Casos no probados y motivo: no aplica.
+Riesgos, recuperación y responsable:
+- Las suites de AC-205, AC-206, AC-209 y AC-306 no han corrido en CI porque sus commits no están publicados; AC-207 y AC-308 dependen de ellas.
+- Responsable: por asignar.
+Estado: todos los paquetes pendientes quedan bloqueados, cada uno con su causa y, si depende de una decisión, con sus opciones.
+```
+
+### 30 de noviembre de 2026 · CI de AC-205, AC-206, AC-209 y AC-306
+
+```text
+ID y alcance: ejecución en CI de las suites de AC-205, AC-206, AC-209 y AC-306, junto con el resto de suites aisladas.
+Revisión inicial y final: ce37b08, publicada en origin/maycoll/plan-maestro-continuacion. Final: el commit que añade esta entrada, solo de documentación.
+Archivos y entidades afectadas: este registro, el backlog e INVENTARIO-COLAS.md. Cada suite crea y borra su propio esquema lms_test_.
+Comportamiento anterior y nuevo: sin cambios.
+Migración y compatibilidad: no aplica.
+Entorno y tipo de datos, sin secretos: GitHub Actions con la base del secreto LMS_TEST_DATABASE_URL; datos ficticios.
+Comandos, suites y resultado:
+- CI 46584302684 (push de ce37b08): correcto en 4 min 45 s; tsc correcto. El paso de suites LMS terminó correcto en 252 s, frente a unos 200 s con 21 suites. La omisión por falta de secreto termina al instante, así que las 25 suites corrieron; el ejecutor se detiene en la primera que falla, así que un paso correcto indica que pasaron todas.
+- El log exige iniciar sesión en GitHub: no se leyeron las líneas de cada suite.
+- Aviso de la ejecución: checkout y setup-node v4 usan Node.js 20, que GitHub da por obsoleto. No depende de estos cambios.
+Casos no probados y motivo: los que anota la entrada de cada paquete.
+Riesgos, recuperación y responsable:
+- La evidencia de cada suite es indirecta (resultado y duración del paso) mientras no se lea el log con una sesión de GitHub.
+- Responsable: por asignar.
+Estado: AC-205, AC-206 y AC-209 verificados. AC-306 verificado en los seguimientos; la cola de correo de la academia y las del CRM esperan N14.
 ```

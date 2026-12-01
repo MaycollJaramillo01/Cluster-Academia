@@ -12,7 +12,7 @@ Este backlog traduce el [plan maestro](PLAN-MAESTRO-ACADEMIA.md) en cambios revi
 
 ## Estado registrado
 
-Actualizado el 30 de noviembre de 2026 sobre `3c8d7ab`. Evidencia en el [registro de ejecuciones](PLAN-PRUEBAS-Y-DECISIONES.md#6-registro-de-ejecuciones). Las tareas sin fila siguen pendientes.
+Actualizado el 30 de noviembre de 2026 sobre `ce37b08`, con el CI 46584302684. Evidencia en el [registro de ejecuciones](PLAN-PRUEBAS-Y-DECISIONES.md#6-registro-de-ejecuciones). Las tareas sin fila siguen pendientes y bloqueadas por lo que indica el apartado siguiente.
 
 | ID | Estado | Resumen |
 |---|---|---|
@@ -21,6 +21,30 @@ Actualizado el 30 de noviembre de 2026 sobre `3c8d7ab`. Evidencia en el [registr
 | AC-003 | Bloqueado | Depende de AC-002. |
 | AC-004 | Bloqueado | Faltan una copia autorizada y un destino aislado. |
 | AC-005 | Verificado (documento) | [Comportamiento vigente de N01–N15](PLAN-PRUEBAS-Y-DECISIONES.md#comportamiento-vigente-en-el-código-ac-005) con evidencia; las quince decisiones siguen pendientes. |
+| AC-201 | Verificado (documento) | [Inventario de autorización](INVENTARIO-AUTORIZACION.md): matriz vigente, permisos del panel y puntos de entrada; sin cambios de permisos. |
+| AC-204 | Verificado (documento) | [Mapa de pagos](MAPA-PAGOS.md): flujos, IDs, claves de concurrencia y recuperación por punto de fallo; sin cambios de pagos. |
+| AC-205 | Verificado | [Recuperación de pagos](../scripts/check-payment-recovery.ts): firma, importe, bump, devolución manual y compra repetida; pasa en el CI 46584302684. |
+| AC-206 | Verificado | [Ciclo de membresías](../scripts/check-subscription-lifecycle.ts): alta, renovación, eventos inversos, cancelación y PayPal anterior; pasa en el CI 46584302684. |
+| AC-209 | Verificado | [Conciliación con continuación](../scripts/check-reconcile-continuation.ts): ventana fija por día, cursores guardados, reanudación, reintento de lo que falla y lista de revisión; pasa en el CI 46584302684. |
+| AC-305 | Verificado (documento) | [Inventario de colas](INVENTARIO-COLAS.md): ejecutores, variables de activación y pruebas existentes por cola; sin cambios. |
+| AC-306 | Verificado (parcial) | [Recuperación de colas](../scripts/check-queue-recovery.ts): un correo de seguimiento rechazado ya no corta su tanda; dos ejecutores, reserva vencida, respuesta perdida y rechazo en el correo de la academia y las campañas; pasa en el CI 46584302684. La cola de correo y las del CRM esperan N14. |
+
+## Bloqueos vigentes
+
+Revisión del 30 de noviembre de 2026 sobre `ce37b08`, con las suites nuevas ya pasadas en CI: ningún paquete pendiente tiene sus dependencias cumplidas. Ninguno se desbloquea suponiendo una regla.
+
+| Falta | Paquetes | Qué lo desbloquea |
+|---|---|---|
+| Conexión de lectura por entorno | AC-001 y AC-002; detrás, AC-003, AC-101 a AC-108, AC-301 y AC-302, que además necesita acceso al proveedor | Una conexión de solo lectura confirmada para cada base, sin usar la de producción en pruebas. |
+| Copia restaurable y destino aislado | AC-004; detrás, AC-104 | Una copia autorizada y una base aislada donde restaurarla. |
+| Entorno aislado con proveedores en modo prueba | AC-203, AC-207 y AC-308; detrás, AC-406 | Preview con base aislada, claves sandbox y la configuración de Bunny y Vercel Blob, registradas solo por nombre. |
+| Decisiones de producto | AC-106 (N11), AC-108 (finanzas), AC-202 y AC-210 (N01–N04), AC-208 (N06), AC-303 y AC-304 (N04, N05, N07), el resto de AC-306 y AC-307 (N14), AC-401 a AC-403 (N08, N10), AC-404 (N09), AC-405 (N10), AC-406 (N15), AC-407 (oferta), AC-408 (N07), AC-409 (N13) y AC-410 (alcance del lanzamiento) | Registrar la decisión con responsable y fecha en el [registro de decisiones](PLAN-PRUEBAS-Y-DECISIONES.md#1-decisiones-que-determinan-la-implementación). |
+
+Opciones para cada decisión:
+
+- **Aprobar el comportamiento vigente** que documenta [AC-005](PLAN-PRUEBAS-Y-DECISIONES.md#comportamiento-vigente-en-el-código-ac-005). AC-202 podría entonces unificar la lectura sin cambiar accesos, y AC-208 y AC-408 dejarían de hacer falta, porque solo aplican con tope estricto de cupón o con coautoría.
+- **Adoptar otra regla** de las que plantea el registro de decisiones; el paquete se diseña sobre ella.
+- Para AC-307, además, las opciones de la cola de correo y de las colas del CRM del [registro de AC-306](PLAN-PRUEBAS-Y-DECISIONES.md#30-de-noviembre-de-2026--ac-306).
 
 ## Grupo 0: preparación
 

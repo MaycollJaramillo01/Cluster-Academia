@@ -1,6 +1,7 @@
 import { crm } from '@/lib/crm/db';
 import { site } from '@/lib/site';
-import { sendAcademiaMail } from './mail';
+import { alertTeam } from './alerts';
+import { deliverAcademiaMail } from './mail';
 import { academyMoney } from './money';
 
 // Correos de seguimiento de la academia. Corren en la tarea programada (cada 5 minutos) y cada uno
@@ -16,6 +17,8 @@ function base() {
   return process.env.NODE_ENV === 'production' ? site.url : process.env.ACADEMIA_BASE_URL || 'http://localhost:3000';
 }
 
+class FollowupRejected extends Error {}
+
 // La reserva vence si el proceso se interrumpe. Solo un envío aceptado cuenta para los límites.
 async function sendFollowup(key: string, email: string, kind: string, subject: string, text: string) {
   const sql = await crm();
@@ -26,12 +29,26 @@ async function sendFollowup(key: string, email: string, kind: string, subject: s
     RETURNING key
   `;
   if (!rows.length) return false;
-  if (!(await sendAcademiaMail(email, subject, text, key))) {
+  const result = await deliverAcademiaMail(email, subject, text, key);
+  if (result !== 'enviado') {
     await sql`DELETE FROM academia_followups WHERE key = ${key} AND NOT delivered`;
+    if (result === 'rechazado') throw new FollowupRejected(`Resend rechazó el correo de seguimiento (${kind})`);
     throw new Error('No se pudo enviar un correo de seguimiento; se reintentará');
   }
   await sql`UPDATE academia_followups SET delivered = true, sent_at = now() WHERE key = ${key}`;
   return true;
+}
+
+// En una tanda, un correo rechazado no frena a los demás: se avisa al equipo y se repite en la próxima pasada.
+// Sin respuesta o con un fallo general la tanda se corta para no insistir con el proveedor caído.
+async function inBatch(send: Promise<boolean>) {
+  try {
+    return await send;
+  } catch (error) {
+    if (!(error instanceof FollowupRejected)) throw error;
+    await alertTeam('correo de seguimiento rechazado', error);
+    return false;
+  }
 }
 
 export async function sendAbandonedCheckouts() {
@@ -75,7 +92,7 @@ export async function sendAbandonedCheckouts() {
     } else {
       continue;
     }
-    if (await sendFollowup(`abandono:${row.id}`, row.email, 'abandono',
+    if (await inBatch(sendFollowup(`abandono:${row.id}`, row.email, 'abandono',
       `Te quedó pendiente ${title}`,
       [
         `Hola${row.name ? ` ${row.name}` : ''},`,
@@ -85,7 +102,7 @@ export async function sendAbandonedCheckouts() {
         '',
         'Si ya no te interesa, ignora este correo. Para no recibir más avisos como este, desmarca los correos en tu perfil de la academia.',
       ].join('\n'),
-    )) sent += 1;
+    ))) sent += 1;
   }
   return sent;
 }
@@ -117,7 +134,7 @@ export async function sendStalledReminders() {
   `) as { id: string; slug: string; title: string; email: string; name: string; lessons: unknown; done: unknown; reminders: unknown }[];
   let sent = 0;
   for (const row of rows) {
-    if (await sendFollowup(`recordatorio:${row.id}:${Number(row.reminders) + 1}`, row.email, 'recordatorio',
+    if (await inBatch(sendFollowup(`recordatorio:${row.id}:${Number(row.reminders) + 1}`, row.email, 'recordatorio',
       `Sigue con ${row.title}`,
       [
         `Hola${row.name ? ` ${row.name}` : ''},`,
@@ -127,7 +144,7 @@ export async function sendStalledReminders() {
         '',
         'Para no recibir estos recordatorios, apágalos en tu perfil de la academia.',
       ].join('\n'),
-    )) sent += 1;
+    ))) sent += 1;
   }
   return sent;
 }
@@ -148,7 +165,7 @@ export async function sendExpiringMemberships() {
     const end = new Date(row.current_period_end);
     const day = end.toLocaleDateString('en-CA', { timeZone: 'America/Tegucigalpa' });
     const when = end.toLocaleDateString('es-HN', { day: 'numeric', month: 'long', timeZone: 'America/Tegucigalpa' });
-    if (await sendFollowup(`vence:${row.id}:${day}`, row.email, 'vence',
+    if (await inBatch(sendFollowup(`vence:${row.id}:${day}`, row.email, 'vence',
       `Tu membresía vence el ${when}`,
       [
         `Hola${row.name ? ` ${row.name}` : ''},`,
@@ -158,7 +175,7 @@ export async function sendExpiringMemberships() {
         '',
         'Los cursos que compraste por separado siguen siendo tuyos.',
       ].join('\n'),
-    )) sent += 1;
+    ))) sent += 1;
   }
   return sent;
 }
