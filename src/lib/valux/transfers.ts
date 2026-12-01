@@ -141,9 +141,12 @@ export async function getTransferById(id: string) {
 
 export async function listTransfers(status?: string) {
   const sql = await crm();
-  const rows = status
-    ? await sql`SELECT * FROM valux_transfers WHERE status = ${status} ORDER BY created_at DESC LIMIT 200`
-    : await sql`SELECT * FROM valux_transfers ORDER BY created_at DESC LIMIT 200`;
+  // Las que esperan una decisión o la entrega se muestran todas; las demás son historial.
+  const limit = status === 'pendiente' || status === 'aprobando' ? null : 200;
+  const rows = await sql`
+    SELECT * FROM valux_transfers WHERE ${status ?? ''} = '' OR status = ${status ?? ''}
+    ORDER BY created_at DESC LIMIT ${limit}::int
+  `;
   return rows.map((row) => mapTransfer(row as Record<string, unknown>));
 }
 

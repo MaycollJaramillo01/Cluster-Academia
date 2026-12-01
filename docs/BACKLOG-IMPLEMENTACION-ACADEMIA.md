@@ -21,7 +21,8 @@ Actualizado el 1 de diciembre de 2026 sobre `e7383e1`, con los CI 46584302684, 4
 | AC-003 | Verificado (datos actuales) | Tras importar el historial, Producción tiene 0 huérfanos, 0 duplicados de matrícula o progreso y 0 lecciones en una sección de otro curso. Hay que repetirlo con los datos nuevos del corte ([registro](PLAN-PRUEBAS-Y-DECISIONES.md#1-de-diciembre-de-2026--lectura-de-las-bases-esquema-de-qa-e-importación-del-historial)). |
 | AC-004 | Bloqueado | Faltan una copia autorizada y un destino aislado. |
 | AC-005 | Verificado (documento) | [Comportamiento vigente de N01–N15](PLAN-PRUEBAS-Y-DECISIONES.md#comportamiento-vigente-en-el-código-ac-005) con evidencia; las quince decisiones siguen pendientes. |
-| AC-101 | Diseñado | [Arranque actual y diseño del ejecutor](PLAN-MIGRACIONES-IDENTIDAD.md#diseño-del-ejecutor-para-neon-ac-101): transacción con bloqueo transaccional, tabla de control y checksums; la línea base espera AC-002. |
+| AC-101 | Implementado, pendiente de CI | [Ejecutor](../src/lib/crm/migrations/index.ts) con bloqueo en la transacción, tabla de control y checksums, según el [diseño](PLAN-MIGRACIONES-IDENTIDAD.md#diseño-del-ejecutor-para-neon-ac-101). [check-migrations.ts](../scripts/check-migrations.ts) pasa en una base local; no se ha ejecutado en ninguna base real ([registro](PLAN-PRUEBAS-Y-DECISIONES.md#1-de-diciembre-de-2026--migraciones-correcciones-y-comprobaciones-previas-al-corte)). |
+| AC-102 | En parte, pendiente de CI | La [línea base](../src/lib/crm/migrations/0000-linea-base.ts) está en su propio archivo y crea el mismo esquema que el arranque en una instalación vacía, junto con las dos migraciones de datos. Falta compararla con una copia representativa, que depende de la copia de AC-004. |
 | AC-201 | Verificado (documento) | [Inventario de autorización](INVENTARIO-AUTORIZACION.md): matriz vigente, permisos del panel y puntos de entrada; sin cambios de permisos. [check-access-matrix.ts](../scripts/check-access-matrix.ts) fija la regla de productos y el orden de la de cursos; pasa en el CI 46674246704. |
 | AC-204 | Verificado (documento) | [Mapa de pagos](MAPA-PAGOS.md): flujos, IDs, claves de concurrencia y recuperación por punto de fallo; sin cambios de pagos. |
 | AC-205 | Verificado | [Recuperación de pagos](../scripts/check-payment-recovery.ts): firma, importe, bump, devolución manual y compra repetida; pasa en el CI 46584302684. |
@@ -43,7 +44,7 @@ Revisión del 1 de diciembre de 2026 sobre `3366f96`. La revisión anterior daba
 | Falta | Paquetes | Qué lo desbloquea |
 |---|---|---|
 | Acceso a los proveedores de pago | AC-302 | Consultar Stripe y PayPal y contrastar con ellos los registros de pago del origen. Las bases no tienen ventas ni liquidaciones. |
-| Copia restaurable y destino aislado | AC-004; detrás, AC-104 | Una copia autorizada y una base aislada donde restaurarla. |
+| Copia restaurable y destino aislado | AC-004 y el resto de AC-102; detrás, AC-103 y AC-104 | Una copia autorizada y una base aislada donde restaurarla. |
 | Entorno aislado con proveedores en modo prueba | AC-203, AC-207 y AC-308; detrás, AC-406 | Preview con base aislada, claves sandbox y la configuración de Bunny y Vercel Blob, registradas solo por nombre. |
 | Decisiones de producto | AC-106 (N11), AC-108 (finanzas), AC-202 y el resto de AC-210 (N01–N04), AC-208 (N06), AC-303 y el resto de AC-304 (N04, N05, N07), el resto de AC-306 y AC-307 (N14), AC-401, el resto de AC-402 y AC-403 (N08, N10), AC-404 (N09), el resto de AC-405 (N10), AC-406 (N15), AC-407 (oferta), AC-408 (N07), AC-409 (N13) y AC-410 (alcance del lanzamiento) | Registrar la decisión con responsable y fecha en el [registro de decisiones](PLAN-PRUEBAS-Y-DECISIONES.md#1-decisiones-que-determinan-la-implementación). |
 

@@ -22,6 +22,7 @@ import { startLogin, verifyLoginCode, verifyLoginLink } from './login';
 import { courseLoginQuery, loginCourse } from './login-course';
 import { cancelStripeSubscription, createStripeCheckout, stripeConfigured } from './stripe';
 import { sendAcademiaMail } from './mail';
+import { sendQueuedAcademiaMail } from './mail-queue';
 import { advanceStage, trackEvent, type Lead } from './events';
 import { isPrivateAcademiaAsset, storedFile, storedPrivateAsset } from './upload';
 
@@ -291,8 +292,9 @@ export async function cancelMySubscription() {
     redirect('/academia/suscripcion?error=cancelar');
   }
   const sql = await crm();
-  await sql`UPDATE valux_subscriptions SET status = 'no_renueva' WHERE id = ${current.id}`;
-  await subscriptionCanceled(current.id, personId, 'alumno');
+  // El equipo o la pasarela pudieron cerrarla mientras se cancelaba: no se vuelve a abrir.
+  const changed = await sql`UPDATE valux_subscriptions SET status = 'no_renueva' WHERE id = ${current.id} AND status = 'activa' RETURNING id`;
+  if (changed.length) await subscriptionCanceled(current.id, personId, 'alumno');
   refresh();
   redirect('/academia/suscripcion?cancelada=1');
 }
@@ -439,9 +441,9 @@ export async function createPerson(formData: FormData) {
   await sql`
     UPDATE valux_people
     SET role = ${allowed.includes(role) ? role : 'usuario'},
-      paypal_email = ${field(formData, 'paypal_email') || null},
-      bio = ${field(formData, 'bio')},
-      niche = ${field(formData, 'niche')}
+      paypal_email = COALESCE(${field(formData, 'paypal_email') || null}, paypal_email),
+      bio = COALESCE(${field(formData, 'bio') || null}, bio),
+      niche = COALESCE(${field(formData, 'niche') || null}, niche)
     WHERE email = ${email.toLowerCase()}
   `;
   refresh();
@@ -575,17 +577,20 @@ export async function reviewPost(formData: FormData) {
   const status = field(formData, 'status');
   if (!id || !['publicado', 'rechazado', 'pendiente', 'borrador'].includes(status)) return;
   const sql = await crm();
-  const previous = await sql`SELECT status, slug, title FROM valux_posts WHERE id = ${id}`;
-  const before = previous[0] as { status?: string; slug?: string; title?: string } | undefined;
-  await sql`
-    UPDATE valux_posts
+  // La fila bloqueada hace que solo una publicación simultánea envíe el aviso.
+  const [post] = await sql`
+    WITH before AS (
+      SELECT id, status FROM valux_posts WHERE id = ${id} FOR UPDATE
+    )
+    UPDATE valux_posts p
     SET status = ${status},
       rejection_reason = ${field(formData, 'reason') || null},
-      published_at = CASE WHEN ${status} = 'publicado' THEN COALESCE(published_at, now()) ELSE published_at END
-    WHERE id = ${id}
+      published_at = CASE WHEN ${status} = 'publicado' THEN COALESCE(p.published_at, now()) ELSE p.published_at END
+    FROM before WHERE p.id = before.id
+    RETURNING p.title, p.slug, before.status AS previous
   `;
-  if (status === 'publicado' && before?.status !== 'publicado' && before?.slug) {
-    await notifyReaders(before.title || 'Nueva nota', before.slug);
+  if (status === 'publicado' && post?.slug && post.previous !== 'publicado') {
+    await notifyReaders(String(post.title || 'Nueva nota'), String(post.slug));
   }
   refresh();
 }
@@ -627,21 +632,26 @@ export async function setApplicationStatus(formData: FormData) {
   const status = field(formData, 'status');
   if (!id || !['nueva', 'revision', 'aceptada', 'rechazada'].includes(status)) return;
   const sql = await crm();
-  await sql`
-    UPDATE valux_applications SET status = ${status}, notes = ${field(formData, 'notes') || null} WHERE id = ${id}
-  `;
   if (status === 'aceptada') {
-    const rows = await sql`SELECT email, full_name FROM valux_applications WHERE id = ${id}`;
-    const entry = rows[0] as { email?: string; full_name?: string } | undefined;
-    if (entry?.email && entry.full_name) {
-      await ensurePerson(entry.email, entry.full_name, 'asociado');
-      await sendAcademiaMail(
-        entry.email,
-        'Tu ficha fue aceptada',
-        `Hola ${entry.full_name},\n\nLa junta aceptó tu ficha. Ya estás como asociado en la academia.\n`,
-      );
-    }
+    // Va antes de guardar el estado: si falla, se puede repetir.
+    const [entry] = await sql`SELECT email, full_name FROM valux_applications WHERE id = ${id} AND status <> 'aceptada'`;
+    if (entry?.email && entry.full_name) await ensurePerson(String(entry.email), String(entry.full_name), 'asociado');
   }
+  const queued = await sql`
+    WITH before AS (
+      SELECT id, status FROM valux_applications WHERE id = ${id} FOR UPDATE
+    ), updated AS (
+      UPDATE valux_applications a SET status = ${status}, notes = ${field(formData, 'notes') || null}
+      FROM before WHERE a.id = before.id
+      RETURNING a.email, a.full_name, a.status, before.status AS previous
+    )
+    INSERT INTO academia_mail_queue (id, email, subject, body)
+    SELECT gen_random_uuid()::text, email, 'Tu ficha fue aceptada',
+      'Hola ' || full_name || ',\n\nLa junta aceptó tu ficha. Ya estás como asociado en la academia.\n'
+    FROM updated WHERE status = 'aceptada' AND previous <> 'aceptada' AND email <> '' AND full_name <> ''
+    RETURNING id
+  `;
+  for (const row of queued) await sendQueuedAcademiaMail(String(row.id));
   refresh();
 }
 

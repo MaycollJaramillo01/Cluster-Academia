@@ -13,7 +13,7 @@ Método: se revisaron todos los `page.tsx`, `route.ts` y archivos `'use server'`
 | Postulaciones | Usuarios de Postulaciones | Cookie propia; solo usuarios aprobados ([auth.ts:474](../src/lib/careers/auth.ts#L474)). |
 | Integraciones | Stripe, PayPal, correo, SMS, WhatsApp, cron e ingesta | Firma del proveedor o secreto compartido comparado en tiempo constante (apartado 5). |
 
-Roles de la academia: `usuario`, `suscriptor`, `asociado`, `profesor` y `junta`, asignados por Contenido ([actions.ts:450](../src/lib/valux/actions.ts#L450)). Roles del panel: `superadmin`, `contenido`, `finanzas` y `profesor` ([roles.ts:3](../src/lib/crm/roles.ts#L3)). El profesor del panel se identifica con su persona de la academia por correo ([course-access.ts:12](../src/lib/crm/course-access.ts#L12)).
+Roles de la academia: `usuario`, `suscriptor`, `asociado`, `profesor` y `junta`, asignados por Contenido ([actions.ts:452](../src/lib/valux/actions.ts#L452)). Roles del panel: `superadmin`, `contenido`, `finanzas` y `profesor` ([roles.ts:3](../src/lib/crm/roles.ts#L3)). El profesor del panel se identifica con su persona de la academia por correo ([course-access.ts:12](../src/lib/crm/course-access.ts#L12)).
 
 ## 2. Regla de lectura de cursos
 
@@ -94,7 +94,7 @@ El middleware redirige según el área de la ruta y el rol de la cookie ([middle
 | `completeLesson`, `submitMission`, `saveLessonNote`, `postLessonQuestion`, `submitAssignment` | Sesión, persona activa y clase abierta. |
 | `saveCourseReview`, `requestCertificate` | Ver el apartado 3. |
 | `setCertificateSharing`, `updateProfile`, `cancelMySubscription`, `claimChallenge`, `buyUpsell` | Sesión; registros de la propia persona. |
-| `buyCourse`, `buyCourseWithFeedback`, `buyProduct`, `buySubscription`, `donate` | Públicas: el pago se asocia al correo indicado. Con sesión, la compra de curso rechaza persona inactiva, acceso pausado y acceso ya existente ([actions.ts:137](../src/lib/valux/actions.ts#L137)). |
+| `buyCourse`, `buyCourseWithFeedback`, `buyProduct`, `buySubscription`, `donate` | Públicas: el pago se asocia al correo indicado. Con sesión, la compra de curso rechaza persona inactiva, acceso pausado y acceso ya existente ([actions.ts:138](../src/lib/valux/actions.ts#L138)). |
 | `attachReceipt` | Referencia de una transferencia pendiente; no concede acceso. |
 | `enterAcademia`, `confirmLoginCode`, `confirmLoginLink`, `leaveAcademia`, `subscribeNewsletter`, `submitApplication` | Públicas. |
 

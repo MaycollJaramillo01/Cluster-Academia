@@ -44,7 +44,7 @@ if (process.env.LMS_TEST_SCHEMA) {
       'check-subscription-sync.ts', 'check-cron-isolation.ts', 'check-payment-recovery.ts',
       'check-subscription-lifecycle.ts', 'check-queue-recovery.ts', 'check-reconcile-continuation.ts',
       'check-access-matrix.ts', 'check-alert-queries.ts', 'check-payout-calculation.ts',
-      'check-independent-rights.ts', 'check-migrations.ts',
+      'check-independent-rights.ts', 'check-migrations.ts', 'check-listados-avisos.ts',
     ];
     const schemas = [];
     let passed = 0;

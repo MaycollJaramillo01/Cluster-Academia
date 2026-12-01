@@ -266,6 +266,12 @@ export async function listFormSubmits(formName?: string) {
   });
 }
 
+export async function listFormNames() {
+  const sql = await crm();
+  const rows = await sql`SELECT form_name FROM form_submits GROUP BY form_name ORDER BY max(created_at) DESC`;
+  return rows.map((row) => String((row as Record<string, unknown>).form_name));
+}
+
 export async function listBookingEvents() {
   const sql = await crm();
   const rows = await sql`SELECT id, name, duration_min, description, created_at FROM booking_events ORDER BY created_at`;
@@ -796,9 +802,10 @@ export async function overview() {
     SELECT
       (SELECT count(*) FROM contacts) AS contacts,
       (SELECT count(*) FROM contacts WHERE created_at > now() - interval '7 days') AS last7,
-      (SELECT count(*) FROM bookings WHERE starts_at >= date_trunc('month', now()) AND starts_at < date_trunc('month', now()) + interval '1 month') AS bookings,
+      (SELECT count(*) FROM bookings WHERE status <> 'cancelada'
+        AND date_trunc('month', starts_at AT TIME ZONE 'America/Tegucigalpa') = date_trunc('month', now() AT TIME ZONE 'America/Tegucigalpa')) AS bookings,
       (SELECT count(*) FROM campaigns WHERE status = 'enviada') AS campaigns,
-      (SELECT COALESCE(sum(value_cents), 0) FROM opportunities WHERE stage <> 'perdido') AS pipeline,
+      (SELECT COALESCE(sum(value_cents), 0) FROM opportunities WHERE stage NOT IN ('ganado', 'perdido')) AS pipeline,
       (SELECT COALESCE(sum(amount_cents), 0) FROM orders WHERE status = 'pagado') AS revenue,
       (SELECT count(*) FROM subscribers WHERE status = 'subscribed') AS subscribers
   `;

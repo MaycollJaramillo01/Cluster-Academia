@@ -4,9 +4,9 @@ Complementa el [plan maestro](PLAN-MAESTRO-ACADEMIA.md). Estado: propuesta; ning
 
 ## Situación que condiciona la implementación
 
-- [`db.ts`](../src/lib/crm/db.ts) mantiene `STATEMENTS` y el arranque de la conexión también invoca migraciones de datos bajo condiciones del entorno. El esquema evolucionó con `ALTER TABLE`, no solo con las declaraciones iniciales.
-- [`lms-enrollment.ts`](../src/lib/crm/lms-enrollment.ts) contiene migración de matrículas del CRM. Su ejecución, reintentos y efectos deben quedar explícitos antes de retirarla.
-- [`check-lms-isolated.cjs`](../scripts/check-lms-isolated.cjs) extrae textualmente `STATEMENTS` para crear cada esquema de pruebas. Mover el esquema sin actualizar el ejecutor dejaría de probar la estructura real.
+- [`db.ts`](../src/lib/crm/db.ts) ejecuta en el arranque `STATEMENTS`, que ahora es la [línea base](../src/lib/crm/migrations/0000-linea-base.ts), y también invoca migraciones de datos bajo condiciones del entorno. El esquema evolucionó con `ALTER TABLE`, no solo con las declaraciones iniciales.
+- [`lms-enrollment.ts`](../src/lib/crm/lms-enrollment.ts) ejecuta la [migración de matrículas del CRM](../src/lib/crm/migrations/0002-matriculas-crm.ts). Su ejecución, reintentos y efectos deben quedar explícitos antes de retirarla.
+- [`check-lms-isolated.cjs`](../scripts/check-lms-isolated.cjs) extrae textualmente la línea base para crear cada esquema de pruebas. Mover el esquema sin actualizar el ejecutor dejaría de probar la estructura real.
 - `contacts` y `valux_people` son entidades distintas. `lms_enrollments` y `lms_progress` admiten relaciones heredadas a contactos y relaciones a personas, con restricciones únicas parciales en la ruta de persona.
 
 ## B1. Inventario comparativo
@@ -67,7 +67,7 @@ Consecuencias que el ejecutor debe resolver:
 - **Exclusión:** el cliente HTTP no garantiza la misma sesión entre solicitudes, así que un bloqueo de sesión no protege nada. Cada migración se aplica en una sola llamada a `sql.transaction`, que ejecuta todas sus consultas en una transacción, en este orden: `pg_advisory_xact_lock` con clave fija; un bloque `DO` que lanza un error propio si la migración ya figura en `schema_migrations`; sus sentencias; su fila de control. Un segundo ejecutor espera el bloqueo y, al obtenerlo, recibe ese error y pasa a la siguiente. Si algo falla, se revierten juntos los efectos y el registro. Es el patrón de `migrateCrmEnrollments`, con una tabla en lugar de una marca.
 - **Comprobación inicial:** antes de aplicar nada, el ejecutor lee `schema_migrations` y se detiene si una migración aplicada cambió de checksum o ya no existe.
 - **Sentencias sin transacción**, como `CREATE INDEX CONCURRENTLY`: cada una en su propia migración, aplicada fuera de transacción; el registro se escribe después de comprobar en `pg_index` que el índice es válido, y uno inválido se elimina y se repite. Ninguna de las 196 actuales lo necesita.
-- **Línea base:** `0000-linea-base` contiene las sentencias de `STATEMENTS` en el momento del corte, y `STATEMENTS` deja de crecer. En una base vacía se aplica como cualquier migración. En una existente se registra solo cuando la comparación de AC-002 no muestra divergencias sin explicar; como sus sentencias se pueden repetir, aplicarla no cambia una base que ya coincide.
+- **Línea base:** [`0000-linea-base`](../src/lib/crm/migrations/0000-linea-base.ts) contiene las sentencias de `STATEMENTS`, que la aplicación importa desde ahí. Deja de cambiar cuando se registre por primera vez en una base real. Hasta entonces, el DDL nuevo se sigue añadiendo al final, porque el arranque es lo único que actualiza las bases. En una base vacía se aplica como cualquier migración. En una existente se registra solo cuando la comparación de AC-002 no muestra divergencias sin explicar; como sus sentencias se pueden repetir, aplicarla no cambia una base que ya coincide.
 - **Migraciones de datos de producción:** las de moneda y matrículas pasan a ser migraciones explícitas que respetan sus marcas, para no repetirse donde ya corrieron.
 - **Dónde corre:** un comando propio con una identidad de DDL distinta de la de la aplicación, ejecutado a mano o en un trabajo de CI con aprobación. Nunca en el arranque ni en el build de Vercel, que también construye previews.
 - **Transición (AC-103 y AC-104):** mientras la aplicación siga ejecutando `STATEMENTS`, los dos caminos solo repiten la línea base. Los cambios nuevos van solo en migraciones y se despliegan en dos pasos: primero el esquema compatible, después el código que lo usa. Al retirar `STATEMENTS`, el arranque hace una sola consulta de la última migración aplicada y avisa si es anterior a la que necesita el código.
@@ -82,7 +82,12 @@ Consecuencias que el ejecutor debe resolver:
 | 6. Archivo modificado | Checksum distinto en una migración aplicada: el ejecutor se detiene sin aplicar nada. |
 | 7. Transición | Necesita la copia de AC-004: el código anterior y el nuevo contra el esquema ampliado. |
 
-**Estado:** diseño sin implementar. La línea base y su comparación esperan AC-002; el ejecutor y sus pruebas 1 a 6 se pueden construir sobre la suite aislada en cuanto se fije la línea base (AC-102 y AC-103).
+**Estado:** ejecutor implementado en [migrations/index.ts](../src/lib/crm/migrations/index.ts), con el comando `npm run db:migrate` ([migrate.ts](../scripts/migrate.ts)). [check-migrations.ts](../scripts/check-migrations.ts) cubre las pruebas 1 a 6 y el registro de una base creada por el arranque, con las marcas puestas y una donación. Pasa en una base local de prueba y está pendiente de CI ([registro](PLAN-PRUEBAS-Y-DECISIONES.md#1-de-diciembre-de-2026--migraciones-correcciones-y-comprobaciones-previas-al-corte)). **No se ha ejecutado en ninguna base real.**
+
+- Sin `--apply`, el comando solo muestra lo pendiente. Usa únicamente `MIGRATION_DATABASE_URL`; no lee `DATABASE_URL` ni los archivos `.env`. Si la base ya tiene tablas y no tiene historial, además pide `--linea-base-comparada`. Esa opción la pone quien ha hecho la comparación: el comando no la hace.
+- Además de lo diseñado, se detiene si lo aplicado no coincide, en orden, con el comienzo de la lista. Así detecta una migración con un número anterior que llega tarde desde otra rama.
+- Las sentencias que no admiten transacción no están implementadas, porque no hay ninguna.
+- Faltan la prueba 7 y la comparación con una copia representativa (AC-102, con la copia de AC-004). Después, crear los esquemas de prueba con el ejecutor (AC-103), retirar el DDL del arranque y separar los permisos (AC-104).
 
 ## B3. Restricciones y relaciones
 

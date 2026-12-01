@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { formatDateTime } from '@/lib/crm/format';
-import { listFormSubmits } from '@/lib/crm/queries';
+import { listFormNames, listFormSubmits } from '@/lib/crm/queries';
 import { Empty, Mark, PageTitle } from '@/components/dashboard/ui';
 
 const DETAIL_LABELS: Record<string, string> = {
@@ -71,8 +71,7 @@ export default async function SubmitsPage({
   searchParams: Promise<{ id?: string; form?: string }>;
 }) {
   const params = await searchParams;
-  const [submits, allSubmits] = await Promise.all([listFormSubmits(params.form), listFormSubmits()]);
-  const forms = [...new Set(allSubmits.map((item) => item.form_name))];
+  const [submits, forms] = await Promise.all([listFormSubmits(params.form), listFormNames()]);
   const selected = submits.find((item) => item.id === params.id) || submits[0];
 
   return (

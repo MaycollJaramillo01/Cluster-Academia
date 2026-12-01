@@ -31,9 +31,10 @@ export async function queueAcademiaMail(email: string, subject: string, text: st
 
 export async function retryAcademiaMail() {
   const sql = await crm();
+  // Por turno de reintento: los que siempre fallan no ocupan toda la tanda.
   const rows = await sql`
     SELECT id FROM academia_mail_queue WHERE sent_at IS NULL AND next_attempt <= now()
-      AND (locked_until IS NULL OR locked_until < now()) ORDER BY created_at LIMIT 50
+      AND (locked_until IS NULL OR locked_until < now()) ORDER BY next_attempt, created_at LIMIT 50
   `;
   let sent = 0;
   for (const row of rows) if (await sendQueuedAcademiaMail(String(row.id))) sent += 1;
