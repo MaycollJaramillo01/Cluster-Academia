@@ -46,16 +46,16 @@ Complementa el [plan maestro](PLAN-MAESTRO-ACADEMIA.md). Estado: propuesta; ning
 
 ### Arranque actual (AC-101)
 
-Lectura del código de `6c3afbe` del 1 de diciembre de 2026, sin acceso a ninguna base: la comparación con cada entorno es AC-002.
+Lectura del código de `6c3afbe` del 1 de diciembre de 2026, con los totales actualizados por la columna `valux_payouts.sale_ids` de AC-304, sin acceso a ninguna base: la comparación con cada entorno es AC-002.
 
-- `crm()` llama una vez por proceso a `ensureSchema()`, que ejecuta las 195 sentencias de `STATEMENTS` una por una, cada una en su propia solicitud y sin transacción común ([db.ts:911](../src/lib/crm/db.ts#L911)). Si una falla, la llamada siguiente empieza otra vez desde la primera.
-- Son 82 `CREATE TABLE IF NOT EXISTS`, 89 `ALTER TABLE … ADD COLUMN IF NOT EXISTS`, 18 `CREATE [UNIQUE] INDEX IF NOT EXISTS`, 2 `ALTER COLUMN contact_id DROP NOT NULL`, 2 semillas con `ON CONFLICT DO NOTHING` ([db.ts:445](../src/lib/crm/db.ts#L445)) y 2 rellenos que solo tocan filas incompletas ([db.ts:502](../src/lib/crm/db.ts#L502), [db.ts:537](../src/lib/crm/db.ts#L537)). Todas se pueden repetir.
+- `crm()` llama una vez por proceso a `ensureSchema()`, que ejecuta las 196 sentencias de `STATEMENTS` una por una, cada una en su propia solicitud y sin transacción común ([db.ts:915](../src/lib/crm/db.ts#L915)). Si una falla, la llamada siguiente empieza otra vez desde la primera.
+- Son 82 `CREATE TABLE IF NOT EXISTS`, 90 `ALTER TABLE … ADD COLUMN IF NOT EXISTS`, 18 `CREATE [UNIQUE] INDEX IF NOT EXISTS`, 2 `ALTER COLUMN contact_id DROP NOT NULL`, 2 semillas con `ON CONFLICT DO NOTHING` ([db.ts:445](../src/lib/crm/db.ts#L445)) y 2 rellenos que solo tocan filas incompletas ([db.ts:502](../src/lib/crm/db.ts#L502), [db.ts:537](../src/lib/crm/db.ts#L537)). Todas se pueden repetir.
 - Con `NODE_ENV=production` siguen dos migraciones de datos de una sola vez, cada una con su marca en `crm_meta`: la de moneda ([currency-migration.ts:4](../src/lib/valux/currency-migration.ts#L4)) y la de matrículas del CRM ([lms-enrollment.ts:5](../src/lib/crm/lms-enrollment.ts#L5)). La segunda ya aplica el patrón que propone este diseño: comprueba la marca, toma `pg_advisory_xact_lock`, vuelve a comprobar y trabaja dentro de la misma transacción ([lms-enrollment.ts:14](../src/lib/crm/lms-enrollment.ts#L14)). Si corrieron en la base real se sabe por esas marcas, que AC-002 debe leer.
-- La suite aislada crea cada esquema con las mismas sentencias, pero en una sola transacción ([check-lms-isolated.cjs:52](../scripts/check-lms-isolated.cjs#L52)), y no ejecuta las migraciones de producción al crearlo; la de matrículas se prueba aparte en [check-lms-access-delivery.ts](../scripts/check-lms-access-delivery.ts).
+- La suite aislada crea cada esquema con las mismas sentencias, pero en una sola transacción ([check-lms-isolated.cjs:62](../scripts/check-lms-isolated.cjs#L62)), y no ejecuta las migraciones de producción al crearlo; la de matrículas se prueba aparte en [check-lms-access-delivery.ts](../scripts/check-lms-access-delivery.ts).
 
 Consecuencias que el ejecutor debe resolver:
 
-1. Cada instancia nueva hace al menos 195 consultas antes de su primera operación con la base.
+1. Cada instancia nueva hace al menos 196 consultas antes de su primera operación con la base.
 2. El rol de la aplicación necesita permisos para crear y alterar tablas.
 3. `IF NOT EXISTS` no corrige una columna o un índice que ya exista con otra definición; solo la comparación de AC-002 lo detecta.
 4. PostgreSQL bloquea la tabla en `ALTER TABLE` y `CREATE INDEX` antes de comprobar `IF NOT EXISTS`. Cuánto espera una instancia nueva detrás de una consulta larga, y cuánto hace esperar a las demás, se mide en la copia de AC-004.
@@ -66,7 +66,7 @@ Consecuencias que el ejecutor debe resolver:
 - **Control:** tabla `schema_migrations (id TEXT PRIMARY KEY, checksum TEXT NOT NULL, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())`.
 - **Exclusión:** el cliente HTTP no garantiza la misma sesión entre solicitudes, así que un bloqueo de sesión no protege nada. Cada migración se aplica en una sola llamada a `sql.transaction`, que ejecuta todas sus consultas en una transacción, en este orden: `pg_advisory_xact_lock` con clave fija; un bloque `DO` que lanza un error propio si la migración ya figura en `schema_migrations`; sus sentencias; su fila de control. Un segundo ejecutor espera el bloqueo y, al obtenerlo, recibe ese error y pasa a la siguiente. Si algo falla, se revierten juntos los efectos y el registro. Es el patrón de `migrateCrmEnrollments`, con una tabla en lugar de una marca.
 - **Comprobación inicial:** antes de aplicar nada, el ejecutor lee `schema_migrations` y se detiene si una migración aplicada cambió de checksum o ya no existe.
-- **Sentencias sin transacción**, como `CREATE INDEX CONCURRENTLY`: cada una en su propia migración, aplicada fuera de transacción; el registro se escribe después de comprobar en `pg_index` que el índice es válido, y uno inválido se elimina y se repite. Ninguna de las 195 actuales lo necesita.
+- **Sentencias sin transacción**, como `CREATE INDEX CONCURRENTLY`: cada una en su propia migración, aplicada fuera de transacción; el registro se escribe después de comprobar en `pg_index` que el índice es válido, y uno inválido se elimina y se repite. Ninguna de las 196 actuales lo necesita.
 - **Línea base:** `0000-linea-base` contiene las sentencias de `STATEMENTS` en el momento del corte, y `STATEMENTS` deja de crecer. En una base vacía se aplica como cualquier migración. En una existente se registra solo cuando la comparación de AC-002 no muestra divergencias sin explicar; como sus sentencias se pueden repetir, aplicarla no cambia una base que ya coincide.
 - **Migraciones de datos de producción:** las de moneda y matrículas pasan a ser migraciones explícitas que respetan sus marcas, para no repetirse donde ya corrieron.
 - **Dónde corre:** un comando propio con una identidad de DDL distinta de la de la aplicación, ejecutado a mano o en un trabajo de CI con aprobación. Nunca en el arranque ni en el build de Vercel, que también construye previews.
