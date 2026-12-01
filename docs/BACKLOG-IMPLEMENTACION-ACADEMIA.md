@@ -21,6 +21,7 @@ Actualizado el 30 de noviembre de 2026 sobre `3c8d7ab`. Evidencia en el [registr
 | AC-003 | Bloqueado | Depende de AC-002. |
 | AC-004 | Bloqueado | Faltan una copia autorizada y un destino aislado. |
 | AC-005 | Verificado (documento) | [Comportamiento vigente de N01–N15](PLAN-PRUEBAS-Y-DECISIONES.md#comportamiento-vigente-en-el-código-ac-005) con evidencia; las quince decisiones siguen pendientes. |
+| AC-201 | Verificado (documento) | [Inventario de autorización](INVENTARIO-AUTORIZACION.md): matriz vigente, permisos del panel y puntos de entrada; sin cambios de permisos. |
 
 ## Grupo 0: preparación
 

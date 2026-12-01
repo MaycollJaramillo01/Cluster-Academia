@@ -129,3 +129,25 @@ Riesgos, recuperación y responsable:
 - Responsable: por asignar.
 Estado: AC-001 en curso; AC-002, AC-003 y AC-004 bloqueados; AC-005 verificado como documento, con las quince decisiones pendientes.
 ```
+
+### 30 de noviembre de 2026 · AC-201
+
+```text
+ID y alcance: AC-201, inventario de autorización de la academia y del panel, con resumen del CRM y Postulaciones. Solo documentación.
+Revisión inicial y final: código de 3c8d7ab. Final: el commit que añade INVENTARIO-AUTORIZACION.md.
+Archivos y entidades afectadas: INVENTARIO-AUTORIZACION.md, este registro y el backlog. Ninguna tabla ni ruta.
+Comportamiento anterior y nuevo: sin cambios.
+Migración y compatibilidad: no aplica.
+Entorno y tipo de datos, sin secretos: estación local, solo lectura de código.
+Comandos, suites y resultado:
+- Revisión de todos los page.tsx, route.ts y archivos 'use server' de la academia y del panel con un script local que lista las comprobaciones de cada función. Las acciones sin comprobación directa se leyeron una a una: todas delegan en otra que la tiene.
+- Enlaces relativos y git diff --check: correctos.
+- Suites: no ejecutadas; el inventario no cambia código.
+Casos no probados y motivo: no se reprodujo cada fila de la matriz con pruebas (AC-202, AC-210) ni se revisó la configuración de Bunny, Vercel Blob o enlaces externos (AC-203).
+Riesgos, recuperación y responsable:
+- La regla de lectura de cursos existe en TypeScript y en SQL; un cambio en una sola abriría o cerraría las reseñas de forma distinta a la lectura.
+- La protección de videos y archivos externos depende del proveedor y no está verificada.
+- canReadProduct no tiene prueba.
+- Responsable: por asignar.
+Estado: AC-201 verificado como documento.
+```
