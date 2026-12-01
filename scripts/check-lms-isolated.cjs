@@ -43,6 +43,7 @@ if (process.env.LMS_TEST_SCHEMA) {
       'check-careers-persistence.ts', 'check-delivery-queues.ts', 'check-phase4-regressions.ts',
       'check-subscription-sync.ts', 'check-cron-isolation.ts', 'check-payment-recovery.ts',
       'check-subscription-lifecycle.ts', 'check-queue-recovery.ts', 'check-reconcile-continuation.ts',
+      'check-access-matrix.ts',
     ];
     for (const test of tests) {
       const schema = 'lms_test_' + require('node:crypto').randomBytes(8).toString('hex');
