@@ -110,7 +110,7 @@ Simular en entorno aislado: el proveedor confirma una compra, se interrumpe el p
 
 ```text
 ID y alcance: AC-001 (rama, remoto, CI y producción); AC-002 a AC-004 (comprobación de bloqueos); AC-005 (comportamiento vigente de N01–N15). Solo documentación.
-Revisión inicial y final: 3c8d7ab, igual a origin/main y sin cambios preparados. Final: el commit que añade este registro, sobre 3c8d7ab.
+Revisión inicial y final: 3c8d7ab, igual a origin/main y sin cambios preparados. Final: 3c0c71f, que main incorporó en c7e09d6.
 Archivos y entidades afectadas: este registro, BACKLOG-IMPLEMENTACION-ACADEMIA.md y PLAN-CORRECCIONES-BACKEND.md. Ninguna tabla ni ruta.
 Comportamiento anterior y nuevo: sin cambios.
 Migración y compatibilidad: no aplica.
@@ -156,7 +156,7 @@ Estado: AC-201 verificado como documento.
 
 ```text
 ID y alcance: AC-204, mapa de IDs, estados, claves y recuperación de Stripe, transferencias, PayPal anterior, liquidaciones y tienda del CRM. Solo documentación.
-Revisión inicial y final: código de 08b98f1, igual en src/ a 3c8d7ab. Final: el commit que añade MAPA-PAGOS.md.
+Revisión inicial y final: código de 08b98f1, igual en src/ a 3c8d7ab. Final: 3d5d988.
 Archivos y entidades afectadas: MAPA-PAGOS.md, este registro, incluida la fila N01, y el backlog. Ninguna tabla ni ruta.
 Comportamiento anterior y nuevo: sin cambios.
 Migración y compatibilidad: no aplica.
@@ -179,7 +179,7 @@ Estado: AC-204 verificado como documento.
 
 ```text
 ID y alcance: AC-305, inventario de colas, ejecutores y variables de activación del cron, el panel, las acciones y los webhooks. Solo documentación.
-Revisión inicial y final: código de 3d5d988, igual en src/ a 3c8d7ab. Final: el commit que añade INVENTARIO-COLAS.md.
+Revisión inicial y final: código de 3d5d988, igual en src/ a 3c8d7ab. Final: 05a1be0.
 Archivos y entidades afectadas: INVENTARIO-COLAS.md, este registro y el backlog. Ninguna tabla, ruta ni variable.
 Comportamiento anterior y nuevo: sin cambios.
 Migración y compatibilidad: no aplica.
@@ -201,7 +201,7 @@ Estado: AC-305 verificado como documento.
 
 ```text
 ID y alcance: AC-205 y AC-206, pruebas de fallos, solicitudes paralelas y ciclo de membresías con Stripe y PayPal simulados. Solo pruebas.
-Revisión inicial y final: código de 05a1be0, igual en src/ a 3c8d7ab. Final: el commit que añade las dos suites.
+Revisión inicial y final: código de 05a1be0, igual en src/ a 3c8d7ab. Final: c280f05.
 Archivos y entidades afectadas: scripts/check-payment-recovery.ts, scripts/check-subscription-lifecycle.ts, la lista de scripts/check-lms-isolated.cjs, el mapa de pagos, este registro y el backlog. Las suites escriben solo en el esquema temporal de su ejecución.
 Comportamiento anterior y nuevo: la aplicación no cambia. Las pruebas fijan el comportamiento vigente, incluidas las observaciones 1, 5 y 11 del mapa de pagos.
 Migración y compatibilidad: no aplica.
@@ -229,7 +229,7 @@ Estado: AC-205 y AC-206 en curso hasta que las suites pasen en CI.
 
 ```text
 ID y alcance: AC-306, recuperación de colas ante rechazo, proveedor caído, respuesta perdida, dos ejecutores y proceso interrumpido, con Resend simulado. Cambio de código en el correo de la academia y los seguimientos, y pruebas.
-Revisión inicial y final: c280f05, igual en src/ a 3c8d7ab. Final: el commit que añade la suite.
+Revisión inicial y final: c280f05, igual en src/ a 3c8d7ab. Final: d65594b.
 Archivos y entidades afectadas: src/lib/valux/mail.ts, src/lib/valux/followups.ts, scripts/check-queue-recovery.ts, la lista de scripts/check-lms-isolated.cjs, INVENTARIO-COLAS.md, un enlace de MAPA-PAGOS.md, este registro y el backlog. Tablas academia_followups y crm_meta, sin cambio de estructura.
 Comportamiento anterior y nuevo:
 - Antes, el envío de correo de la academia devolvía true o false, y un seguimiento que Resend rechazaba cortaba su tanda y los tipos siguientes en cada pasada del cron, mientras el destinatario siguiera siendo candidato.
@@ -267,7 +267,7 @@ Estado: AC-306 en curso hasta que la suite pase en CI. La distinción está hech
 
 ```text
 ID y alcance: AC-209, conciliación nocturna de Stripe con cursor, reanudación, resumen por ventana y casos en revisión. Cambio de código y pruebas.
-Revisión inicial y final: d65594b. Final: el commit que añade la suite.
+Revisión inicial y final: d65594b. Final: 8225037.
 Archivos y entidades afectadas: src/lib/valux/reconcile.ts, src/lib/valux/stripe.ts, src/lib/crm/db.ts, scripts/check-reconcile-continuation.ts, la lista de scripts/check-lms-isolated.cjs, MAPA-PAGOS.md, INVENTARIO-COLAS.md, un enlace de este registro y el backlog. Tablas crm_reconcile_runs y crm_meta.
 Comportamiento anterior y nuevo:
 - Antes, cada ejecución del día revisaba hasta 100 intenciones pendientes y hasta 10 páginas de las sesiones de las 48 h previas a ese momento, sin cursor, y cerraba el día si nada fallaba aunque quedaran intenciones o páginas. Un fallo dejaba el día abierto y la ejecución siguiente repetía todo.
@@ -296,4 +296,25 @@ Riesgos, recuperación y responsable:
 - Hasta pasar en CI, la suite puede fallar por un supuesto del entorno.
 - Responsable: por asignar.
 Estado: AC-209 en curso hasta que la suite pase en CI.
+```
+
+### 30 de noviembre de 2026 · Bloqueos vigentes
+
+```text
+ID y alcance: revisión de las dependencias de los paquetes pendientes del backlog y de los commits finales de este registro. Solo documentación.
+Revisión inicial y final: 8225037. Final: el commit que añade esta entrada.
+Archivos y entidades afectadas: BACKLOG-IMPLEMENTACION-ACADEMIA.md y este registro. Ninguna tabla ni ruta.
+Comportamiento anterior y nuevo: sin cambios.
+Migración y compatibilidad: no aplica.
+Entorno y tipo de datos, sin secretos: estación local; git fetch de solo lectura del remoto.
+Comandos, suites y resultado:
+- Comparación de la columna Bloqueo de cada paquete con el estado registrado: ningún paquete pendiente tiene sus dependencias cumplidas. El backlog los agrupa por lo que falta, con las opciones de cada decisión.
+- git log y git fetch: main incorporó 3c0c71f en c7e09d6. Los commits de AC-201 en adelante, desde 08b98f1, no están publicados. Las entradas anteriores anotan su commit final.
+- Enlaces relativos y git diff --check: correctos.
+- Suites: no ejecutadas; no cambia código.
+Casos no probados y motivo: no aplica.
+Riesgos, recuperación y responsable:
+- Las suites de AC-205, AC-206, AC-209 y AC-306 no han corrido en CI porque sus commits no están publicados; AC-207 y AC-308 dependen de ellas.
+- Responsable: por asignar.
+Estado: todos los paquetes pendientes quedan bloqueados, cada uno con su causa y, si depende de una decisión, con sus opciones.
 ```
