@@ -318,3 +318,23 @@ Riesgos, recuperación y responsable:
 - Responsable: por asignar.
 Estado: todos los paquetes pendientes quedan bloqueados, cada uno con su causa y, si depende de una decisión, con sus opciones.
 ```
+
+### 30 de noviembre de 2026 · CI de AC-205, AC-206, AC-209 y AC-306
+
+```text
+ID y alcance: ejecución en CI de las suites de AC-205, AC-206, AC-209 y AC-306, junto con el resto de suites aisladas.
+Revisión inicial y final: ce37b08, publicada en origin/maycoll/plan-maestro-continuacion. Final: el commit que añade esta entrada, solo de documentación.
+Archivos y entidades afectadas: este registro, el backlog e INVENTARIO-COLAS.md. Cada suite crea y borra su propio esquema lms_test_.
+Comportamiento anterior y nuevo: sin cambios.
+Migración y compatibilidad: no aplica.
+Entorno y tipo de datos, sin secretos: GitHub Actions con la base del secreto LMS_TEST_DATABASE_URL; datos ficticios.
+Comandos, suites y resultado:
+- CI 46584302684 (push de ce37b08): correcto en 4 min 45 s; tsc correcto. El paso de suites LMS terminó correcto en 252 s, frente a unos 200 s con 21 suites. La omisión por falta de secreto termina al instante, así que las 25 suites corrieron; el ejecutor se detiene en la primera que falla, así que un paso correcto indica que pasaron todas.
+- El log exige iniciar sesión en GitHub: no se leyeron las líneas de cada suite.
+- Aviso de la ejecución: checkout y setup-node v4 usan Node.js 20, que GitHub da por obsoleto. No depende de estos cambios.
+Casos no probados y motivo: los que anota la entrada de cada paquete.
+Riesgos, recuperación y responsable:
+- La evidencia de cada suite es indirecta (resultado y duración del paso) mientras no se lea el log con una sesión de GitHub.
+- Responsable: por asignar.
+Estado: AC-205, AC-206 y AC-209 verificados. AC-306 verificado en los seguimientos; la cola de correo de la academia y las del CRM esperan N14.
+```

@@ -55,7 +55,7 @@ Los envíos del CRM devuelven solo `true` o `false` ([deliver.ts:19](../src/lib/
 | Pagos, transferencias y membresías | Ver el [mapa de pagos](MAPA-PAGOS.md#8-pruebas-que-ya-ejercitan-cada-flujo) | | | | |
 | Cron completo | No aplica | No aplica | No aplica | Fallos aislados por tarea | [check-cron-isolation.ts](../scripts/check-cron-isolation.ts) |
 
-Ninguna suite se ejecutó para este inventario. Los casos que citan [check-queue-recovery.ts](../scripts/check-queue-recovery.ts), de AC-306, y [check-reconcile-continuation.ts](../scripts/check-reconcile-continuation.ts), de AC-209, quedan pendientes de que esas suites pasen en CI.
+Ninguna suite se ejecutó para el inventario de AC-305. Las que añadieron AC-306 y AC-209, [check-queue-recovery.ts](../scripts/check-queue-recovery.ts) y [check-reconcile-continuation.ts](../scripts/check-reconcile-continuation.ts), pasaron en el CI 46584302684.
 
 ## 5. Observaciones para AC-306 y AC-307
 
