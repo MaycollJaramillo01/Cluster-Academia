@@ -23,7 +23,7 @@ jobs:
         shell: bash
         run: |
           if [[ -z "$LMS_TEST_DATABASE_URL" ]]; then
-            echo "LMS tests skipped because a test database is not configured."
+            echo "::warning title=Suites LMS::Omitidas: falta la base de prueba (LMS_TEST_DATABASE_URL)"
             exit 0
           fi
           DATABASE_URL="$LMS_TEST_DATABASE_URL" npm run test:lms

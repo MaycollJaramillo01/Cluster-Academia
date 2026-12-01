@@ -43,11 +43,16 @@ if (process.env.LMS_TEST_SCHEMA) {
       'check-careers-persistence.ts', 'check-delivery-queues.ts', 'check-phase4-regressions.ts',
       'check-subscription-sync.ts', 'check-cron-isolation.ts', 'check-payment-recovery.ts',
       'check-subscription-lifecycle.ts', 'check-queue-recovery.ts', 'check-reconcile-continuation.ts',
-      'check-access-matrix.ts', 'check-alert-queries.ts',
+      'check-access-matrix.ts', 'check-alert-queries.ts', 'check-payout-calculation.ts',
+      'check-independent-rights.ts',
     ];
+    const schemas = [];
+    let passed = 0;
+    let failed = '';
     for (const test of tests) {
       const schema = 'lms_test_' + require('node:crypto').randomBytes(8).toString('hex');
       await raw.query(`CREATE SCHEMA ${schema}`);
+      schemas.push(schema);
       try {
         await raw.transaction([raw`SELECT set_config('search_path', ${schema}, true)`, ...statements.map((s) => raw.query(s))]);
         console.log(`\nPrueba aislada: ${test}`);
@@ -58,11 +63,18 @@ if (process.env.LMS_TEST_SCHEMA) {
           child.on('exit', resolve);
           child.on('error', () => resolve(1));
         });
-        if (code !== 0) { process.exitCode = 1; break; }
+        if (code !== 0) { process.exitCode = 1; failed = `; falló ${test}`; break; }
+        passed += 1;
       } finally {
         await raw.query(`DROP SCHEMA ${schema} CASCADE`);
         console.log('Esquema de prueba eliminado');
       }
     }
+    // Solo cuenta los esquemas de esta ejecución: puede haber otra en curso sobre la misma base.
+    const [{ remaining }] = await raw.query('SELECT count(*)::int AS remaining FROM pg_namespace WHERE nspname = ANY($1::text[])', [schemas]);
+    if (remaining) process.exitCode = 1;
+    // En CI, el resumen se publica como anotación: se puede leer sin iniciar sesión, a diferencia del log.
+    const summary = `${passed} de ${tests.length} suites pasaron; ${remaining} esquemas de esta ejecución sin eliminar${failed}`;
+    console.log(process.env.GITHUB_ACTIONS ? `::${process.exitCode ? 'error' : 'notice'} title=Suites LMS::${summary}` : summary);
   })().catch((error) => { console.error(error.message); process.exitCode = 1; });
 }

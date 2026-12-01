@@ -89,6 +89,18 @@ async function main() {
   assert.equal(live?.lessons[0].preview_public, true);
   assert.equal((await sql`SELECT id FROM lms_progress WHERE id = 'versiones-done' AND lesson_id = 'versiones-first'`).length, 1);
   assert.equal((await sql`SELECT id FROM lms_courses WHERE id = ${draftId}`).length, 0);
+  // AC-402: dos publicaciones simultáneas del mismo borrador aplican una sola y conservan clases y avance.
+  const raceId = await createCourseRevision('versiones-curso', 'versiones-teacher');
+  await sql`UPDATE lms_courses SET review_requested_at = now() WHERE id = ${raceId}`;
+  const versions = async () => Number((await sql`SELECT authoring_version FROM lms_courses WHERE id = 'versiones-curso'`)[0].authoring_version);
+  const beforeRace = await versions();
+  const raceVersion = Number((await sql`SELECT authoring_version FROM lms_courses WHERE id = ${raceId}`)[0].authoring_version);
+  const raced = await Promise.all([1, 2].map(() => publishCourseRevision(raceId, 'versiones-curso', raceVersion)));
+  assert.deepEqual(raced.sort(), [false, true]);
+  assert.equal(await versions(), beforeRace + 1);
+  assert.deepEqual((await publishedCourse('versiones-qa'))?.lessons.map((lesson) => lesson.id), live?.lessons.map((lesson) => lesson.id));
+  assert.equal((await sql`SELECT id FROM lms_progress WHERE id = 'versiones-done' AND lesson_id = 'versiones-first'`).length, 1);
+  assert.equal((await sql`SELECT id FROM lms_courses WHERE id = ${raceId}`).length, 0);
   const staleId = await createCourseRevision('versiones-curso', 'versiones-teacher');
   const { requireCourseEditor } = await import('@/lib/crm/course-access');
   await sql`UPDATE lms_courses SET teacher_id = 'versiones-otro' WHERE id = 'versiones-curso'`;
