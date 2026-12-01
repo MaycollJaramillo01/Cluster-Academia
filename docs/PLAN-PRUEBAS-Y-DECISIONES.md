@@ -34,7 +34,7 @@ Lectura de la revisión `3c8d7ab` del 30 de noviembre de 2026. Describe lo que h
 
 | ID | Comportamiento vigente | Evidencia | Avanza sin la decisión |
 |---|---|---|---|
-| N01 | Coexisten compra de curso, compra de producto, membresía por niveles (Esencial 1, Pro 2, Premium 3) y donación. Se cobra con Stripe, PayPal o transferencia, con oferta adicional (*bump*) y posterior (*upsell*). Un curso entra en las membresías de nivel igual o mayor a su `plan_level`; con nivel 0 no entra en ninguna. | [fulfill.ts:12](../src/lib/valux/fulfill.ts#L12), [db.ts:581](../src/lib/crm/db.ts#L581), [data.ts:542](../src/lib/valux/data.ts#L542) | AC-201, AC-204 y AC-205 con las cuatro fuentes. |
+| N01 | Coexisten compra de curso, compra de producto, membresía por niveles (Esencial 1, Pro 2, Premium 3) y donación. Se cobra con tarjeta (Stripe) o transferencia, con oferta adicional (*bump*) y posterior (*upsell*); PayPal ya no se ofrece, pero se procesan sus órdenes y suscripciones anteriores. Un curso entra en las membresías de nivel igual o mayor a su `plan_level`; con nivel 0 no entra en ninguna. | [fulfill.ts:12](../src/lib/valux/fulfill.ts#L12), [ui.tsx:116](../src/components/academia/ui.tsx#L116), [db.ts:581](../src/lib/crm/db.ts#L581), [data.ts:542](../src/lib/valux/data.ts#L542) | AC-201, AC-204 y AC-205 con las cuatro fuentes. |
 | N02 | La compra no vence: la matrícula no tiene fecha de fin. Para leer se exige persona activa, acceso no pausado y curso publicado; al despublicar un curso sus páginas responden 404 también para quien lo compró. `canReadCourse` admite un curso gratuito sin comprobar la persona, salvo pausa. | [data.ts:541](../src/lib/valux/data.ts#L541), [data.ts:410](../src/lib/valux/data.ts#L410), [lección](../src/app/academia/%5Bslug%5D/%5Blesson%5D/page.tsx#L149) | Matriz de rutas de AC-201 con este comportamiento. |
 | N03 | Estados locales `activa`, `no_renueva`, `vencida` y `cancelada`. Dan acceso `activa` y `no_renueva` hasta `current_period_end`, sin gracia posterior. En Stripe, `past_due`, `unpaid`, `incomplete` o `paused` no cambian el estado local ni el periodo, y `invoice.payment_failed` solo envía un aviso. En PayPal, `SUSPENDED` y `CANCELLED` pasan a `no_renueva`; `EXPIRED`, a `vencida`. | [data.ts:529](../src/lib/valux/data.ts#L529), [subscription-sync.ts:56](../src/lib/valux/subscription-sync.ts#L56), [webhook Stripe:79](../src/app/api/academia/stripe/route.ts#L79) | AC-206 sobre estas transiciones. |
 | N04 | Un reembolso total o una disputa marcan la venta con `refunded_at`, borran la matrícula salvo acceso manual u otra compra vigente del curso, cancelan al momento la membresía ligada y bloquean la orden para entregas futuras. Un reembolso parcial de Stripe no cambia el acceso. Al docente se le descuenta un reembolso sobre una venta de un mes ya transferido si su contrato dice `descontar`, que es el valor por defecto; el saldo negativo pasa al mes siguiente. Las constancias emitidas no se revocan. | [fulfill.ts:549](../src/lib/valux/fulfill.ts#L549), [webhook Stripe:114](../src/app/api/academia/stripe/route.ts#L114), [fulfill.ts:500](../src/lib/valux/fulfill.ts#L500) | AC-205 y AC-210 con estas reglas; AC-303 la necesita. |
@@ -134,7 +134,7 @@ Estado: AC-001 en curso; AC-002, AC-003 y AC-004 bloqueados; AC-005 verificado c
 
 ```text
 ID y alcance: AC-201, inventario de autorización de la academia y del panel, con resumen del CRM y Postulaciones. Solo documentación.
-Revisión inicial y final: código de 3c8d7ab. Final: el commit que añade INVENTARIO-AUTORIZACION.md.
+Revisión inicial y final: código de 3c8d7ab. Final: 08b98f1.
 Archivos y entidades afectadas: INVENTARIO-AUTORIZACION.md, este registro y el backlog. Ninguna tabla ni ruta.
 Comportamiento anterior y nuevo: sin cambios.
 Migración y compatibilidad: no aplica.
@@ -150,4 +150,27 @@ Riesgos, recuperación y responsable:
 - canReadProduct no tiene prueba.
 - Responsable: por asignar.
 Estado: AC-201 verificado como documento.
+```
+
+### 30 de noviembre de 2026 · AC-204
+
+```text
+ID y alcance: AC-204, mapa de IDs, estados, claves y recuperación de Stripe, transferencias, PayPal anterior, liquidaciones y tienda del CRM. Solo documentación.
+Revisión inicial y final: código de 08b98f1, igual en src/ a 3c8d7ab. Final: el commit que añade MAPA-PAGOS.md.
+Archivos y entidades afectadas: MAPA-PAGOS.md, este registro, incluida la fila N01, y el backlog. Ninguna tabla ni ruta.
+Comportamiento anterior y nuevo: sin cambios.
+Migración y compatibilidad: no aplica.
+Entorno y tipo de datos, sin secretos: estación local, solo lectura de código.
+Comandos, suites y resultado:
+- Lectura de acciones, webhooks, retornos, cron y tablas de pagos; búsqueda en src/ y scripts/ de las llamadas a cada función de pago.
+- Script local que imprime la línea de cada enlace a código: todas apuntan a la función o sentencia citada.
+- Enlaces relativos y git diff --check: correctos.
+- Suites: no ejecutadas; el mapa no cambia código.
+Casos no probados y motivo: los diagramas Mermaid no se renderizaron en local. Las observaciones 1 y 5 del mapa salen de leer el SQL y quedan para pruebas en AC-205.
+Riesgos, recuperación y responsable:
+- La devolución manual de una venta de membresía no cancela la membresía ni el cobro recurrente, salvo en transferencias.
+- La conciliación solo cubre Stripe; renovaciones, devoluciones, PayPal y banco no se concilian.
+- La fila N01 decía que la academia cobra con PayPal; se corrigió: PayPal ya no se ofrece para pagos nuevos.
+- Responsable: por asignar.
+Estado: AC-204 verificado como documento.
 ```
