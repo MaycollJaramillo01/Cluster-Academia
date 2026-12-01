@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 
 // AC-210: con las reglas vigentes (N01–N04), retirar una fuente de acceso no retira otra válida ni borra el avance.
 // Describe lo que hace el código hoy, no una política aprobada: si N01–N04 cambian la regla, este archivo cambia con ella.
-/* eslint-disable @typescript-eslint/no-require-imports */
 async function main() {
   if (!process.env.LMS_TEST_SCHEMA) throw new Error('Usa npm run test:lms para aislar los datos');
   const { crm } = require('@/lib/crm/db') as typeof import('@/lib/crm/db');

@@ -1,3 +1,4 @@
+import { dayKey } from '@/lib/crm/format';
 import {
   MAX_NOTE_CHARS,
   MAX_TAGS,
@@ -192,7 +193,7 @@ export function isFollowUpOverdue(application: Application, today = todayStamp()
 }
 
 export function todayStamp() {
-  return new Date().toISOString().slice(0, 10);
+  return dayKey(new Date());
 }
 
 function clampRating(value: unknown) {

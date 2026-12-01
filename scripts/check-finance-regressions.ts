@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 
 // Los módulos de Next se sustituyen para ejecutar las acciones sin una petición real.
-/* eslint-disable @typescript-eslint/no-require-imports */
 async function main() {
   if (!process.env.LMS_TEST_SCHEMA) throw new Error('Usa npm run test:lms para aislar los datos');
   const { crm } = require('@/lib/crm/db') as typeof import('@/lib/crm/db');

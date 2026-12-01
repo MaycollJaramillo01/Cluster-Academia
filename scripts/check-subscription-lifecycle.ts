@@ -3,7 +3,6 @@ import { createHmac } from 'node:crypto';
 
 // AC-206: ciclo de la membresía con Stripe y con PayPal anterior, con proveedores simulados.
 // Completa check-subscription-sync (past_due, avisos tempranos) y check-lms-access-delivery (factura antes del alta).
-/* eslint-disable @typescript-eslint/no-require-imports */
 async function main() {
   if (!process.env.LMS_TEST_SCHEMA) throw new Error('Usa npm run test:lms para aislar los datos');
   const { crm } = require('@/lib/crm/db') as typeof import('@/lib/crm/db');

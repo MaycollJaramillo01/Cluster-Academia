@@ -94,10 +94,10 @@ export async function courseStudentProgress(courseId: string) {
         AND (e.person_id IS NULL OR e.person_id IS DISTINCT FROM c.teacher_id) AND COALESCE(v.role, '') <> 'junta'
       GROUP BY 1, 2
     )
-    SELECT COALESCE(NULLIF(v.name, ''), NULLIF(c.name, ''), 'Alumno') AS student, s.enrolled::date::text AS enrolled,
+    SELECT COALESCE(NULLIF(v.name, ''), NULLIF(c.name, ''), 'Alumno') AS student, (s.enrolled AT TIME ZONE 'America/Tegucigalpa')::date::text AS enrolled,
       (SELECT count(*) FROM lessons)::int AS lessons,
       COUNT(DISTINCT p.lesson_id) FILTER (WHERE p.completed_at IS NOT NULL)::int AS completed,
-      MAX(p.completed_at)::date::text AS last_completion
+      (MAX(p.completed_at) AT TIME ZONE 'America/Tegucigalpa')::date::text AS last_completion
     FROM students s LEFT JOIN valux_people v ON v.id = s.person_id LEFT JOIN contacts c ON c.id = s.contact_id
     LEFT JOIN lms_progress p ON (p.person_id = s.person_id OR (p.person_id IS NULL AND p.contact_id = s.contact_id))
       AND p.lesson_id IN (SELECT id FROM lessons)
