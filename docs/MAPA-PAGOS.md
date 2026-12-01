@@ -33,7 +33,7 @@ flowchart TD
   N --> V
 ```
 
-La intención no tiene columna de estado: se crea al iniciar el pago, `payment_validated_at` marca la validación y `fulfilled_at` la entrega. No vence ([db.ts:434](../src/lib/crm/db.ts#L434), [db.ts:861](../src/lib/crm/db.ts#L861)).
+La intención no tiene columna de estado: se crea al iniciar el pago, `payment_validated_at` marca la validación y `fulfilled_at` la entrega. No vence ([0000-linea-base.ts:427](../src/lib/crm/migrations/0000-linea-base.ts#L427), [0000-linea-base.ts:854](../src/lib/crm/migrations/0000-linea-base.ts#L854)).
 
 ## 3. Flujos
 
@@ -60,7 +60,7 @@ La intención no tiene columna de estado: se crea al iniciar el pago, `payment_v
 | Actor | Comprador que elige un plan activo ([actions.ts:251](../src/lib/valux/actions.ts#L251)). |
 | Inicio y webhook | Como 3.1, con la sesión en modo `subscription` y la metadata copiada a la suscripción ([stripe.ts:60](../src/lib/valux/stripe.ts#L60)). También `invoice.paid`. |
 | Objeto e ID | Sesión `cs_…`, suscripción `sub_…` y primera factura `in_…`. Localmente: intención con `cs_…`, membresía con `gateway_id` y `paypal_order_id` iguales a `sub_…`, venta con `paypal_order_id` igual a `in_…`. |
-| Idempotencia propia | Membresía única por `gateway_id` ([db.ts:505](../src/lib/crm/db.ts#L505)); bloqueos por `sub_…`, `cs_…` e `in_…`; una venta por factura, así que el alta y `invoice.paid` registran la misma factura una vez ([fulfill.ts:415](../src/lib/valux/fulfill.ts#L415)). |
+| Idempotencia propia | Membresía única por `gateway_id` ([0000-linea-base.ts:498](../src/lib/crm/migrations/0000-linea-base.ts#L498)); bloqueos por `sub_…`, `cs_…` e `in_…`; una venta por factura, así que el alta y `invoice.paid` registran la misma factura una vez ([fulfill.ts:415](../src/lib/valux/fulfill.ts#L415)). |
 | Datos firmados | Como 3.1; además se lee la suscripción en la API ([stripe.ts:101](../src/lib/valux/stripe.ts#L101)). |
 | Validación | Sesión pagada en HNL por el monto; si la suscripción o su fin de periodo aún no existen, se lanza un error para reintentar ([fulfill.ts:301](../src/lib/valux/fulfill.ts#L301)). Queda activa solo con `active` o `trialing` y periodo futuro. |
 | Cambios locales | Persona, membresía cuyo vencimiento solo avanza, correo y `subscription_started` si se creó activa, venta de la primera factura y `fulfilled_at`. Al terminar aplica una sincronización pendiente de esa suscripción ([fulfill.ts:367](../src/lib/valux/fulfill.ts#L367)). |
@@ -169,7 +169,7 @@ stateDiagram-v2
 |---|---|
 | Actor | Finanzas. |
 | Inicio y webhook | `/dashboard/cursos/liquidaciones`: calcular el mes ([actions.ts:672](../src/lib/valux/actions.ts#L672)) y pagar cada fila ([actions.ts:723](../src/lib/valux/actions.ts#L723)). Sin webhook. |
-| Objeto e ID | `valux_payouts`, única por vendedor y mes ([db.ts:411](../src/lib/crm/db.ts#L411)). Con PayPal, un lote de Payouts cuyos `sender_batch_id` y `sender_item_id` son el ID de la liquidación ([paypal.ts:230](../src/lib/valux/paypal.ts#L230)). |
+| Objeto e ID | `valux_payouts`, única por vendedor y mes ([0000-linea-base.ts:404](../src/lib/crm/migrations/0000-linea-base.ts#L404)). Con PayPal, un lote de Payouts cuyos `sender_batch_id` y `sender_item_id` son el ID de la liquidación ([paypal.ts:230](../src/lib/valux/paypal.ts#L230)). |
 | Idempotencia propia | La fila pasa de `pendiente` a `en revisión` con un token y un bloqueo de 5 minutos, solo si no se inició antes ([actions.ts:740](../src/lib/valux/actions.ts#L740)). Ante un lote duplicado, el código sigue únicamente enlaces de PayPal para encontrar el original ([paypal.ts:255](../src/lib/valux/paypal.ts#L255)). Recalcular solo cambia filas `pendiente` o `sin saldo` ([fulfill.ts:543](../src/lib/valux/fulfill.ts#L543)). |
 | Datos firmados | Respuesta de la API; un lote solo se acepta si su `sender_batch_id` y su único `sender_item_id` coinciden con la liquidación ([paypal.ts:273](../src/lib/valux/paypal.ts#L273)). |
 | Validación | `transferida` solo cuando PayPal informa `SUCCESS`. Sin PayPal configurado, Finanzas la marca a mano. |
@@ -222,14 +222,14 @@ El nombre es histórico: la columna guarda IDs de varios proveedores y tipos, y 
 
 | Columna | Valores según el origen | Restricción |
 |---|---|---|
-| `valux_intents.paypal_order_id` | Sesión `cs_…`; orden de PayPal o suscripción `I-…` anteriores | `NOT NULL UNIQUE` ([db.ts:436](../src/lib/crm/db.ts#L436)) |
-| `valux_sales.paypal_order_id` | Pago único `cs_…` y `cs_…:bump`; factura `in_…`; orden de PayPal, `<orden>:bump` o venta de suscripción de PayPal; `tr_<referencia>` y `tr_<referencia>:bump`; `NULL` en ventas registradas a mano | `UNIQUE`, admite varios `NULL` ([db.ts:352](../src/lib/crm/db.ts#L352)) |
-| `valux_donations.paypal_order_id` | `cs_…`, orden de PayPal o `tr_<referencia>` | `UNIQUE` ([db.ts:405](../src/lib/crm/db.ts#L405)) |
-| `valux_subscriptions.paypal_order_id` | `sub_…` o `I-…`, igual que `gateway_id`; `tr_<referencia>`; `NULL` si es manual | Sin índice ([db.ts:396](../src/lib/crm/db.ts#L396)) |
-| `valux_subscriptions.gateway_id` | `sub_…` o `I-…`; `NULL` por transferencia o manual | Índice único ([db.ts:505](../src/lib/crm/db.ts#L505)) |
-| `valux_revoked_orders.order_id` | Cualquiera de los anteriores, su variante `:bump` y, en devoluciones manuales, el ID de la venta | Clave primaria ([db.ts:856](../src/lib/crm/db.ts#L856)) |
-| `orders.gateway_id` | Sesión `cs_…` u orden de PayPal de la tienda | Sin índice ([db.ts:469](../src/lib/crm/db.ts#L469)) |
-| `stripe_events.id` | Evento `evt_…` | Clave primaria ([db.ts:793](../src/lib/crm/db.ts#L793)) |
+| `valux_intents.paypal_order_id` | Sesión `cs_…`; orden de PayPal o suscripción `I-…` anteriores | `NOT NULL UNIQUE` ([0000-linea-base.ts:429](../src/lib/crm/migrations/0000-linea-base.ts#L429)) |
+| `valux_sales.paypal_order_id` | Pago único `cs_…` y `cs_…:bump`; factura `in_…`; orden de PayPal, `<orden>:bump` o venta de suscripción de PayPal; `tr_<referencia>` y `tr_<referencia>:bump`; `NULL` en ventas registradas a mano | `UNIQUE`, admite varios `NULL` ([0000-linea-base.ts:345](../src/lib/crm/migrations/0000-linea-base.ts#L345)) |
+| `valux_donations.paypal_order_id` | `cs_…`, orden de PayPal o `tr_<referencia>` | `UNIQUE` ([0000-linea-base.ts:398](../src/lib/crm/migrations/0000-linea-base.ts#L398)) |
+| `valux_subscriptions.paypal_order_id` | `sub_…` o `I-…`, igual que `gateway_id`; `tr_<referencia>`; `NULL` si es manual | Sin índice ([0000-linea-base.ts:389](../src/lib/crm/migrations/0000-linea-base.ts#L389)) |
+| `valux_subscriptions.gateway_id` | `sub_…` o `I-…`; `NULL` por transferencia o manual | Índice único ([0000-linea-base.ts:498](../src/lib/crm/migrations/0000-linea-base.ts#L498)) |
+| `valux_revoked_orders.order_id` | Cualquiera de los anteriores, su variante `:bump` y, en devoluciones manuales, el ID de la venta | Clave primaria ([0000-linea-base.ts:849](../src/lib/crm/migrations/0000-linea-base.ts#L849)) |
+| `orders.gateway_id` | Sesión `cs_…` u orden de PayPal de la tienda | Sin índice ([0000-linea-base.ts:462](../src/lib/crm/migrations/0000-linea-base.ts#L462)) |
+| `stripe_events.id` | Evento `evt_…` | Clave primaria ([0000-linea-base.ts:786](../src/lib/crm/migrations/0000-linea-base.ts#L786)) |
 
 El código distingue por prefijo en tres sitios: `cs_%` en la conciliación ([reconcile.ts:123](../src/lib/valux/reconcile.ts#L123)), `tr_` en la devolución ([fulfill.ts:602](../src/lib/valux/fulfill.ts#L602)) e `I-`/`sub_` al cancelar ([actions.ts:271](../src/lib/valux/actions.ts#L271)). Las órdenes y ventas de PayPal no tienen prefijo fijo. Antes de sustituir la columna por proveedor y referencia hay que contar los valores por prefijo en cada base (AC-002, AC-301).
 
@@ -244,7 +244,7 @@ El código distingue por prefijo en tres sitios: `cs_%` en la conciliación ([re
 | `sync_token` y `sync_locked_until` | Sincronización de membresías | Aplicar lecturas del proveedor en orden inverso. |
 | `subscription_sync_pending` con `generation` y `claim_token` | Cambios previos al alta | Perder el aviso más reciente. |
 | `fulfillment_attempted_at` con `FOR UPDATE SKIP LOCKED` | Reintentos de intenciones y transferencias | Que dos cron tomen la misma fila. |
-| `crm_reconcile_runs` por día, con token y 15 minutos | Conciliación nocturna ([db.ts:689](../src/lib/crm/db.ts#L689)) | Dos ejecuciones el mismo día; una vencida se retoma. |
+| `crm_reconcile_runs` por día, con token y 15 minutos | Conciliación nocturna ([0000-linea-base.ts:682](../src/lib/crm/migrations/0000-linea-base.ts#L682)) | Dos ejecuciones el mismo día; una vencida se retoma. |
 | `paypal_lock_token`, `paypal_lock_until` y `sender_batch_id` | Liquidaciones | Dos envíos de la misma liquidación. |
 | `academia_events.id` (`payment_succeeded:<ID>` y otros) y `academia_followups.key` (`cobro:<factura>`) | Eventos y avisos | Contar o avisar dos veces el mismo pago. |
 

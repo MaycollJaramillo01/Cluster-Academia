@@ -8,6 +8,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
+    "db:migrate": "tsx scripts/migrate.ts",
     "test:lms": "node scripts/check-lms-isolated.cjs"
   },
   "dependencies": {

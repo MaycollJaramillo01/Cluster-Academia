@@ -30,8 +30,8 @@ if (process.env.LMS_TEST_SCHEMA) {
 } else {
   (async () => {
     const raw = neon(process.env.DATABASE_URL);
-    const source = fs.readFileSync('src/lib/crm/db.ts', 'utf8');
-    const start = source.indexOf('const STATEMENTS = ') + 'const STATEMENTS = '.length;
+    const source = fs.readFileSync('src/lib/crm/migrations/0000-linea-base.ts', 'utf8');
+    const start = source.indexOf('export const statements = ') + 'export const statements = '.length;
     const statements = new Function('return ' + source.slice(start, source.indexOf('\n];', start) + 2))();
     const selected = process.argv.slice(2);
     const tests = selected.length ? selected : [
@@ -44,7 +44,7 @@ if (process.env.LMS_TEST_SCHEMA) {
       'check-subscription-sync.ts', 'check-cron-isolation.ts', 'check-payment-recovery.ts',
       'check-subscription-lifecycle.ts', 'check-queue-recovery.ts', 'check-reconcile-continuation.ts',
       'check-access-matrix.ts', 'check-alert-queries.ts', 'check-payout-calculation.ts',
-      'check-independent-rights.ts',
+      'check-independent-rights.ts', 'check-migrations.ts',
     ];
     const schemas = [];
     let passed = 0;
