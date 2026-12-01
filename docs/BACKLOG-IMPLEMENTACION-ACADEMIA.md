@@ -12,13 +12,13 @@ Este backlog traduce el [plan maestro](PLAN-MAESTRO-ACADEMIA.md) en cambios revi
 
 ## Estado registrado
 
-Actualizado el 1 de diciembre de 2026 sobre `fdc39b5`, con los CI 46584302684, 46674246704 y 46709681237. Evidencia en el [registro de ejecuciones](PLAN-PRUEBAS-Y-DECISIONES.md#6-registro-de-ejecuciones). Las tareas sin fila siguen pendientes y bloqueadas por lo que indica el apartado siguiente.
+Actualizado el 1 de diciembre de 2026 sobre `e7383e1`, con los CI 46584302684, 46674246704, 46709681237 y 46715937985. Evidencia en el [registro de ejecuciones](PLAN-PRUEBAS-Y-DECISIONES.md#6-registro-de-ejecuciones). Las tareas sin fila siguen pendientes y bloqueadas por lo que indica el apartado siguiente.
 
 | ID | Estado | Resumen |
 |---|---|---|
-| AC-001 | En curso | Rama, remoto, CI y producción identificados; falta comparar el esquema del código con cada base. |
-| AC-002 | Bloqueado | Falta una conexión de lectura confirmada para cada base. |
-| AC-003 | Bloqueado | Depende de AC-002. |
+| AC-001 | Verificado | `e7383e1` está en `main` y en producción. El esquema de Producción coincide con el código en lo comparado; QA también, salvo cuatro columnas de más de dos ramas sin fusionar ([registro](PLAN-PRUEBAS-Y-DECISIONES.md#1-de-diciembre-de-2026--lectura-de-las-bases-esquema-de-qa-e-importación-del-historial)). |
+| AC-002 | Verificado | Inventario de Producción y QA, y de la base anterior como origen, con conteos agregados. Del tamaño solo se midió el total de Producción, QA y el origen ([registro](PLAN-PRUEBAS-Y-DECISIONES.md#1-de-diciembre-de-2026--lectura-de-las-bases-esquema-de-qa-e-importación-del-historial)). |
+| AC-003 | Verificado (datos actuales) | Tras importar el historial, Producción tiene 0 huérfanos, 0 duplicados de matrícula o progreso y 0 lecciones en una sección de otro curso. Hay que repetirlo con los datos nuevos del corte ([registro](PLAN-PRUEBAS-Y-DECISIONES.md#1-de-diciembre-de-2026--lectura-de-las-bases-esquema-de-qa-e-importación-del-historial)). |
 | AC-004 | Bloqueado | Faltan una copia autorizada y un destino aislado. |
 | AC-005 | Verificado (documento) | [Comportamiento vigente de N01–N15](PLAN-PRUEBAS-Y-DECISIONES.md#comportamiento-vigente-en-el-código-ac-005) con evidencia; las quince decisiones siguen pendientes. |
 | AC-101 | Diseñado | [Arranque actual y diseño del ejecutor](PLAN-MIGRACIONES-IDENTIDAD.md#diseño-del-ejecutor-para-neon-ac-101): transacción con bloqueo transaccional, tabla de control y checksums; la línea base espera AC-002. |
@@ -29,6 +29,7 @@ Actualizado el 1 de diciembre de 2026 sobre `fdc39b5`, con los CI 46584302684, 4
 | AC-209 | Verificado | [Conciliación con continuación](../scripts/check-reconcile-continuation.ts): ventana fija por día, cursores guardados, reanudación, reintento de lo que falla y lista de revisión; pasa en el CI 46584302684. |
 | AC-210 | Verificado (parcial, reglas vigentes) | [check-independent-rights.ts](../scripts/check-independent-rights.ts) prueba que retirar una compra, una membresía o una de dos compras conserva las demás fuentes, el acceso manual y el avance; pasa en el CI 46709681237. Otra regla espera AC-202 y N01–N04. |
 | AC-304 | Verificado (parcial, modelo actual) | Corregido el doble descuento de reembolsos anteriores al cálculo: `valux_payouts.sale_ids` guarda las ventas incluidas. [check-payout-calculation.ts](../scripts/check-payout-calculation.ts) lo prueba junto con el cierre, la repetición y los cálculos simultáneos; pasa en el CI 46709681237. El envío y la respuesta incierta ya estaban cubiertos en [check-finance-regressions.ts](../scripts/check-finance-regressions.ts). Los movimientos y ajustes esperan AC-303. |
+| AC-301 | Verificado (datos actuales) | Precios en HNL; sin ventas, liquidaciones, transferencias ni suscripciones en ninguna de las tres bases. Falta contrastar con los proveedores en AC-302 ([registro](PLAN-PRUEBAS-Y-DECISIONES.md#1-de-diciembre-de-2026--lectura-de-las-bases-esquema-de-qa-e-importación-del-historial)). |
 | AC-305 | Verificado (documento) | [Inventario de colas](INVENTARIO-COLAS.md): ejecutores, variables de activación y pruebas existentes por cola; sin cambios. |
 | AC-306 | Verificado (parcial) | [Recuperación de colas](../scripts/check-queue-recovery.ts): un correo de seguimiento rechazado ya no corta su tanda; dos ejecutores, reserva vencida, respuesta perdida y rechazo en el correo de la academia y las campañas; pasa en el CI 46584302684. La cola de correo y las del CRM esperan N14. |
 | AC-307 | Propuesto | [Propuesta de alertas](PROPUESTA-ALERTAS-OPERACION.md): nueve señales con consulta de diagnóstico, mínimo técnico y guía de respuesta; [check-alert-queries.ts](../scripts/check-alert-queries.ts) valida las consultas y pasa en el CI 46674246704. Responsable, canal y umbrales esperan N14. |
@@ -41,14 +42,14 @@ Revisión del 1 de diciembre de 2026 sobre `3366f96`. La revisión anterior daba
 
 | Falta | Paquetes | Qué lo desbloquea |
 |---|---|---|
-| Conexión de lectura por entorno | AC-001 y AC-002; detrás, AC-003, AC-101 a AC-108, AC-301 y AC-302, que además necesita acceso al proveedor | Una conexión de solo lectura confirmada para cada base, sin usar la de producción en pruebas. |
+| Acceso a los proveedores de pago | AC-302 | Consultar Stripe y PayPal y contrastar con ellos los registros de pago del origen. Las bases no tienen ventas ni liquidaciones. |
 | Copia restaurable y destino aislado | AC-004; detrás, AC-104 | Una copia autorizada y una base aislada donde restaurarla. |
 | Entorno aislado con proveedores en modo prueba | AC-203, AC-207 y AC-308; detrás, AC-406 | Preview con base aislada, claves sandbox y la configuración de Bunny y Vercel Blob, registradas solo por nombre. |
 | Decisiones de producto | AC-106 (N11), AC-108 (finanzas), AC-202 y el resto de AC-210 (N01–N04), AC-208 (N06), AC-303 y el resto de AC-304 (N04, N05, N07), el resto de AC-306 y AC-307 (N14), AC-401, el resto de AC-402 y AC-403 (N08, N10), AC-404 (N09), el resto de AC-405 (N10), AC-406 (N15), AC-407 (oferta), AC-408 (N07), AC-409 (N13) y AC-410 (alcance del lanzamiento) | Registrar la decisión con responsable y fecha en el [registro de decisiones](PLAN-PRUEBAS-Y-DECISIONES.md#1-decisiones-que-determinan-la-implementación). |
 
 Cómo entregar cada acceso sin pegar secretos en el chat; basta con decirme el nombre de la variable y a qué entorno apunta:
 
-- **Conexión de lectura (AC-001, AC-002):** una réplica de lectura de Neon o un rol con solo `SELECT`, por cada base. Su URL va en una variable nueva de `.env.local`, que git ignora, nunca en `DATABASE_URL`, que leen la aplicación y las pruebas.
+- **Conexión de lectura (para repetir AC-001 a AC-003):** una réplica de lectura de Neon o un rol con solo `SELECT`, por cada base. Su URL va en una variable nueva de `.env.local`, que git ignora, nunca en `DATABASE_URL`, que leen la aplicación y las pruebas.
 - **Copia restaurable (AC-004):** una rama de Neon creada desde producción en un punto anterior restaura sin tocar la original. Contiene datos reales, así que hace falta tu autorización y decidir quién la elimina al terminar.
 - **Proveedores en modo prueba (AC-203, AC-207, AC-308):** en Preview, `QA_DATABASE_URL` aislada, `STRIPE_SECRET_KEY` y `STRIPE_WEBHOOK_SECRET` de prueba, `PREVIEW_EMAIL_ALLOWLIST` con destinatarios de prueba, Bunny (`BUNNY_STREAM_LIBRARY_ID`, `BUNNY_STREAM_TOKEN_KEY`) y Vercel Blob (`ACADEMIA_PRIVATE_BLOB_READ_WRITE_TOKEN`) de prueba y, para las suscripciones PayPal anteriores, sus variables en modo sandbox. Confírmame cuáles están puestas, sin valores.
 

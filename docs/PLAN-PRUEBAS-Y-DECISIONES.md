@@ -465,3 +465,34 @@ Casos no probados y motivo: los que anota la entrada anterior. La prueba nueva n
 Riesgos, recuperación y responsable: los de la entrada anterior, incluida la revisión del historial (AC-302). Responsable: por asignar.
 Estado: AC-304, AC-210 y AC-402 verificados en CI solo en la parte que no depende de decisiones; sin desplegar en producción.
 ```
+
+### 1 de diciembre de 2026 · Lectura de las bases, esquema de QA e importación del historial
+
+```text
+ID y alcance: comparación del esquema (AC-001), inventario (AC-002), diagnóstico (AC-003) y monedas (AC-301) en Producción, QA y la base del proyecto anterior; dos columnas en QA; importación del historial a Producción.
+Revisión inicial y final: e7383e1 (fusión del PR 9, desplegada en producción). Final: el commit que añade esta entrada, solo de documentación.
+Archivos y entidades afectadas: este registro y el backlog. Escrituras: dos columnas en QA y 150 filas nuevas en Producción. La base anterior solo se leyó.
+Autorización: la persona propietaria autorizó en el chat leer QA y Producción con las conexiones de Vercel y, después, modificar las bases para esta tarea. No cubre el corte, los webhooks, el cron, las cuentas ni los borrados.
+Entorno y tipo de datos, sin secretos: las tres bases son PostgreSQL 18.7 en Neon. Antes de cada conexión se comprobó, sin imprimir direcciones, que el destino fuera el esperado: QA frente a Producción también por proyecto de Neon, y la base anterior frente a las otras dos por host y base. Lecturas en transacciones READ ONLY confirmadas por PostgreSQL; en Producción y en la base anterior, con límite de 15 s por consulta. Los roles usados pueden escribir: READ ONLY no equivale a un rol lector. Solo se mostraron estructura, conteos y totales. La importación comparó las filas en memoria, sin mostrarlas ni guardarlas en archivos.
+Comandos, suites y resultado:
+- CI 46715937985 (push de e7383e1): correcto; «Suites LMS»: 29 de 29 suites pasaron; 0 esquemas de esta ejecución sin eliminar.
+- Producción: 82 tablas y 628 columnas, sin diferencias con STATEMENTS en tablas, columnas, tipos, nulabilidad, claves ni nombres, tablas y unicidad de los 18 índices. 125 índices en total y 7 CHECK, la misma cantidad que declara el código. sale_ids existe. 11 MB.
+- QA frente a Producción: coinciden los valores por defecto, las definiciones de restricciones, con sus reglas de borrado, y las de índices. A QA le faltaban crm_reconcile_runs.progress y valux_payouts.sale_ids; se añadieron con las sentencias exactas de STATEMENTS, en una transacción. Le sobran cuatro columnas en automation_jobs (claimed_at, failed_at, first_attempt_at y needs_review), de e06453e, que está en dos ramas sin fusionar. La tabla está vacía y no se borraron.
+- Base anterior: 69 tablas, 542 columnas y 13 MB. Le faltan 13 tablas y 25 columnas del código actual y no le sobra ninguna. Tiene las marcas academia_currency=HNL y lms_contact_identity_v1, así que no hizo falta convertir importes ni vincular matrículas.
+- Diagnóstico: antes de importar, Producción y QA no tenían cursos, matrículas, progreso ni ventas, así que sus ceros no probaban nada. En las tablas importadas, el origen tenía 0 relaciones rotas en las comprobadas. Después de importar, diagnostico-integridad.sql da 0 huérfanos en Producción; las demás comprobaciones, 0 duplicados de matrícula o progreso por persona y 0 lecciones en una sección de otro curso. La matrícula y los 6 registros de progreso tienen persona y no contacto.
+- AC-301: no hay ventas, liquidaciones, transferencias ni suscripciones en ninguna de las tres bases. Los importes del origen son precios en HNL y un intento de pago, que no se importó. No se consultó a ningún proveedor.
+Importación:
+- Ensayo: la misma transacción se ejecutó contra Producción, comprobó los conteos y terminó con un error provocado. Producción conservó sus conteos.
+- Resultado: 4 personas, 8 contactos, 10 formularios, 5 cursos, 11 secciones, 32 lecciones, 9 recursos, 1 matrícula, 6 registros de progreso, 5 de XP, 56 eventos, 2 seguimientos y la lista de cursos destacados. La comparación campo a campo con el origen dio 0 diferencias. Una segunda ejecución se detuvo sin escribir.
+- Fuera a propósito: crm_admins, crm_staff, crm_mfa y academia_logins, que dan acceso; valux_intents (1) y stripe_events (27), para no procesar dos veces un cobro; y las marcas internas. Los planes y los ajustes ya eran idénticos.
+- Los 5 cursos estaban publicados en el origen y ahora son públicos en Producción; sus páginas responden 200. 24 de las 32 lecciones no tienen video, igual que en el origen.
+- GET /api/cron/crm sin credenciales respondió 204 antes y después: el cron estaba apagado. Las colas revisadas seguían vacías.
+Variables en Vercel: se revisaron los nombres del proyecto, no sus valores ni las variables compartidas del equipo. No aparecen los de Stripe, PayPal (salvo PAYPAL_MODE en Preview), Bunny, Blob, Twilio, WhatsApp y Google, ni RESEND_INBOUND_WEBHOOK_SECRET y CONTACT_WEBHOOK_URL. En Preview tampoco están RESEND_API_KEY, CONTACT_FROM_EMAIL, ACADEMIA_BASE_URL, PREVIEW_EMAIL_ALLOWLIST ni QA_CONTACT_WEBHOOK_URL.
+Casos no probados y motivo: tamaños por tabla; definiciones de índices y valores por defecto frente al código (solo se compararon QA y Producción); una compra, el acceso de un alumno y el del equipo; las postulaciones anteriores, que no están en ninguna de las tres bases; la restauración (AC-004).
+Riesgos, recuperación y responsable:
+- El origen puede recibir datos nuevos hasta el corte. Antes hay que comparar otra vez e importar solo lo nuevo o modificado.
+- No se creó un respaldo aparte de Producción. Las filas añadidas se identifican por sus claves en el origen, que no se debe borrar.
+- El ensayo no prueba que la base se pueda restaurar.
+- Responsable: por asignar.
+Estado: AC-001 y AC-002 verificados en las dos bases del proyecto, con los límites anteriores; AC-003 y AC-301 verificados con los datos actuales. AC-302 sigue pendiente de contrastar con los proveedores, y AC-004, de una copia y un destino aislado.
+```
