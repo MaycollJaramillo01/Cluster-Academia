@@ -50,6 +50,28 @@ Lectura de la revisión `3c8d7ab` del 30 de noviembre de 2026. Describe lo que h
 | N14 | Cron cada cinco minutos, inactivo salvo con `CRM_OPERATIONS_ENABLED=true`, con fallos aislados por tarea. `alertTeam` envía un correo a `ALERT_EMAIL`, o al del sitio, como máximo una vez por hora y tema. No hay guardia, objetivos de recuperación ni responsable definidos. | [vercel.json](../vercel.json), [cron:28](../src/app/api/cron/crm/route.ts#L28), [alerts.ts:10](../src/lib/valux/alerts.ts#L10) | AC-305 (inventario de ejecutores). |
 | N15 | La Academia está solo en español, con formato es-HN; los mensajes en español e inglés solo se usan en Postulaciones. El código no gestiona subtítulos de video ni declara un estándar de accesibilidad. | [money.ts:13](../src/lib/valux/money.ts#L13), [messages](../messages), [video.ts](../src/lib/valux/video.ts) | Nada de AC-406 sin la decisión. |
 
+### Efecto de cada respuesta en el backlog
+
+Revisión del 1 de diciembre de 2026 sobre `a24b731`. Para cada decisión, qué trabajo queda si se aprueba el comportamiento vigente y qué implica otra regla. No es una recomendación: la regla la elige quien sea responsable de producto. AC-202 y AC-210 necesitan resueltas N01 a N04.
+
+| ID | Si se aprueba lo vigente | Si se adopta otra regla |
+|---|---|---|
+| N01 | AC-202 unifica la lectura sin cambiar accesos y AC-210 prueba las fuentes actuales. | Vender solo cursos sueltos o solo membresías obliga a decidir qué pasa con los accesos ya concedidos por la fuente que se retire. |
+| N02 | La matrícula sigue sin fin y despublicar sigue cortando la lectura; las pruebas de AC-202 lo fijan. | Un plazo exige vigencia en cada concesión y migrar las existentes; mantener el acceso tras despublicar cambia el 404 actual. |
+| N03 | Acceso hasta `current_period_end` sin gracia, como ya prueba AC-206. | Una gracia o un corte en `past_due` exigen estados locales y avisos nuevos. |
+| N04 | El reembolso total y la disputa retiran el acceso salvo otra fuente; el parcial no lo cambia. AC-210 y AC-303 parten de ahí. | Dar efecto al reembolso parcial o cambiar el trato de comisión y pagos liquidados amplía AC-303. |
+| N05 | AC-301 inventaría importes con moneda única HNL y tipo fijo. | Otra moneda o un tipo variable afectan proveedores, redondeo, reportes y la migración de importes. |
+| N06 | AC-208 deja de hacer falta. | Un tope estricto requiere AC-208: reservas, vencimiento y pago tardío. |
+| N07 | AC-408 deja de hacer falta; AC-303 y AC-304 parten de los contratos actuales. | La coautoría requiere AC-408: roles, reparto e historia. |
+| N08 | AC-401 documenta la matriz actual y AC-403 deja de hacer falta. | Una versión fija por alumno requiere AC-403. |
+| N09 | AC-404 se limita a documentar las reglas actuales. | Límite de intentos, nota mínima o guardar respuestas requieren diseñar intentos y retención en AC-404. |
+| N10 | AC-405 prueba la emisión única actual. | Revocar o reemitir requiere estados y verificación nuevos en AC-405. |
+| N11 | Se mantiene la búsqueda por correo normalizado, pero AC-106 sigue sin fusionar por correo de forma automática: la cola de ambigüedades hace falta igual. | Otro identificador canónico se diseña y migra en AC-106. |
+| N12 | El plan no cambia. | Separar empresas exige columnas de empresa, permisos y migración en todo el esquema. |
+| N13 | AC-409 se limita a documentar la moderación existente. | Casos de soporte o apelaciones requieren flujo, permisos e historial en AC-409. |
+| N14 | AC-307 usa el aviso por correo actual, sin guardia ni objetivos de recuperación. | Responsable, guardia u objetivos de recuperación fijan umbrales y procedimientos en AC-307 y AC-308. |
+| N15 | AC-406 se limita a inventario, ciclo de vida y pruebas por proveedor, sin subtítulos. | Subtítulos, otros idiomas o un estándar de accesibilidad amplían AC-406. |
+
 ## 2. Catálogo de pruebas por riesgo
 
 | ID | Escenario | Resultado esperado | Prioridad |

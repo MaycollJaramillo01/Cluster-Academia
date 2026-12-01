@@ -40,6 +40,14 @@ Revisión del 30 de noviembre de 2026 sobre `ce37b08`, con las suites nuevas ya 
 | Entorno aislado con proveedores en modo prueba | AC-203, AC-207 y AC-308; detrás, AC-406 | Preview con base aislada, claves sandbox y la configuración de Bunny y Vercel Blob, registradas solo por nombre. |
 | Decisiones de producto | AC-106 (N11), AC-108 (finanzas), AC-202 y AC-210 (N01–N04), AC-208 (N06), AC-303 y AC-304 (N04, N05, N07), el resto de AC-306 y AC-307 (N14), AC-401 a AC-403 (N08, N10), AC-404 (N09), AC-405 (N10), AC-406 (N15), AC-407 (oferta), AC-408 (N07), AC-409 (N13) y AC-410 (alcance del lanzamiento) | Registrar la decisión con responsable y fecha en el [registro de decisiones](PLAN-PRUEBAS-Y-DECISIONES.md#1-decisiones-que-determinan-la-implementación). |
 
+Cómo entregar cada acceso sin pegar secretos en el chat; basta con decirme el nombre de la variable y a qué entorno apunta:
+
+- **Conexión de lectura (AC-001, AC-002):** una réplica de lectura de Neon o un rol con solo `SELECT`, por cada base. Su URL va en una variable nueva de `.env.local`, que git ignora, nunca en `DATABASE_URL`, que leen la aplicación y las pruebas.
+- **Copia restaurable (AC-004):** una rama de Neon creada desde producción en un punto anterior restaura sin tocar la original. Contiene datos reales, así que hace falta tu autorización y decidir quién la elimina al terminar.
+- **Proveedores en modo prueba (AC-203, AC-207, AC-308):** en Preview, `QA_DATABASE_URL` aislada, `STRIPE_SECRET_KEY` y `STRIPE_WEBHOOK_SECRET` de prueba, `PREVIEW_EMAIL_ALLOWLIST` con destinatarios de prueba, Bunny (`BUNNY_STREAM_LIBRARY_ID`, `BUNNY_STREAM_TOKEN_KEY`) y Vercel Blob (`ACADEMIA_PRIVATE_BLOB_READ_WRITE_TOKEN`) de prueba y, para las suscripciones PayPal anteriores, sus variables en modo sandbox. Confírmame cuáles están puestas, sin valores.
+
+El efecto de cada respuesta sobre los paquetes está en el [registro de decisiones](PLAN-PRUEBAS-Y-DECISIONES.md#efecto-de-cada-respuesta-en-el-backlog).
+
 Opciones para cada decisión:
 
 - **Aprobar el comportamiento vigente** que documenta [AC-005](PLAN-PRUEBAS-Y-DECISIONES.md#comportamiento-vigente-en-el-código-ac-005). AC-202 podría entonces unificar la lectura sin cambiar accesos, y AC-208 y AC-408 dejarían de hacer falta, porque solo aplican con tope estricto de cupón o con coautoría.
