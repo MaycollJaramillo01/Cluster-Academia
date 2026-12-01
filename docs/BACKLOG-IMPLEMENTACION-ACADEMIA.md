@@ -26,6 +26,7 @@ Actualizado el 30 de noviembre de 2026 sobre `3c8d7ab`. Evidencia en el [registr
 | AC-205 | En curso | [Recuperación de pagos](../scripts/check-payment-recovery.ts): firma, importe, bump, devolución manual y compra repetida; falta que pase en CI. |
 | AC-206 | En curso | [Ciclo de membresías](../scripts/check-subscription-lifecycle.ts): alta, renovación, eventos inversos, cancelación y PayPal anterior; falta que pase en CI. |
 | AC-305 | Verificado (documento) | [Inventario de colas](INVENTARIO-COLAS.md): ejecutores, variables de activación y pruebas existentes por cola; sin cambios. |
+| AC-306 | En curso | [Recuperación de colas](../scripts/check-queue-recovery.ts): un correo de seguimiento rechazado ya no corta su tanda; dos ejecutores, reserva vencida, respuesta perdida y rechazo en el correo de la academia y las campañas. Falta que pase en CI; la cola de correo y las del CRM esperan N14. |
 
 ## Grupo 0: preparación
 

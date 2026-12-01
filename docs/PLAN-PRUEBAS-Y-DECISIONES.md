@@ -90,7 +90,7 @@ Lectura de la revisión `3c8d7ab` del 30 de noviembre de 2026. Describe lo que h
 | Fallos, excepciones y responsable | Pendiente |
 | Limpieza de datos y esquemas de prueba | Pendiente |
 
-Referencias existentes: [suite aislada](../scripts/check-lms-isolated.cjs), [regresiones financieras](../scripts/check-finance-regressions.ts), [seguridad LMS](../scripts/check-lms-security.ts), [estudiantes](../scripts/check-lms-student.ts), [certificados](../scripts/check-lms-certificates.ts), [sincronización de suscripciones](../scripts/check-subscription-sync.ts), [recuperación de pagos](../scripts/check-payment-recovery.ts), [ciclo de membresías](../scripts/check-subscription-lifecycle.ts), [colas](../scripts/check-delivery-queues.ts) y [cron](../scripts/check-cron-isolation.ts). La existencia de un archivo no implica que cubra todos los casos listados ni que haya pasado en el entorno actual.
+Referencias existentes: [suite aislada](../scripts/check-lms-isolated.cjs), [regresiones financieras](../scripts/check-finance-regressions.ts), [seguridad LMS](../scripts/check-lms-security.ts), [estudiantes](../scripts/check-lms-student.ts), [certificados](../scripts/check-lms-certificates.ts), [sincronización de suscripciones](../scripts/check-subscription-sync.ts), [recuperación de pagos](../scripts/check-payment-recovery.ts), [ciclo de membresías](../scripts/check-subscription-lifecycle.ts), [colas](../scripts/check-delivery-queues.ts), [recuperación de colas](../scripts/check-queue-recovery.ts) y [cron](../scripts/check-cron-isolation.ts). La existencia de un archivo no implica que cubra todos los casos listados ni que haya pasado en el entorno actual.
 
 ## 4. Puertas de entrega
 
@@ -223,4 +223,42 @@ Riesgos, recuperación y responsable:
 - Las pruebas de las observaciones 1 y 5 cambiarán si una decisión cambia ese comportamiento.
 - Responsable: por asignar.
 Estado: AC-205 y AC-206 en curso hasta que las suites pasen en CI.
+```
+
+### 30 de noviembre de 2026 · AC-306
+
+```text
+ID y alcance: AC-306, recuperación de colas ante rechazo, proveedor caído, respuesta perdida, dos ejecutores y proceso interrumpido, con Resend simulado. Cambio de código en el correo de la academia y los seguimientos, y pruebas.
+Revisión inicial y final: c280f05, igual en src/ a 3c8d7ab. Final: el commit que añade la suite.
+Archivos y entidades afectadas: src/lib/valux/mail.ts, src/lib/valux/followups.ts, scripts/check-queue-recovery.ts, la lista de scripts/check-lms-isolated.cjs, INVENTARIO-COLAS.md, un enlace de MAPA-PAGOS.md, este registro y el backlog. Tablas academia_followups y crm_meta, sin cambio de estructura.
+Comportamiento anterior y nuevo:
+- Antes, el envío de correo de la academia devolvía true o false, y un seguimiento que Resend rechazaba cortaba su tanda y los tipos siguientes en cada pasada del cron, mientras el destinatario siguiera siendo candidato.
+- Ahora deliverAcademiaMail devuelve enviado, rechazado (dirección sin @, fuera de la lista permitida en preview, 400 o 422 de Resend) o pendiente (otro 4xx, 409, 429, 5xx, sin respuesta o sin RESEND_API_KEY fuera de desarrollo). Los reintentos dentro de un envío no cambian.
+- En una tanda de seguimientos, un rechazo borra la reserva, avisa al equipo con alertTeam (un correo por hora) y la tanda sigue; el rechazado se repite en la pasada siguiente. Un envío pendiente sigue cortando la tanda.
+- Sin cambios: sendAcademiaMail devuelve true solo si Resend aceptó, así que la cola de correo de la academia, la entrega de compras y las alertas se comportan igual. El aviso de cobro fallido responde 500 ante rechazo o caída para que Stripe reintente. Los envíos del CRM y de Postulaciones no cambian.
+Migración y compatibilidad: no aplica; sin cambio de esquema.
+Entorno y tipo de datos, sin secretos: estación local sin base aislada. Datos ficticios con correos example.test; Resend se sustituye en fetch con una clave inventada y las alertas van a una dirección ficticia.
+Comandos, suites y resultado:
+- npx tsc --noEmit: sin errores.
+- npx eslint sobre los archivos cambiados y la suite: sin avisos.
+- Script local que imprime la línea de cada enlace a código del inventario de colas y del mapa de pagos: todas apuntan a la función o sentencia citada.
+- Enlaces relativos y git diff --check: correctos.
+- npm run test:lms: pendiente; necesita LMS_TEST_DATABASE_URL, que solo existe en CI.
+Casos cubiertos (T15):
+- Correo de la academia: dos ejecutores sobre la misma fila y dos pasadas simultáneas del cron envían una vez cada fila; la reserva de un proceso caído espera a vencer y la fila sale una vez; tres respuestas perdidas dejan la fila pendiente y el reintento usa la misma llave, con un solo mensaje aceptado; un rechazo queda pendiente y se repite (observación 3 del inventario).
+- Campañas: una respuesta perdida y un rechazo pasan los dos a revisión.
+- Seguimientos: con Resend caído, la tanda se corta tras tres intentos sin dejar avisos marcados; con un destinatario rechazado, el otro recibe su aviso y el equipo una alerta, y la pasada siguiente solo repite el rechazado; el aviso de cobro fallido sigue fallando ante un rechazo.
+Corrección: la tabla del apartado 4 del inventario de colas marcaba los seguimientos sin prueba, pero check-lms-security.ts ya probaba dos ejecutores, proceso caído, respuesta perdida y reintento con el aviso de cobro fallido. Se corrigió.
+Opciones que esperan N14 (no se implementan sin decisión):
+- Cola de correo de la academia: A) reintento sin límite, vigente; B) estado fallido tras un rechazo, con revisión manual en Mensajes; C) espera creciente con tope de intentos y después revisión.
+- Envíos del CRM y de Postulaciones: A) todo a revisión, vigente; B) rechazo confirmado a fallido y respuesta incierta a revisión.
+- Ninguna opción reemplaza la revisión por un reenvío automático (paso 2 del apartado 6 del plan maestro).
+Casos no probados y motivo: rechazo en automatizaciones y Postulaciones, que lo pasan a revisión igual que una respuesta perdida, ya probada; proveedores reales en sandbox (AC-207).
+Riesgos, recuperación y responsable:
+- Resend conserva la llave de idempotencia unas 24 horas: un reintento posterior con la misma llave puede duplicar el mensaje.
+- Un seguimiento rechazado se intenta en cada pasada mientras su destinatario siga siendo candidato; la alerta se agrupa por hora.
+- En preview, un destinatario fuera de la lista permitida cuenta como rechazo y genera la alerta.
+- Hasta pasar en CI, la suite puede fallar por un supuesto del entorno; un fallo detiene el ejecutor en esa suite.
+- Responsable: por asignar.
+Estado: AC-306 en curso hasta que la suite pase en CI. La distinción está hecha en los seguimientos; la cola de correo y las del CRM esperan N14.
 ```
