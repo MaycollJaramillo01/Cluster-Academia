@@ -400,3 +400,23 @@ Riesgos, recuperación y responsable:
 - Responsable: por asignar.
 Estado: pendiente de CI.
 ```
+
+### 1 de diciembre de 2026 · CI de la matriz de acceso y de las consultas de alertas
+
+```text
+ID y alcance: ejecución en CI de check-access-matrix.ts (AC-201) y check-alert-queries.ts (AC-307), junto con el resto de suites aisladas.
+Revisión inicial y final: 24b7afd, publicada en origin/maycoll/plan-maestro-preparacion. Final: el commit que añade esta entrada, solo de documentación.
+Archivos y entidades afectadas: este registro, el backlog, INVENTARIO-AUTORIZACION.md y PROPUESTA-ALERTAS-OPERACION.md. Cada suite crea y borra su propio esquema lms_test_.
+Comportamiento anterior y nuevo: sin cambios.
+Migración y compatibilidad: no aplica.
+Entorno y tipo de datos, sin secretos: GitHub Actions con la base del secreto LMS_TEST_DATABASE_URL; datos ficticios.
+Comandos, suites y resultado:
+- CI 46674246704 (push de 24b7afd): correcto en 5 min 22 s; tsc correcto. El paso de suites LMS terminó correcto en 278 s, frente a 252 s con 25 suites, así que corrieron las 27. Las dos nuevas son las últimas de la lista y el ejecutor se detiene en la primera que falla: un paso correcto indica que pasaron todas.
+- El log exige iniciar sesión en GitHub: no se leyeron las líneas de cada suite.
+- Aviso de la ejecución: checkout y setup-node v4 apuntan a Node.js 20, que GitHub da por obsoleto y ejecuta con Node.js 24. No depende de estos cambios.
+Casos no probados y motivo: los que anota la entrada anterior.
+Riesgos, recuperación y responsable:
+- La evidencia de cada suite es indirecta (resultado y duración del paso) mientras no se lea el log con una sesión de GitHub.
+- Responsable: por asignar.
+Estado: la regla vigente de lectura de productos y el orden de la de cursos quedan fijados por pruebas; las consultas de AC-307 son válidas sobre el esquema de la aplicación. AC-307 sigue propuesto, a la espera de N14.
+```

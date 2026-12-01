@@ -12,7 +12,7 @@ Este backlog traduce el [plan maestro](PLAN-MAESTRO-ACADEMIA.md) en cambios revi
 
 ## Estado registrado
 
-Actualizado el 1 de diciembre de 2026 sobre `5fa5544`, sin publicar; lo verificado en CI corresponde al CI 46584302684. Evidencia en el [registro de ejecuciones](PLAN-PRUEBAS-Y-DECISIONES.md#6-registro-de-ejecuciones). Las tareas sin fila siguen pendientes y bloqueadas por lo que indica el apartado siguiente.
+Actualizado el 1 de diciembre de 2026 sobre `24b7afd`, con los CI 46584302684 y 46674246704. Evidencia en el [registro de ejecuciones](PLAN-PRUEBAS-Y-DECISIONES.md#6-registro-de-ejecuciones). Las tareas sin fila siguen pendientes y bloqueadas por lo que indica el apartado siguiente.
 
 | ID | Estado | Resumen |
 |---|---|---|
@@ -22,14 +22,14 @@ Actualizado el 1 de diciembre de 2026 sobre `5fa5544`, sin publicar; lo verifica
 | AC-004 | Bloqueado | Faltan una copia autorizada y un destino aislado. |
 | AC-005 | Verificado (documento) | [Comportamiento vigente de N01–N15](PLAN-PRUEBAS-Y-DECISIONES.md#comportamiento-vigente-en-el-código-ac-005) con evidencia; las quince decisiones siguen pendientes. |
 | AC-101 | Diseñado | [Arranque actual y diseño del ejecutor](PLAN-MIGRACIONES-IDENTIDAD.md#diseño-del-ejecutor-para-neon-ac-101): transacción con bloqueo transaccional, tabla de control y checksums; la línea base espera AC-002. |
-| AC-201 | Verificado (documento) | [Inventario de autorización](INVENTARIO-AUTORIZACION.md): matriz vigente, permisos del panel y puntos de entrada; sin cambios de permisos. [check-access-matrix.ts](../scripts/check-access-matrix.ts) fija la regla de productos y el orden de la de cursos, pendiente de CI. |
+| AC-201 | Verificado (documento) | [Inventario de autorización](INVENTARIO-AUTORIZACION.md): matriz vigente, permisos del panel y puntos de entrada; sin cambios de permisos. [check-access-matrix.ts](../scripts/check-access-matrix.ts) fija la regla de productos y el orden de la de cursos; pasa en el CI 46674246704. |
 | AC-204 | Verificado (documento) | [Mapa de pagos](MAPA-PAGOS.md): flujos, IDs, claves de concurrencia y recuperación por punto de fallo; sin cambios de pagos. |
 | AC-205 | Verificado | [Recuperación de pagos](../scripts/check-payment-recovery.ts): firma, importe, bump, devolución manual y compra repetida; pasa en el CI 46584302684. |
 | AC-206 | Verificado | [Ciclo de membresías](../scripts/check-subscription-lifecycle.ts): alta, renovación, eventos inversos, cancelación y PayPal anterior; pasa en el CI 46584302684. |
 | AC-209 | Verificado | [Conciliación con continuación](../scripts/check-reconcile-continuation.ts): ventana fija por día, cursores guardados, reanudación, reintento de lo que falla y lista de revisión; pasa en el CI 46584302684. |
 | AC-305 | Verificado (documento) | [Inventario de colas](INVENTARIO-COLAS.md): ejecutores, variables de activación y pruebas existentes por cola; sin cambios. |
 | AC-306 | Verificado (parcial) | [Recuperación de colas](../scripts/check-queue-recovery.ts): un correo de seguimiento rechazado ya no corta su tanda; dos ejecutores, reserva vencida, respuesta perdida y rechazo en el correo de la academia y las campañas; pasa en el CI 46584302684. La cola de correo y las del CRM esperan N14. |
-| AC-307 | Propuesto | [Propuesta de alertas](PROPUESTA-ALERTAS-OPERACION.md): nueve señales con consulta de diagnóstico, mínimo técnico y guía de respuesta; [check-alert-queries.ts](../scripts/check-alert-queries.ts) valida las consultas, pendiente de CI. Responsable, canal y umbrales esperan N14. |
+| AC-307 | Propuesto | [Propuesta de alertas](PROPUESTA-ALERTAS-OPERACION.md): nueve señales con consulta de diagnóstico, mínimo técnico y guía de respuesta; [check-alert-queries.ts](../scripts/check-alert-queries.ts) valida las consultas y pasa en el CI 46674246704. Responsable, canal y umbrales esperan N14. |
 
 ## Bloqueos vigentes
 

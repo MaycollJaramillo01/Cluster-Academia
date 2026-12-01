@@ -4,7 +4,7 @@ Propuesta sobre la revisión `c0d8e8c` del 1 de diciembre de 2026, sin implement
 
 Hoy solo avisan `alertTeam`, que manda un correo por tema como máximo cada hora a `ALERT_EMAIL` o al correo del sitio ([alerts.ts:10](../src/lib/valux/alerts.ts#L10)), y la conciliación nocturna, que lo llama si quedan pagos sin entregar o eventos de Stripe sin procesar ([route.ts:51](../src/app/api/cron/crm/route.ts#L51)). Las demás señales de esta propuesta solo se ven consultando la base o el panel.
 
-Las consultas son de solo lectura y devuelven conteos y fechas, no datos personales; sus tablas y columnas se comprobaron contra `STATEMENTS` en [db.ts](../src/lib/crm/db.ts), y [check-alert-queries.ts](../scripts/check-alert-queries.ts) las ejecuta sobre ese esquema en la suite aislada, pendiente de pasar en CI. Ejecutarlas solo en un destino identificado, como pide el [plan maestro](PLAN-MAESTRO-ACADEMIA.md#13-inventario-de-datos-y-recuperación).
+Las consultas son de solo lectura y devuelven conteos y fechas, no datos personales; sus tablas y columnas se comprobaron contra `STATEMENTS` en [db.ts](../src/lib/crm/db.ts), y [check-alert-queries.ts](../scripts/check-alert-queries.ts) las ejecuta sobre ese esquema en la suite aislada y pasa en el CI 46674246704. Ejecutarlas solo en un destino identificado, como pide el [plan maestro](PLAN-MAESTRO-ACADEMIA.md#13-inventario-de-datos-y-recuperación).
 
 ## 1. Señales
 
