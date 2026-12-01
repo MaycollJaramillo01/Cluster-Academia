@@ -35,7 +35,8 @@ export default async function ReceiptsPage() {
       </VStack>
       <VStack gap={6} className="min-w-0">
         <VStack as="header" gap={2}>
-          <Heading level={1} className="academy-title">Mis recibos</Heading>
+          <small className="text-xs font-bold uppercase tracking-widest text-academy-primary">Historial de pagos · HNL</small>
+          <Heading level={1} className="academy-title font-medium">Mis recibos</Heading>
           <p className="text-academy-muted">Comprobantes de tus pagos en la Academia. Solo tú puedes verlos.</p>
         </VStack>
         {receipts.length === 0 ? (

@@ -27,7 +27,7 @@ function ChallengeRow({ item, mine, claimed }: Row) {
         <VStack gap={1}>
           <HStack gap={3} align="center" wrap="wrap">
             <Heading level={3} className="break-words text-lg font-bold">{item.title}</Heading>
-            <strong className="rounded-academy-full bg-academy-tint px-2.5 py-0.5 text-xs font-semibold text-academy-primary">+{item.bonus_xp} XP</strong>
+            <strong className="rounded-academy-full bg-academy-mustard-soft px-2.5 py-0.5 text-xs font-bold text-academy-mustard-ink">+{item.bonus_xp} XP</strong>
           </HStack>
           {item.description ? <p className="text-sm text-academy-muted">{item.description}</p> : null}
           {meta ? <p className="text-xs font-semibold text-academy-muted">{meta}</p> : null}
@@ -80,8 +80,8 @@ export default async function ChallengesPage({ searchParams }: { searchParams: P
     <main className="academy-page max-w-5xl space-y-8">
       <section className="grid gap-6 md:grid-cols-[1fr_auto] md:items-end">
         <VStack as="header" gap={2}>
-          <p className="text-sm font-semibold text-academy-primary">Retos</p>
-          <Heading level={1} className="academy-title">Gana XP extra</Heading>
+          <small className="text-xs font-bold uppercase tracking-widest text-academy-primary">Retos aplicados · Aprende haciendo</small>
+          <Heading level={1} className="academy-title font-medium">Gana <em className="font-semibold italic text-academy-primary">XP extra</em></Heading>
           <p className="max-w-prose text-academy-muted">Ganas XP al aprobar misiones en tus cursos. Cumple la meta de un reto y reclama su bono.</p>
         </VStack>
         {personId ? (

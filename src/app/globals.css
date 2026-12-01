@@ -365,7 +365,7 @@
   }
 
   .academy-notice {
-    @apply rounded-academy border border-academy-line bg-academy-tint px-4 py-3 text-sm text-academy-ink;
+    @apply rounded-academy-lg border border-academy-line bg-academy-tint px-4 py-3 text-sm text-academy-ink;
   }
 
   .academy-focus:focus-visible,
@@ -393,6 +393,10 @@
 
   .academy-action-primary {
     @apply bg-academy-action text-academy-action-text hover:brightness-95;
+  }
+
+  .academy-action-dark {
+    @apply bg-academy-deep text-white hover:opacity-90;
   }
 
   .academy-action-secondary {
@@ -432,10 +436,18 @@
     background-color: var(--color-background-surface);
   }
 
-  .academy-theme :is(input:not([type="hidden"], [type="radio"], [type="checkbox"], [type="range"], [type="color"]), textarea, select):not(.astryx-text-input input, .astryx-text-area textarea, [class~="bg-transparent"]) {
+  .academy-theme :is(input:not([type="hidden"], [type="radio"], [type="checkbox"], [type="range"], [type="color"]), select):not(.astryx-text-input input, [class~="bg-transparent"]) {
     min-height: theme('spacing.11');
     border-color: color-mix(in srgb, var(--color-text-secondary) 60%, transparent);
     border-radius: var(--radius-element);
+    background-color: var(--color-background-surface);
+    color: var(--color-text-primary);
+  }
+
+  .academy-theme textarea:not(.astryx-text-area textarea, [class~="bg-transparent"]) {
+    min-height: theme('spacing.24');
+    border-color: color-mix(in srgb, var(--color-text-secondary) 60%, transparent);
+    border-radius: var(--radius-container);
     background-color: var(--color-background-surface);
     color: var(--color-text-primary);
   }

@@ -10,6 +10,7 @@ import { bankDetails, getTransfer } from '@/lib/valux/transfers';
 import { AcademySubmit } from '@/components/academia/AcademySubmit';
 import { CopyValue } from '@/components/academia/CertificateTools';
 import { Icon } from '@/components/ui/Icon';
+import { whatsappLink } from '@/lib/site';
 
 export const dynamic = 'force-dynamic';
 
@@ -58,20 +59,20 @@ export default async function TransferenciaPage({
   return (
     <VStack as="main" gap={6} className="academy-page max-w-6xl">
       <VStack as="header" gap={2}>
-        <p className="text-sm font-semibold text-academy-primary">Pago por transferencia</p>
-        <Heading level={1} className="academy-title">{pending ? 'Completa tu depósito' : closed?.title || 'Transferencia'}</Heading>
+        <small className="text-xs font-bold uppercase tracking-widest text-academy-primary">Transferencia bancaria · Honduras</small>
+        <Heading level={1} className="academy-title font-medium">{pending ? 'Completa tu depósito' : closed?.title || 'Transferencia'}</Heading>
         <p className="text-academy-muted">{transfer.description}</p>
       </VStack>
       <section className="grid items-start gap-6 lg:grid-cols-[1fr_theme(spacing.96)]">
         {pending ? (
           <ol className="academy-panel min-w-0 p-5 sm:p-8" aria-label="Pasos para pagar">
             <Step number={1} title="Deposita el monto exacto">
-              <p className="text-4xl font-bold tabular-nums tracking-tight">{academyMoney(transfer.amount_cents)}</p>
-              <p className="whitespace-pre-line rounded-academy bg-academy-page p-4 text-sm leading-relaxed">{bank}</p>
+              <p className="font-academy-heading text-3xl font-bold tabular-nums tracking-tight text-academy-ink">{academyMoney(transfer.amount_cents)} HNL</p>
+              <p className="whitespace-pre-line rounded-academy-lg border border-academy-line bg-academy-page p-4 text-sm leading-relaxed">{bank}</p>
             </Step>
             <Step number={2} title="Escribe la referencia en el concepto">
               <HStack gap={3} align="center" wrap="wrap">
-                <strong className="rounded-academy border border-academy-line px-4 py-2 font-mono text-2xl tracking-widest">{transfer.reference}</strong>
+                <strong className="rounded-academy-lg border border-academy-line bg-academy-page px-4 py-2 font-mono text-2xl tracking-widest">{transfer.reference}</strong>
                 <CopyValue value={transfer.reference} label="Copiar referencia" />
               </HStack>
               <small className="text-sm text-academy-muted">Con la referencia identificamos tu pago.</small>
@@ -105,7 +106,7 @@ export default async function TransferenciaPage({
             <HStack justify="between" gap={3}><dt className="text-academy-muted">Concepto</dt><dd className="text-right font-semibold">{transfer.description}</dd></HStack>
             <HStack justify="between" gap={3}><dt className="text-academy-muted">Referencia</dt><dd className="font-mono font-semibold">{transfer.reference}</dd></HStack>
             {pending ? <HStack justify="between" gap={3}><dt className="text-academy-muted">Plazo</dt><dd className="text-right">{formatDateTime(transfer.expires_at)}</dd></HStack> : null}
-            <HStack justify="between" gap={3} className="border-t border-academy-line pt-3"><dt className="font-semibold">Total</dt><dd className="text-xl font-bold tabular-nums">{academyMoney(transfer.amount_cents)}</dd></HStack>
+            <HStack justify="between" gap={3} className="border-t border-academy-line pt-3"><dt className="font-semibold">Total</dt><dd className="font-academy-heading text-xl font-bold tabular-nums">{academyMoney(transfer.amount_cents)} HNL</dd></HStack>
           </dl>
           <ol aria-label="Estado" className="space-y-3 border-t border-academy-line pt-4 text-sm">
             {timeline.map(([label, done]) => (
@@ -115,7 +116,14 @@ export default async function TransferenciaPage({
               </li>
             ))}
           </ol>
-          {pending ? <p className="text-xs text-academy-muted">El acceso llega cuando el equipo confirma el depósito en el banco.</p> : null}
+          {pending ? (
+            <VStack gap={3} className="border-t border-academy-line pt-4">
+              <p className="text-xs text-academy-muted">El acceso llega cuando el equipo confirma el depósito en el banco.</p>
+              <a href={whatsappLink(`Hola, envío mi comprobante de transferencia para la referencia ${transfer.reference}.`)} className="academy-action academy-action-secondary w-full">
+                <Icon name="whatsapp" size={16} aria-hidden="true" /> Validar por WhatsApp
+              </a>
+            </VStack>
+          ) : null}
         </VStack>
       </section>
     </VStack>

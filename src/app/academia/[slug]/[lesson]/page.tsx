@@ -53,7 +53,7 @@ function missionNote(code: string, kind: 'quiz' | 'checklist') {
 function Status({ done, current, locked }: { done: boolean; current: boolean; locked: boolean }) {
   if (done) {
     return (
-      <i className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-academy bg-academy-tint text-academy-primary">
+      <i className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-academy-full bg-academy-action text-academy-action-text">
         <Icon name="check" size={12} strokeWidth={3} />
         <small className="sr-only">Completada:</small>
       </i>
@@ -67,7 +67,7 @@ function Status({ done, current, locked }: { done: boolean; current: boolean; lo
       </i>
     );
   }
-  return <i className={`mt-0.5 size-4 shrink-0 rounded-academy border-2 ${current ? 'border-academy-primary' : 'border-academy-line'}`} aria-hidden="true" />;
+  return <i className={`mt-0.5 size-4 shrink-0 rounded-academy-full border-2 ${current ? 'border-academy-primary' : 'border-academy-line'}`} aria-hidden="true" />;
 }
 
 function Syllabus({
@@ -110,7 +110,7 @@ function Syllabus({
                   {item.duration_min ? <Text className="shrink-0 text-xs tabular-nums text-academy-muted">{item.duration_min} min</Text> : null}
                 </>
               );
-              const row = 'mx-3 my-1 flex items-start gap-3 rounded-academy px-3 py-4 text-sm transition-colors duration-150';
+              const row = 'mx-3 my-1 flex items-start gap-3 rounded-academy-sm px-3 py-3.5 text-sm transition-colors duration-150';
               return (
                 <li key={item.id}>
                   {locked ? (
@@ -299,11 +299,11 @@ export default async function LessonPlayer({
 
                 {lesson.resources.length > 0 ? (
                   <section id="materiales-clase" className="scroll-mt-24">
-                    <h2 className="text-lg font-semibold">Materiales</h2>
-                    <ul className="mt-3 divide-y divide-black/10 border border-black/10 bg-white">
+                    <Heading level={2} className="text-lg font-semibold text-academy-ink">Materiales y descargas</Heading>
+                    <ul className="mt-3 divide-y divide-academy-line overflow-hidden rounded-academy-lg border border-academy-line bg-academy-surface">
                       {lesson.resources.map((resource) => (
-                        <li key={resource.id} className="flex items-start gap-3 px-4 py-3 text-sm">
-                          <Icon name={resource.url ? 'link' : 'pen'} size={16} className="mt-0.5 shrink-0 text-black/45" />
+                        <li key={resource.id} className="flex items-start gap-3 px-4 py-3.5 text-sm">
+                          <Icon name={resource.url ? 'link' : 'pen'} size={16} className="mt-0.5 shrink-0 text-academy-primary" />
                           <VStack gap={1} className="min-w-0">
                             {resource.kind === TEXT_TEMPLATE_KIND ? (
                               signedIn ? <a className="font-medium underline underline-offset-2" href={`/api/academia/descargas/recurso/${encodeURIComponent(resource.id)}`} download>{resource.title} (.txt)</a>

@@ -4,11 +4,6 @@
   "mode": "light-only",
   "settings": [
     {
-      "thing": "corners",
-      "value": "medium",
-      "source": "dial"
-    },
-    {
       "thing": "--font-family-body",
       "value": "var(--font-academy-body, Inter), Arial, sans-serif",
       "source": "token"
@@ -19,18 +14,8 @@
       "source": "token"
     },
     {
-      "thing": "--radius-element",
-      "value": "0.5rem",
-      "source": "token"
-    },
-    {
       "thing": "--radius-container",
       "value": "1rem",
-      "source": "token"
-    },
-    {
-      "thing": "--radius-page",
-      "value": "1.5rem",
       "source": "token"
     },
     {
@@ -55,35 +40,60 @@
     },
     {
       "thing": "accent",
-      "value": "#02C39A",
+      "value": "#14C9C0",
       "source": "dial"
     },
     {
       "thing": "neutral",
-      "value": "#171717",
+      "value": "#0E0E0E",
       "source": "dial"
     },
     {
+      "thing": "warning",
+      "value": "#FFC83D",
+      "source": "dial"
+    },
+    {
+      "thing": "info",
+      "value": "#7DD8F0",
+      "source": "dial"
+    },
+    {
+      "thing": "corners",
+      "value": "pill",
+      "source": "dial"
+    },
+    {
+      "thing": "--color-background-body",
+      "value": "#F6F8F9",
+      "source": "token"
+    },
+    {
       "thing": "--color-text-primary",
-      "value": "#111111",
+      "value": "#0E0E0E",
       "source": "token"
     },
     {
       "thing": "--color-text-secondary",
-      "value": "#525252",
+      "value": "#4A5559",
       "source": "token"
     },
     {
       "thing": "--color-border",
-      "value": "#e2e5e2",
+      "value": "#D5DDE0",
       "source": "token"
     },
     {
-      "thing": "--color-background-body",
-      "value": "#fafbf9",
+      "thing": "--radius-element",
+      "value": "9999px",
+      "source": "token"
+    },
+    {
+      "thing": "--radius-page",
+      "value": "2rem",
       "source": "token"
     }
   ],
   "lifted": [],
-  "palette": "487dd2e0e411d2c3d438e8e2304f5a9209b842e3a281820d9e5881e84d6c832e"
+  "palette": "000c03108617f2b74f0243150c6e7f1efb7401af68bd9a98ec9b5bf0565b6a34"
 }

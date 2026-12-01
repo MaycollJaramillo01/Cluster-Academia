@@ -52,6 +52,7 @@ next-env.d.ts
 
 # Postulaciones (perfiles, archivos y hash de acceso local)
 /data/careers/
+/Native
 # Astryx theme editor previews
 /themes/.astryx-render-*/
 /themes/*/preview*.png

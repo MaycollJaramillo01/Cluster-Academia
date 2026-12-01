@@ -20,6 +20,11 @@ const config: Config = {
           'action-text': 'var(--color-on-accent)',
           deep: 'var(--academy-deep)',
           success: 'var(--color-text-success)',
+          sky: 'var(--color-info)',
+          'sky-ink': 'var(--color-on-info)',
+          mustard: 'var(--color-warning)',
+          'mustard-soft': 'var(--color-warning-muted)',
+          'mustard-ink': 'var(--color-on-warning)',
         },
         // Paleta editorial: tinta #111111 (negro neutro) + papel #F9F9F9
         ink: {
@@ -71,6 +76,7 @@ const config: Config = {
       // Estética editorial: esquinas rectas en todo el sitio.
       borderRadius: {
         academy: 'var(--radius-element)',
+        'academy-sm': 'var(--radius-inner)',
         'academy-lg': 'var(--radius-container)',
         'academy-xl': 'var(--radius-page)',
         'academy-full': '9999px',

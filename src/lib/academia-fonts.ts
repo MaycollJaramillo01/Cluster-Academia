@@ -8,8 +8,8 @@ export const academyBody = localFont({
 });
 
 export const academyHeading = localFont({
-  src: '../fonts/plus-jakarta-sans-latin.ttf',
-  weight: '400 800',
+  src: '../fonts/space-grotesk-latin.ttf',
+  weight: '400 700',
   variable: '--font-academy-heading',
   display: 'swap',
 });

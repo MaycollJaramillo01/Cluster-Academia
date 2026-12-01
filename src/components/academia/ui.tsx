@@ -135,7 +135,7 @@ export function PayMethod({ options, method, quiet = false }: { options?: PayOpt
   return (
     <>
       <input type="hidden" name="metodo" value={only} />
-      <p className="rounded-academy border border-academy-line bg-academy-page p-4 text-sm"><strong className="font-semibold">{METHODS[only].label}.</strong> <small className="text-sm text-academy-muted">{METHODS[only].detail}</small></p>
+      <p className="rounded-academy-lg border border-academy-line bg-academy-page p-4 text-sm"><strong className="font-semibold">{METHODS[only].label}.</strong> <small className="text-sm text-academy-muted">{METHODS[only].detail}</small></p>
     </>
   );
 }
@@ -186,7 +186,7 @@ export function Checkout({
   const step = 'grid size-7 shrink-0 place-items-center rounded-academy bg-academy-deep text-xs font-bold text-white';
   return (
     <form id={id} action={action} className="space-y-6 [color-scheme:light]">
-      {feedback?.error && !couponError ? <p role="alert" tabIndex={-1} data-checkout-error className="rounded-academy border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">{payNote(feedback.error)} Revisa los datos o intenta de nuevo.</p> : null}
+      {feedback?.error && !couponError ? <p role="alert" tabIndex={-1} data-checkout-error className="rounded-academy-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">{payNote(feedback.error)} Revisa los datos o intenta de nuevo.</p> : null}
       {Object.entries(hidden || {}).map(([key, value]) => (
         <input key={key} type="hidden" name={key} value={value} />
       ))}
@@ -214,7 +214,7 @@ export function Checkout({
         ) : null}
       </fieldset>
       {bump ? (
-        <label className="flex cursor-pointer items-start gap-3 rounded-academy border border-dashed border-academy-action bg-academy-tint p-4 text-sm">
+        <label className="flex cursor-pointer items-start gap-3 rounded-academy-lg border border-dashed border-academy-action bg-academy-tint p-4 text-sm">
           <input type="checkbox" name="bump" value="1" defaultChecked={feedback?.bump} className="mt-0.5 h-4 w-4 shrink-0" />
           <VStack as="span" gap={1}>
             <strong className="font-semibold">Agrega {bump.title} por {academyMoney(bump.cents)}</strong>

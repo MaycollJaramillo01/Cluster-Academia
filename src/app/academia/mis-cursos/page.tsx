@@ -38,12 +38,12 @@ function CourseRow({ course }: { course: Course }) {
   const percent = course.lessons ? Math.round(100 * course.done / course.lessons) : 0;
   return (
     <article className="academy-panel grid min-w-0 gap-4 p-4 sm:grid-cols-[theme(spacing.40)_1fr] sm:p-5 lg:grid-cols-[theme(spacing.44)_1fr_auto] lg:items-center">
-      <Link href={`/academia/${encodeURIComponent(course.slug)}`} tabIndex={-1} aria-hidden="true" className="hidden overflow-hidden rounded-academy sm:block">
+      <Link href={`/academia/${encodeURIComponent(course.slug)}`} tabIndex={-1} aria-hidden="true" className="hidden overflow-hidden rounded-academy-lg sm:block">
         <Cover url={course.cover_url} title={course.title} slug={course.slug} />
       </Link>
       <VStack gap={3} className="min-w-0">
         <VStack gap={1}>
-          <small className={`w-fit text-xs font-semibold ${state === 'completados' || state === 'en-curso' ? 'text-academy-primary' : 'text-academy-muted'}`}>{stateLabel[state]}</small>
+          <small className={`w-fit rounded-academy-full px-2.5 py-0.5 text-xs font-bold ${state === 'completados' ? 'bg-academy-mustard-soft text-academy-mustard-ink' : state === 'en-curso' ? 'bg-academy-tint text-academy-primary' : 'bg-academy-page text-academy-muted'}`}>{stateLabel[state]}</small>
           <Heading level={2} className="break-words text-lg font-bold leading-snug">{course.title}</Heading>
           <p className="text-sm text-academy-muted">
             {course.teacher_name || 'Academia'}
@@ -79,7 +79,7 @@ function Progress({ xp, counts }: { xp: number; counts: Record<string, number> }
   return (
     <VStack as="aside" gap={5} aria-labelledby="tu-avance" className="academy-panel p-5 lg:sticky lg:top-24">
       <Heading id="tu-avance" level={2} className="text-lg font-bold">Tu avance</Heading>
-      <VStack as="section" gap={2} aria-label="Nivel" className="rounded-academy bg-academy-tint p-4">
+      <VStack as="section" gap={2} aria-label="Nivel" className="rounded-academy-lg bg-academy-tint p-4">
         <HStack justify="between" className="text-sm font-semibold">
           <Text>Nivel {level}</Text>
           <Text className="tabular-nums text-academy-primary">{xp} XP</Text>
@@ -124,7 +124,7 @@ export default async function MyCoursesPage({ searchParams }: { searchParams: Pr
           <Heading level={1} className="academy-title">Mis cursos</Heading>
           {personId && courses.length ? <p className="text-academy-muted">Retoma tus clases y consulta tu avance.</p> : null}
         </VStack>
-        {personId ? <p className="rounded-academy bg-academy-tint px-3 py-2 text-sm font-semibold text-academy-primary">Nivel {levelFor(xp)} · {xp} XP</p> : null}
+        {personId ? <p className="rounded-academy-full bg-academy-mustard-soft px-3.5 py-1.5 text-sm font-bold text-academy-mustard-ink">Nivel {levelFor(xp)} · {xp} XP</p> : null}
       </HStack>
       {!personId || !courses.length ? (
         <VStack as="section" gap={3} className="academy-panel items-start p-6 sm:p-10">

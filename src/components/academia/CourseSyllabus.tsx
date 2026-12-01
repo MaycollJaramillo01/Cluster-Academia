@@ -52,7 +52,7 @@ export function CourseSyllabus({ course, open, done, sample, next }: {
                     const locked = !open.has(lesson.id);
                     const complete = done?.has(lesson.id) ?? false;
                     const preview = lesson.id === sample;
-                    const row = 'relative flex min-h-14 items-center gap-3 rounded-academy py-2 pr-2 sm:pr-3';
+                    const row = 'relative flex min-h-14 items-center gap-3 rounded-academy-sm py-2 pr-2 sm:pr-3';
                     const contents = (
                       <>
                         <Text aria-hidden="true" className={`flex size-8 shrink-0 items-center justify-center rounded-academy border text-xs font-bold tabular-nums ${preview || complete ? 'border-academy-tint bg-academy-tint text-academy-primary' : 'border-academy-line bg-academy-surface text-academy-muted'}`}>

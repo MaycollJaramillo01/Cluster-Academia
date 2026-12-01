@@ -56,9 +56,9 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
             </HStack>
           ))}
         </dl>
-        <HStack justify="between" align="center" gap={3} wrap="wrap" className="m-6 rounded-academy bg-academy-page p-5 sm:mx-8 print:border print:border-academy-line">
+        <HStack justify="between" align="center" gap={3} wrap="wrap" className="m-6 rounded-academy-lg bg-academy-page p-5 sm:mx-8 print:border print:border-academy-line">
           <p className="font-semibold">Total pagado</p>
-          <strong className={`text-3xl font-bold tabular-nums ${receipt.refunded_at ? 'line-through' : ''}`}>{money(receipt.amount_cents)}</strong>
+          <strong className={`font-academy-heading text-3xl font-bold tabular-nums ${receipt.refunded_at ? 'line-through' : ''}`}>{money(receipt.amount_cents)} HNL</strong>
         </HStack>
         {receipt.refunded_at ? (
           <p role="status" className="academy-notice mx-6 sm:mx-8">

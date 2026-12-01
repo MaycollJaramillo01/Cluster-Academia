@@ -70,7 +70,7 @@ export function SubscriptionForm({ plans, pay, contact }: { plans: Plan[]; pay: 
         </section>
       </fieldset>
       <section className="academy-panel grid gap-8 p-5 sm:p-8 lg:grid-cols-[2fr_3fr]">
-        <VStack as="aside" gap={4} aria-label="Resumen de la membresía" className="rounded-academy bg-academy-page p-5 lg:self-start">
+        <VStack as="aside" gap={4} aria-label="Resumen de la membresía" className="rounded-academy-lg border border-academy-line bg-academy-page p-5 lg:self-start">
           <Heading level={2} className="text-lg font-bold">Resumen</Heading>
           <dl className="space-y-3 text-sm">
             <Row label="Plan" value={plan.name} />

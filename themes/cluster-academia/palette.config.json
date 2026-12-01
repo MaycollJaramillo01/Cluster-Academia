@@ -4,12 +4,12 @@
     {
       "id": "accent",
       "name": "Accent",
-      "seed": "#02c39a",
+      "seed": "#14c9c0",
       "anchors": [
         {
           "mode": "light",
           "stop": 70,
-          "color": "#02c39a",
+          "color": "#14c9c0",
           "policy": "exact"
         }
       ]
@@ -17,19 +17,45 @@
     {
       "id": "neutral",
       "name": "Neutral",
-      "seed": "#171717",
+      "seed": "#0e0e0e",
       "kind": "neutral",
       "anchors": [
         {
           "mode": "light",
-          "stop": 10,
-          "color": "#171717",
+          "stop": 5,
+          "color": "#0e0e0e",
           "policy": "exact"
         },
         {
           "mode": "dark",
-          "stop": 10,
-          "color": "#171717",
+          "stop": 5,
+          "color": "#0e0e0e",
+          "policy": "exact"
+        }
+      ]
+    },
+    {
+      "id": "warning",
+      "name": "Warning",
+      "seed": "#ffc83d",
+      "anchors": [
+        {
+          "mode": "light",
+          "stop": 85,
+          "color": "#ffc83d",
+          "policy": "exact"
+        }
+      ]
+    },
+    {
+      "id": "info",
+      "name": "Info",
+      "seed": "#7dd8f0",
+      "anchors": [
+        {
+          "mode": "light",
+          "stop": 80,
+          "color": "#7dd8f0",
           "policy": "exact"
         }
       ]

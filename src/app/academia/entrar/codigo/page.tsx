@@ -19,7 +19,8 @@ export default async function CodigoPage({ searchParams }: { searchParams: Promi
   return (
     <AuthShell course={course}>
       <VStack gap={2}>
-        <Heading level={1} className="academy-title">Revisa tu correo</Heading>
+        <small className="text-xs font-bold uppercase tracking-widest text-academy-primary">Verificación en un paso</small>
+        <Heading level={1} className="academy-title font-medium">Revisa tu correo</Heading>
         <p className="text-academy-muted">Te enviamos un código de 6 dígitos. Escríbelo para entrar.</p>
       </VStack>
       <form action={confirmLoginCode} className="space-y-5">

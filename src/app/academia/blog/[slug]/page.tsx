@@ -19,7 +19,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
       <VStack as="article" gap={8}>
         <VStack as="header" gap={4}>
           <Link href="/academia/blog" className="academy-nav academy-focus w-fit"><Icon name="arrow-right" size={16} className="rotate-180" />Blog</Link>
-          <Heading level={1} className="academy-title">{post.title}</Heading>
+          <Heading level={1} className="academy-title font-medium">{post.title}</Heading>
           {post.excerpt ? <p className="text-lg leading-relaxed text-academy-muted">{post.excerpt}</p> : null}
           <p className="text-sm font-semibold text-academy-muted">
             {post.author_name ? `${post.author_name} · ` : ''}<time dateTime={date}>{formatDate(date)}</time>

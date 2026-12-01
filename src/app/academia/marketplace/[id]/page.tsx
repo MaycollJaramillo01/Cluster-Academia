@@ -35,8 +35,9 @@ export default async function ProductPage({
           <p aria-current="page" className="truncate font-semibold">{product.title}</p>
         </HStack>
         <VStack as="header" gap={3}>
-          <Heading level={1} className="academy-title">{product.title}</Heading>
-          <p className="text-sm font-semibold text-academy-muted">Por {product.creator_name || 'Academia Cluster'}</p>
+          <small className="text-xs font-bold uppercase tracking-widest text-academy-primary">Recurso digital · Clúster</small>
+          <Heading level={1} className="academy-title font-medium">{product.title}</Heading>
+          <p className="text-sm font-semibold text-academy-muted">Por {product.creator_name || 'Clúster Academia'}</p>
         </VStack>
         {query.ok ? <p role="status" className="academy-notice flex items-center gap-2"><Icon name="check" size={16} className="text-academy-primary" />Compra registrada.</p> : null}
         {query.error ? <p role="alert" className="academy-notice">{payNote(query.error)}</p> : null}
@@ -52,7 +53,10 @@ export default async function ProductPage({
       <VStack as="aside" gap={0} aria-label={open ? 'Descarga' : 'Obtener el recurso'} className="academy-panel overflow-hidden lg:sticky lg:top-24">
         {product.cover_url ? <Cover url={product.cover_url} title={product.title} /> : null}
         <VStack gap={5} className="p-5 sm:p-6">
-          <p className="text-4xl font-bold tabular-nums tracking-tight">{paid ? money(product.price_cents) : 'Gratis'}</p>
+          <VStack gap={0}>
+            <small className="text-xs font-semibold uppercase tracking-wide text-academy-muted">{paid ? 'Inversión única' : 'Acceso gratuito'}</small>
+            <p className="font-academy-heading text-3xl font-bold tabular-nums tracking-tight text-academy-ink">{paid ? `${money(product.price_cents)} HNL` : 'Gratis'}</p>
+          </VStack>
           {open ? (
             product.download_url ? (
               <VStack gap={3}>

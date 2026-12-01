@@ -75,7 +75,8 @@ export default async function FichaPage({ searchParams }: { searchParams: Promis
   return (
     <VStack as="main" gap={8} className="academy-page max-w-6xl">
       <VStack as="header" gap={3} className="max-w-3xl">
-        <Heading level={1} className="academy-title">Ficha de asociado</Heading>
+        <small className="text-xs font-bold uppercase tracking-widest text-academy-primary">Registro de asociados · Clúster</small>
+        <Heading level={1} className="academy-title font-medium">Ficha de asociado</Heading>
         <p className="text-lg text-academy-muted">Solicita tu alta como asociado de la academia. El equipo revisa cada ficha. Solo el nombre y el correo son obligatorios.</p>
       </VStack>
       {query.ok ? (
@@ -87,7 +88,7 @@ export default async function FichaPage({ searchParams }: { searchParams: Promis
           </VStack>
         </HStack>
       ) : null}
-      {query.error ? <p role="alert" className="rounded-academy border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">Faltan el nombre y el correo. Complétalos para enviar la ficha.</p> : null}
+      {query.error ? <p role="alert" className="rounded-academy-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">Faltan el nombre y el correo. Complétalos para enviar la ficha.</p> : null}
       <section className="grid items-start gap-8 lg:grid-cols-[theme(spacing.56)_1fr]">
         <nav aria-label="Secciones de la ficha" className="academy-panel hidden p-2 lg:sticky lg:top-24 lg:block">
           <ol>

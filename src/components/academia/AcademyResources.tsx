@@ -16,7 +16,7 @@ export async function AcademyResources() {
         <ul className="academy-panel divide-y divide-academy-line overflow-hidden">
           {products.map((product) => (
             <li key={product.id} className="grid grid-cols-[theme(spacing.20)_1fr] items-start gap-4 p-4 sm:grid-cols-[theme(spacing.44)_1fr_auto] sm:items-center sm:gap-6 sm:p-5">
-              <Link href={`/academia/marketplace/${product.id}`} aria-hidden="true" tabIndex={-1} className="block overflow-hidden rounded-academy">
+              <Link href={`/academia/marketplace/${product.id}`} aria-hidden="true" tabIndex={-1} className="block overflow-hidden rounded-academy-lg">
                 {product.cover_url ? <Cover url={product.cover_url} title={product.title} /> : <strong className="grid aspect-video place-items-center bg-academy-tint text-academy-primary"><Icon name="upload" size={24} className="rotate-180" /></strong>}
               </Link>
               <VStack gap={1} className="min-w-0">

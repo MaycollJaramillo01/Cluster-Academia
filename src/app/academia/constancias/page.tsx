@@ -32,14 +32,15 @@ export default async function CertificatesPage() {
       </VStack>
       <VStack gap={6} className="min-w-0">
         <VStack as="header" gap={2}>
-          <Heading level={1} className="academy-title">Mis constancias</Heading>
-          <p className="text-academy-muted">Imprime tus constancias o comparte un enlace para que otros las verifiquen.</p>
+          <small className="text-xs font-bold uppercase tracking-widest text-academy-primary">Acreditación oficial con código QR</small>
+          <Heading level={1} className="academy-title font-medium">Mis constancias</Heading>
+          <p className="text-academy-muted">Descarga tus constancias en PDF o comparte un enlace público para validarlas en línea.</p>
         </VStack>
         {certificates.length ? (
           <ul aria-label="Constancias emitidas" className="academy-panel divide-y divide-academy-line overflow-hidden">
             {certificates.map((certificate) => (
               <li key={certificate.id} className="grid gap-4 p-5 sm:grid-cols-[auto_1fr_auto] sm:items-center sm:p-6">
-                <strong aria-hidden="true" className="hidden size-12 place-items-center rounded-academy bg-academy-tint text-academy-primary sm:grid"><Icon name="star" size={22} /></strong>
+                <strong aria-hidden="true" className="hidden size-12 place-items-center rounded-academy-full bg-academy-mustard-soft text-academy-mustard-ink sm:grid"><Icon name="star" size={22} fill="currentColor" /></strong>
                 <VStack gap={1} className="min-w-0">
                   <Heading level={2} className="break-words text-lg font-bold">{certificate.course_title}</Heading>
                   <p className="text-sm text-academy-muted">Completado el {formatDate(certificate.completed_at)} · {certificate.lesson_count} {certificate.lesson_count === 1 ? 'clase' : 'clases'}</p>

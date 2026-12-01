@@ -58,7 +58,8 @@ export default async function EntrarPage({ searchParams }: { searchParams: Promi
       ) : (
         <VStack gap={6}>
           <VStack gap={2}>
-            <Heading level={1} className="academy-title">{register ? 'Crea tu cuenta' : 'Entra a la academia'}</Heading>
+            <small className="text-xs font-bold uppercase tracking-widest text-academy-primary">{register ? 'Nueva cuenta' : 'Clúster Academia'}</small>
+            <Heading level={1} className="academy-title font-medium">{register ? 'Crea tu cuenta' : 'Entra a la academia'}</Heading>
             <p className="text-academy-muted">
               {course
                 ? <>Para continuar con <Link href={`/academia/${course.slug}`} className="font-semibold text-academy-ink underline underline-offset-4">{course.title}</Link>.</>
@@ -86,7 +87,7 @@ export default async function EntrarPage({ searchParams }: { searchParams: Promi
               </HStack>
             </VStack>
             {register ? (
-              <details className="rounded-academy border border-academy-line px-4">
+              <details className="rounded-academy-lg border border-academy-line px-4">
                 <summary className="academy-focus flex min-h-11 cursor-pointer items-center text-sm font-semibold text-academy-ink">Preferencias de avisos (opcional)</summary>
                 <fieldset aria-label="Preferencias de avisos" className="space-y-3 pb-4">
                   <label className="flex items-start gap-3 text-sm text-academy-muted">

@@ -27,9 +27,9 @@ export default async function SuscripcionPage({
   return (
     <Page className="max-w-6xl gap-8">
       <VStack as="header" gap={2}>
-        <p className="text-sm font-semibold text-academy-primary">Membresía</p>
-        <Heading level={1} className="academy-title">Aprende con una membresía mensual</Heading>
-        <p className="max-w-prose text-academy-muted">Un solo pago mensual en lempiras para aprender con los cursos incluidos en tu plan.</p>
+        <small className="text-xs font-bold uppercase tracking-widest text-academy-primary">Membresía Clúster · HNL</small>
+        <Heading level={1} className="academy-title font-medium">Aprende con una <em className="font-semibold italic text-academy-primary">membresía mensual</em></Heading>
+        <p className="max-w-prose text-academy-muted">Un solo pago mensual en Lempiras (0% comisión por cambio de divisa) para aprender con los cursos incluidos en tu plan.</p>
       </VStack>
 
       {query.ok ? <p role="status" className="academy-notice flex items-center gap-2"><Icon name="check" size={16} className="text-academy-primary" />Tu membresía está activa.</p> : null}

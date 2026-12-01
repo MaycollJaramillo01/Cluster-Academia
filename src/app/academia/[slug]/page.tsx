@@ -162,30 +162,30 @@ export default async function CourseCatalogPage({
           <HStack gap={4} align="center" wrap="wrap" className="text-sm text-academy-muted">
             <Link href="#docente" className="text-academy-muted underline-offset-4 hover:underline">Por <strong className="text-academy-ink">{teacherName}</strong></Link>
             {reviews.count ? (
-              <Link href="#resenas" className="inline-flex items-center gap-2 py-2 font-semibold text-academy-primary underline-offset-4 hover:underline">
-                <Icon name="star" size={16} fill="currentColor" aria-hidden="true" />
-                {reviews.average.toLocaleString('es-HN')} / 5 · {reviews.count} {reviews.count === 1 ? 'reseña' : 'reseñas'}
+              <Link href="#resenas" className="inline-flex items-center gap-1.5 py-2 font-semibold text-academy-ink underline-offset-4 hover:underline">
+                <Icon name="star" size={16} fill="currentColor" className="text-academy-mustard" aria-hidden="true" />
+                {reviews.average.toLocaleString('es-HN')} / 5 · <Text className="text-sm font-normal text-academy-muted">{reviews.count} {reviews.count === 1 ? 'reseña' : 'reseñas'}</Text>
               </Link>
             ) : null}
           </HStack>
 
           <dl className="flex flex-wrap gap-3">
-            {course.sections.length ? <VStack gap={1} className="rounded-academy border border-academy-line bg-academy-surface px-5 py-3"><dt className="text-sm text-academy-muted">Módulos</dt><dd className="text-lg font-bold tabular-nums">{course.sections.length}</dd></VStack> : null}
-            <VStack gap={1} className="rounded-academy border border-academy-line bg-academy-surface px-5 py-3"><dt className="text-sm text-academy-muted">Clases</dt><dd className="text-lg font-bold tabular-nums">{lessonCount}</dd></VStack>
-            {minutes ? <VStack gap={1} className="rounded-academy border border-academy-line bg-academy-surface px-5 py-3"><dt className="text-sm text-academy-muted">Duración</dt><dd className="text-lg font-bold tabular-nums">{durationLabel(minutes)}</dd></VStack> : null}
+            {course.sections.length ? <VStack gap={1} className="rounded-academy-lg border border-academy-line bg-academy-surface px-5 py-3"><dt className="text-xs font-semibold uppercase tracking-wide text-academy-muted">Módulos</dt><dd className="font-academy-heading text-lg font-bold tabular-nums text-academy-ink">{course.sections.length}</dd></VStack> : null}
+            <VStack gap={1} className="rounded-academy-lg border border-academy-line bg-academy-surface px-5 py-3"><dt className="text-xs font-semibold uppercase tracking-wide text-academy-muted">Clases</dt><dd className="font-academy-heading text-lg font-bold tabular-nums text-academy-ink">{lessonCount}</dd></VStack>
+            {minutes ? <VStack gap={1} className="rounded-academy-lg border border-academy-line bg-academy-surface px-5 py-3"><dt className="text-xs font-semibold uppercase tracking-wide text-academy-muted">Duración</dt><dd className="font-academy-heading text-lg font-bold tabular-nums text-academy-ink">{durationLabel(minutes)}</dd></VStack> : null}
           </dl>
         </VStack>
 
-        <aside aria-label={access ? 'Tu acceso al curso' : 'Inscripción al curso'} className="academy-panel z-10 mt-5 min-w-0 overflow-hidden lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-11">
+        <aside aria-label={access ? 'Tu acceso al curso' : 'Inscripción al curso'} className="academy-panel z-10 mt-5 min-w-0 overflow-hidden shadow-sm lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-11">
           {sample ? (
-            <Link href={lessonUrl(sample)} className="group relative block focus-visible:-outline-offset-4" prefetch={false}>
+            <Link href={lessonUrl(sample)} className="group relative block bg-academy-sky focus-visible:-outline-offset-4" prefetch={false}>
               <Cover url={course.cover_url} title={course.title} slug={course.slug} aspect="aspect-video" eager />
-              <HStack gap={0} align="center" justify="center" className="absolute inset-0 bg-black/20 transition-colors group-hover:bg-black/30">
-                <HStack gap={0} align="center" justify="center" className="size-14 rounded-academy-xl bg-academy-surface text-academy-ink shadow-md">
-                  <Icon name={sample.has_video ? 'play' : 'arrow-right'} size={23} aria-hidden="true" />
+              <HStack gap={0} align="center" justify="center" className="absolute inset-0 bg-academy-deep/20 transition-colors group-hover:bg-academy-deep/30">
+                <HStack gap={0} align="center" justify="center" className="size-14 rounded-academy-full bg-academy-deep text-white shadow-lg motion-safe:transition-transform motion-safe:group-hover:scale-105">
+                  <Icon name={sample.has_video ? 'play' : 'arrow-right'} size={22} aria-hidden="true" />
                 </HStack>
               </HStack>
-              <Text className="absolute bottom-3 left-3 rounded-academy bg-black/85 px-3 py-2 text-xs font-bold text-white">
+              <Text color="inherit" className="absolute bottom-3 left-3 rounded-academy-full bg-academy-deep/85 px-3 py-1.5 text-xs font-bold text-white">
                 {paid ? 'Ver clase de muestra' : 'Ver primera clase'}
               </Text>
             </Link>
@@ -214,7 +214,14 @@ export default async function CourseCatalogPage({
               </>
             ) : (
               <>
-                <Text as="p" className="text-4xl font-bold tracking-tight text-academy-ink">{priceLabel}</Text>
+                <VStack gap={0}>
+                  <Text className="text-xs font-semibold uppercase tracking-wide text-academy-muted">
+                    {paid ? 'Inversión única · 0% comisión FX' : 'Acceso gratuito'}
+                  </Text>
+                  <Text as="p" className="font-academy-heading text-3xl font-bold tabular-nums tracking-tight text-academy-ink">
+                    {paid ? `${priceLabel} HNL` : priceLabel}
+                  </Text>
+                </VStack>
                 {paused || suspended ? (
                   <Text as="p" role="status" className="text-sm leading-relaxed text-academy-muted">{payNote(paused ? 'curso-pausado' : 'suspendido')}</Text>
                 ) : paid && !payReady(pay) ? (
