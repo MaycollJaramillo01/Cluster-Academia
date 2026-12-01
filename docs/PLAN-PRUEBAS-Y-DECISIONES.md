@@ -447,3 +447,21 @@ Riesgos, recuperación y responsable:
 - Responsable: por asignar.
 Estado: en curso; pendiente de CI. Después, AC-304, AC-210 y AC-402 quedan verificados solo en la parte que no depende de decisiones.
 ```
+
+### 1 de diciembre de 2026 · CI de AC-304, AC-210 y AC-402
+
+```text
+ID y alcance: ejecución en CI de la corrección de liquidaciones (AC-304), los derechos independientes (AC-210) y la publicación simultánea (AC-402), junto con el resto de suites aisladas.
+Revisión inicial y final: fdc39b5, publicada en origin/maycoll/plan-maestro-preparacion. Final: el commit que añade esta entrada, solo de documentación.
+Archivos y entidades afectadas: este registro y el backlog. Cada suite crea y borra su propio esquema lms_test_.
+Comportamiento anterior y nuevo: sin cambios respecto a la entrada anterior.
+Migración y compatibilidad: sale_ids se creó en los esquemas de prueba. No se comprobó en ninguna base existente.
+Entorno y tipo de datos, sin secretos: GitHub Actions con la base del secreto LMS_TEST_DATABASE_URL; datos ficticios.
+Comandos, suites y resultado:
+- CI 46709681237 (push de fdc39b5): correcto; tsc correcto.
+- Anotación pública «Suites LMS»: 29 de 29 suites pasaron; 0 esquemas de esta ejecución sin eliminar. Es la primera ejecución que muestra el número de suites. No se leyó la salida de cada una, porque el log exige iniciar sesión.
+- La otra anotación avisa de que checkout y setup-node v4 usan Node.js 20, que GitHub da por obsoleto. No depende de estos cambios.
+Casos no probados y motivo: los que anota la entrada anterior. La prueba nueva no se ejecutó contra el código sin corregir: que el error existía se dedujo leyendo la consulta anterior.
+Riesgos, recuperación y responsable: los de la entrada anterior, incluida la revisión del historial (AC-302). Responsable: por asignar.
+Estado: AC-304, AC-210 y AC-402 verificados en CI solo en la parte que no depende de decisiones; sin desplegar en producción.
+```
