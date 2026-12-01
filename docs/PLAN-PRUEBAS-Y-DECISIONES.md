@@ -527,3 +527,30 @@ Riesgos, recuperación y responsable:
 - Responsable: por asignar.
 Estado: implementado y probado en local; pendiente de publicar la rama y de CI. No se ha hecho el corte ni se ha cambiado ninguna base en este bloque.
 ```
+
+### 1 de diciembre de 2026 · CI y despliegue de las migraciones y correcciones
+
+```text
+ID y alcance: CI, fusión y despliegue de lo descrito en la entrada anterior, y tres comprobaciones locales posteriores. Esta entrada solo cambia la documentación.
+Revisión inicial y final: 15dfdd2 → c25111a en maycoll/cierre-backend, fusionado en main como 9a4a9fc con el PR 10, sin diferencias de contenido entre ambos. Final: el commit que añade esta entrada.
+Migración y compatibilidad: sin cambios de esquema; las sentencias del arranque son las mismas. El ejecutor no se ha usado en ninguna base real.
+Entorno y tipo de datos, sin secretos: CI en esquemas aislados de la base de pruebas de Neon; comprobaciones locales con datos ficticios en PGlite. En Producción, solo consultas públicas, sin iniciar sesión ni enviar formularios.
+Comportamiento anterior y nuevo: el descrito en la entrada anterior.
+Comandos, suites y resultado:
+- CI 46726184435 (push de c25111a), 46726899312 (PR 10, c25111a) y 46726939323 (push de 9a4a9fc en main): correctos, incluidos tsc y ESLint. En los tres, «Suites LMS»: 31 de 31 suites pasaron; 0 esquemas de esta ejecución sin eliminar. ESLint mantiene los 4 avisos conocidos y las acciones v7 funcionan.
+- Las suites tardaron 210, 214 y 369 segundos. El CI del PR y el de main coincidieron unos cuatro minutos; no se comprobó si eso explica la diferencia.
+- El SQL de 0001 y 0002 coincide, carácter por carácter, con el que ejecutaba 15dfdd2 (2.302 y 3.749 caracteres).
+- npm run db:migrate en PGlite: 8 de 8 casos correctos. Son base vacía sin escribir, opción desconocida, aplicación, repetición, negativa sin la comparación, opción de comparación sin --apply, registro sin cambiar precios e historial alterado.
+- check-listados-avisos.ts con la versión anterior de cada función de actions.ts, una por una, falla en su caso: reviewPost (línea 123), setApplicationStatus (133), createPerson (148) y cancelMySubscription (159). Con el código actual pasa. Así se completan los tres casos que faltaban en la entrada anterior.
+- El PR se fusionó a las 19:29:41Z, antes de que terminaran sus dos CI. Producción ya estaba lista con 9a4a9fc a las 19:31:06Z, y el CI de main terminó a las 19:36:37Z: Vercel no lo espera. La vista previa de c25111a se construyó, pero no se abrió.
+- Con el dominio en ese despliegue, responden 200 /academia, /academia/entrar, /academia/suscripcion, /academia/blog, /dashboard/login y los 5 cursos públicos, cada uno con su título. La portada redirige a /academia y un curso inexistente devuelve 404. El cron responde 204 sin credenciales: sigue apagado.
+Casos no probados y motivo:
+- Inicio de sesión, compras, acceso de alumnos y del equipo, formularios y proveedores: faltan las cuentas y las claves.
+- El ejecutor y db:migrate con una copia de datos reales: depende de AC-004.
+- Las pruebas con solicitudes simultáneas pasan en Neon, pero eso no garantiza que coincidan en el instante crítico. Tampoco se comprobó la versión de PostgreSQL de la base de CI.
+Riesgos, recuperación y responsable:
+- Como Vercel publica main sin esperar a CI, un cambio con una suite rota puede llegar a Producción. Exigir CI antes de fusionar reduce ese riesgo; no se cambió la configuración del repositorio.
+- Se puede volver al despliegue anterior o revertir la fusión, porque no cambia el esquema. Lo que se escriba entretanto en la base no se deshace.
+- Responsable: por asignar.
+Estado: las correcciones están verificadas en CI y publicadas en Producción. AC-101 queda verificado en las pruebas 1 a 6, y AC-102, en la instalación vacía; el resto depende de AC-004. No se ha hecho el corte.
+```
