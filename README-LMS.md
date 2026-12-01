@@ -296,7 +296,7 @@ Las renovaciones se reconocen por un `payment_succeeded` anterior de la misma su
 - **Porcentaje propio:** fija la comisión de la academia para esa persona.
 - **Honorario fijo:** el profesor cobra un monto cada mes y sus ventas quedan enteras para la academia.
 
-**Regla de reembolso:** `descontar` (por defecto) o `academia`. Con `descontar`, un reembolso de una venta cuyo mes ya se pagó se resta en la liquidación del mes del reembolso.
+**Regla de reembolso:** `descontar` (por defecto) o `academia`. Con `descontar`, un reembolso de una venta cuyo mes ya se pagó se resta en la liquidación del mes del reembolso. Solo se resta si la venta entró en el importe transferido: si se reembolsó antes de calcular ese mes, nunca se pagó y no se descuenta.
 
 **Edición con revisión:** el profesor (rol `profesor` en Equipo) crea borradores desde su panel y abre «Editar temario» para administrar sus cursos. Cada acción de edición verifica `teacher_id` en el servidor. Con «Pedir revisión para publicar» marca `review_requested_at`. Los cursos pendientes aparecen primero en **Cursos**. El superadmin revisa el temario y pulsa **Aprobar y publicar**. Publicar o pasar a borrador limpia la solicitud.
 
@@ -306,7 +306,7 @@ Las renovaciones se reconocen por un `payment_succeeded` anterior de la misma su
 
 **ventas vigentes del mes + honorario del contrato − reembolsos del mes sobre meses ya transferidos**
 
-El resultado de cada parte queda en `valux_payouts.detail`. Si el saldo da negativo, la liquidación queda en 0 con estado `sin saldo` y el resto se guarda en `carry_cents`. Al calcular el mes siguiente se descuenta, y si tampoco alcanza sigue pasando. Recalcular un mes viejo no corrige los meses calculados después: hay que recalcularlos en orden. Las liquidaciones pendientes se recalculan y las transferidas no se tocan. El vencimiento es el día 10 del mes siguiente. Cada par creador + periodo es único.
+El resultado de cada parte queda en `valux_payouts.detail` y las ventas incluidas, en `valux_payouts.sale_ids`. Las liquidaciones cerradas antes de esa columna la tienen en `NULL` y descuentan cualquier reembolso de su mes, como antes. Si el saldo da negativo, la liquidación queda en 0 con estado `sin saldo` y el resto se guarda en `carry_cents`. Al calcular el mes siguiente se descuenta, y si tampoco alcanza sigue pasando. Recalcular un mes viejo no corrige los meses calculados después: hay que recalcularlos en orden. Las liquidaciones pendientes se recalculan y las transferidas no se tocan. El vencimiento es el día 10 del mes siguiente. Cada par creador + periodo es único.
 
 `markPayout` lo pasa a `transferida`. Si la persona tiene `paypal_email` y PayPal está configurado, intenta el envío con `sendPaypalPayout`. Si PayPal lo rechaza, la fila sigue pendiente y guarda la nota “PayPal no aceptó el envío.”
 

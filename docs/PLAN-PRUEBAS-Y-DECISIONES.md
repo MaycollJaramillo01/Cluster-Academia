@@ -37,18 +37,40 @@ Lectura de la revisión `3c8d7ab` del 30 de noviembre de 2026. Describe lo que h
 | N01 | Coexisten compra de curso, compra de producto, membresía por niveles (Esencial 1, Pro 2, Premium 3) y donación. Se cobra con tarjeta (Stripe) o transferencia, con oferta adicional (*bump*) y posterior (*upsell*); PayPal ya no se ofrece, pero se procesan sus órdenes y suscripciones anteriores. Un curso entra en las membresías de nivel igual o mayor a su `plan_level`; con nivel 0 no entra en ninguna. | [fulfill.ts:12](../src/lib/valux/fulfill.ts#L12), [ui.tsx:116](../src/components/academia/ui.tsx#L116), [db.ts:581](../src/lib/crm/db.ts#L581), [data.ts:542](../src/lib/valux/data.ts#L542) | AC-201, AC-204 y AC-205 con las cuatro fuentes. |
 | N02 | La compra no vence: la matrícula no tiene fecha de fin. Para leer se exige persona activa, acceso no pausado y curso publicado; al despublicar un curso sus páginas responden 404 también para quien lo compró. `canReadCourse` admite un curso gratuito sin comprobar la persona, salvo pausa. | [data.ts:541](../src/lib/valux/data.ts#L541), [data.ts:410](../src/lib/valux/data.ts#L410), [lección](../src/app/academia/%5Bslug%5D/%5Blesson%5D/page.tsx#L149) | Matriz de rutas de AC-201 con este comportamiento. |
 | N03 | Estados locales `activa`, `no_renueva`, `vencida` y `cancelada`. Dan acceso `activa` y `no_renueva` hasta `current_period_end`, sin gracia posterior. En Stripe, `past_due`, `unpaid`, `incomplete` o `paused` no cambian el estado local ni el periodo, y `invoice.payment_failed` solo envía un aviso. En PayPal, `SUSPENDED` y `CANCELLED` pasan a `no_renueva`; `EXPIRED`, a `vencida`. | [data.ts:529](../src/lib/valux/data.ts#L529), [subscription-sync.ts:56](../src/lib/valux/subscription-sync.ts#L56), [webhook Stripe:79](../src/app/api/academia/stripe/route.ts#L79) | AC-206 sobre estas transiciones. |
-| N04 | Un reembolso total o una disputa marcan la venta con `refunded_at`, borran la matrícula salvo acceso manual u otra compra vigente del curso, cancelan al momento la membresía ligada y bloquean la orden para entregas futuras. Un reembolso parcial de Stripe no cambia el acceso. Al docente se le descuenta un reembolso sobre una venta de un mes ya transferido si su contrato dice `descontar`, que es el valor por defecto; el saldo negativo pasa al mes siguiente. Las constancias emitidas no se revocan. | [fulfill.ts:549](../src/lib/valux/fulfill.ts#L549), [webhook Stripe:114](../src/app/api/academia/stripe/route.ts#L114), [fulfill.ts:500](../src/lib/valux/fulfill.ts#L500) | AC-205 y AC-210 con estas reglas; AC-303 la necesita. |
+| N04 | Un reembolso total o una disputa marcan la venta con `refunded_at`, borran la matrícula salvo acceso manual u otra compra vigente del curso, cancelan al momento la membresía ligada y bloquean la orden para entregas futuras. Un reembolso parcial de Stripe no cambia el acceso. Al docente se le descuenta un reembolso sobre una venta incluida en una liquidación ya transferida si su contrato dice `descontar`, que es el valor por defecto; el saldo negativo pasa al mes siguiente. Las constancias emitidas no se revocan. | [fulfill.ts:557](../src/lib/valux/fulfill.ts#L557), [webhook Stripe:114](../src/app/api/academia/stripe/route.ts#L114), [fulfill.ts:506](../src/lib/valux/fulfill.ts#L506) | AC-205 y AC-210 con estas reglas; AC-303 la necesita. |
 | N05 | Moneda única HNL con tipo fijo en código de 27 HNL por USD. Stripe cobra en HNL y valida la moneda; PayPal cobra el equivalente en USD y la venta se guarda en HNL. Las liquidaciones se pagan por PayPal en USD. Los periodos usan la hora de Tegucigalpa. La conversión USD→HNL es una migración única de producción que guarda copia en `crm_meta` y se niega a correr si ya hay operaciones. | [money.ts:1](../src/lib/valux/money.ts#L1), [fulfill.ts:291](../src/lib/valux/fulfill.ts#L291), [fulfill.ts:333](../src/lib/valux/fulfill.ts#L333), [currency-migration.ts:13](../src/lib/valux/currency-migration.ts#L13) | AC-301 (inventario por moneda). |
 | N06 | Tope orientativo: se valida al iniciar el pago y se cuenta al entregar. Dos compras simultáneas pueden superarlo y un pago confirmado no se rechaza. Los cupones solo aplican a cursos. | [coupons.ts:46](../src/lib/valux/coupons.ts#L46), [coupons.ts:62](../src/lib/valux/coupons.ts#L62), [fulfill.ts:186](../src/lib/valux/fulfill.ts#L186) | Todo salvo AC-208, que solo procede con tope estricto. |
 | N07 | Un docente por curso (`teacher_id`), que es el vendedor. Contratos: `general` (comisión global, 30 % por defecto), `porcentaje` propio u `honorario` fijo mensual, en el que la academia retiene la venta. Las membresías no reparten ingresos a docentes. La liquidación es mensual, vence el día 10 del mes siguiente a las 23:59 de Honduras, y una liquidación transferida no se recalcula. | [db.ts:447](../src/lib/crm/db.ts#L447), [fulfill.ts:477](../src/lib/valux/fulfill.ts#L477), [fulfill.ts:429](../src/lib/valux/fulfill.ts#L429), [money.ts:37](../src/lib/valux/money.ts#L37) | AC-304 con el modelo actual de un autor. |
 | N08 | Un curso publicado se cambia mediante un borrador revisado que, al publicarse, se aplica al mismo curso para todos. Conserva los ID de las lecciones y con ellos el progreso; puede borrar secciones y recursos, pero no lecciones existentes. No hay versión fija por alumno: una lección completada sigue completada aunque cambie su contenido o actividad. Dos revisiones en conflicto se detectan con `authoring_version`. | [course-revisions.ts:46](../src/lib/crm/course-revisions.ts#L46), [course-revisions.ts:53](../src/lib/crm/course-revisions.ts#L53), [actions.ts:841](../src/lib/valux/actions.ts#L841) | AC-402 sobre este comportamiento. |
 | N09 | Cuestionario y lista de pasos se corrigen en el servidor y aprueban solo con todo correcto, con intentos ilimitados. Se guarda el XP de la aprobación y un evento con aciertos y total, no las respuestas. La tarea escrita tiene una fila por alumno y lección: el reenvío tras pedir cambios sobrescribe la respuesta e incrementa `attempt`. | [mission.ts:72](../src/lib/valux/mission.ts#L72), [actions.ts:868](../src/lib/valux/actions.ts#L868), [assignment-actions.ts:34](../src/lib/valux/assignment-actions.ts#L34) | Nada de AC-404 sin la decisión. |
 | N10 | Se emite una vez por alumno y curso si la persona está activa, el curso está publicado y accesible, el nombre es válido y todas las lecciones están completadas con su actividad aprobada. Guarda copia del título, el nombre y el número de lecciones, y se verifica con `share_code`. No hay revocación ni reemisión. | [certificates.ts:47](../src/lib/valux/certificates.ts#L47), [db.ts:749](../src/lib/crm/db.ts#L749) | Pruebas de emisión simultánea de AC-405. |
-| N11 | `contacts` (CRM) y `valux_people` (Academia) son tablas distintas. Cada compra localiza o crea a la persona por correo normalizado. La migración de producción `lms_contact_identity_v1` vincula matrículas y avance de contactos con personas por correo y los marca como acceso manual; no se ha comprobado si llegó a ejecutarse en la base real. | [fulfill.ts:44](../src/lib/valux/fulfill.ts#L44), [lms-enrollment.ts:33](../src/lib/crm/lms-enrollment.ts#L33), [db.ts:916](../src/lib/crm/db.ts#L916) | Conteos por identidad de AC-003; AC-106 la necesita. |
+| N11 | `contacts` (CRM) y `valux_people` (Academia) son tablas distintas. Cada compra localiza o crea a la persona por correo normalizado. La migración de producción `lms_contact_identity_v1` vincula matrículas y avance de contactos con personas por correo y los marca como acceso manual; no se ha comprobado si llegó a ejecutarse en la base real. | [fulfill.ts:44](../src/lib/valux/fulfill.ts#L44), [lms-enrollment.ts:33](../src/lib/crm/lms-enrollment.ts#L33), [db.ts:920](../src/lib/crm/db.ts#L920) | Conteos por identidad de AC-003; AC-106 la necesita. |
 | N12 | Una sola organización: no hay columnas de empresa. Leads y eventos externos se distinguen por sitio de origen, con un token por hostname en `CRM_INGEST_KEYS`. | [ingest:16](../src/app/api/crm/ingest/route.ts#L16), [db.ts:770](../src/lib/crm/db.ts#L770) | Todo el plan, que supone una organización. |
 | N13 | Existen moderación de comunidad, reseñas `pendiente`/`publicada`/`oculta`, preguntas por lección respondidas por el equipo y solicitudes de pausa o reanudación con motivo y revisión. No hay casos de soporte ni apelaciones. | [db.ts:183](../src/lib/crm/db.ts#L183), [db.ts:722](../src/lib/crm/db.ts#L722), [db.ts:288](../src/lib/crm/db.ts#L288) | Nada de AC-409 sin la decisión. |
 | N14 | Cron cada cinco minutos, inactivo salvo con `CRM_OPERATIONS_ENABLED=true`, con fallos aislados por tarea. `alertTeam` envía un correo a `ALERT_EMAIL`, o al del sitio, como máximo una vez por hora y tema. No hay guardia, objetivos de recuperación ni responsable definidos. | [vercel.json](../vercel.json), [cron:28](../src/app/api/cron/crm/route.ts#L28), [alerts.ts:10](../src/lib/valux/alerts.ts#L10) | AC-305 (inventario de ejecutores). |
 | N15 | La Academia está solo en español, con formato es-HN; los mensajes en español e inglés solo se usan en Postulaciones. El código no gestiona subtítulos de video ni declara un estándar de accesibilidad. | [money.ts:13](../src/lib/valux/money.ts#L13), [messages](../messages), [video.ts](../src/lib/valux/video.ts) | Nada de AC-406 sin la decisión. |
+
+### Efecto de cada respuesta en el backlog
+
+Revisión del 1 de diciembre de 2026 sobre `a24b731`. Para cada decisión, qué trabajo queda si se aprueba el comportamiento vigente y qué implica otra regla. No es una recomendación: la regla la elige quien sea responsable de producto. AC-202 y AC-210 necesitan resueltas N01 a N04.
+
+| ID | Si se aprueba lo vigente | Si se adopta otra regla |
+|---|---|---|
+| N01 | AC-202 unifica la lectura sin cambiar accesos y AC-210 prueba las fuentes actuales. | Vender solo cursos sueltos o solo membresías obliga a decidir qué pasa con los accesos ya concedidos por la fuente que se retire. |
+| N02 | La matrícula sigue sin fin y despublicar sigue cortando la lectura; las pruebas de AC-202 lo fijan. | Un plazo exige vigencia en cada concesión y migrar las existentes; mantener el acceso tras despublicar cambia el 404 actual. |
+| N03 | Acceso hasta `current_period_end` sin gracia, como ya prueba AC-206. | Una gracia o un corte en `past_due` exigen estados locales y avisos nuevos. |
+| N04 | El reembolso total y la disputa retiran el acceso salvo otra fuente; el parcial no lo cambia. AC-210 y AC-303 parten de ahí. | Dar efecto al reembolso parcial o cambiar el trato de comisión y pagos liquidados amplía AC-303. |
+| N05 | AC-301 inventaría importes con moneda única HNL y tipo fijo. | Otra moneda o un tipo variable afectan proveedores, redondeo, reportes y la migración de importes. |
+| N06 | AC-208 deja de hacer falta. | Un tope estricto requiere AC-208: reservas, vencimiento y pago tardío. |
+| N07 | AC-408 deja de hacer falta; AC-303 y AC-304 parten de los contratos actuales. | La coautoría requiere AC-408: roles, reparto e historia. |
+| N08 | AC-401 documenta la matriz actual y AC-403 deja de hacer falta. | Una versión fija por alumno requiere AC-403. |
+| N09 | AC-404 se limita a documentar las reglas actuales. | Límite de intentos, nota mínima o guardar respuestas requieren diseñar intentos y retención en AC-404. |
+| N10 | AC-405 prueba la emisión única actual. | Revocar o reemitir requiere estados y verificación nuevos en AC-405. |
+| N11 | Se mantiene la búsqueda por correo normalizado, pero AC-106 sigue sin fusionar por correo de forma automática: la cola de ambigüedades hace falta igual. | Otro identificador canónico se diseña y migra en AC-106. |
+| N12 | El plan no cambia. | Separar empresas exige columnas de empresa, permisos y migración en todo el esquema. |
+| N13 | AC-409 se limita a documentar la moderación existente. | Casos de soporte o apelaciones requieren flujo, permisos e historial en AC-409. |
+| N14 | AC-307 usa el aviso por correo actual, sin guardia ni objetivos de recuperación. | Responsable, guardia u objetivos de recuperación fijan umbrales y procedimientos en AC-307 y AC-308. |
+| N15 | AC-406 se limita a inventario, ciclo de vida y pruebas por proveedor, sin subtítulos. | Subtítulos, otros idiomas o un estándar de accesibilidad amplían AC-406. |
 
 ## 2. Catálogo de pruebas por riesgo
 
@@ -90,7 +112,7 @@ Lectura de la revisión `3c8d7ab` del 30 de noviembre de 2026. Describe lo que h
 | Fallos, excepciones y responsable | Pendiente |
 | Limpieza de datos y esquemas de prueba | Pendiente |
 
-Referencias existentes: [suite aislada](../scripts/check-lms-isolated.cjs), [regresiones financieras](../scripts/check-finance-regressions.ts), [seguridad LMS](../scripts/check-lms-security.ts), [estudiantes](../scripts/check-lms-student.ts), [certificados](../scripts/check-lms-certificates.ts), [sincronización de suscripciones](../scripts/check-subscription-sync.ts), [recuperación de pagos](../scripts/check-payment-recovery.ts), [ciclo de membresías](../scripts/check-subscription-lifecycle.ts), [colas](../scripts/check-delivery-queues.ts), [recuperación de colas](../scripts/check-queue-recovery.ts), [conciliación con continuación](../scripts/check-reconcile-continuation.ts) y [cron](../scripts/check-cron-isolation.ts). La existencia de un archivo no implica que cubra todos los casos listados ni que haya pasado en el entorno actual.
+Referencias existentes: [suite aislada](../scripts/check-lms-isolated.cjs), [regresiones financieras](../scripts/check-finance-regressions.ts), [seguridad LMS](../scripts/check-lms-security.ts), [estudiantes](../scripts/check-lms-student.ts), [certificados](../scripts/check-lms-certificates.ts), [sincronización de suscripciones](../scripts/check-subscription-sync.ts), [recuperación de pagos](../scripts/check-payment-recovery.ts), [ciclo de membresías](../scripts/check-subscription-lifecycle.ts), [colas](../scripts/check-delivery-queues.ts), [recuperación de colas](../scripts/check-queue-recovery.ts), [conciliación con continuación](../scripts/check-reconcile-continuation.ts), [matriz de acceso](../scripts/check-access-matrix.ts), [cálculo de liquidaciones](../scripts/check-payout-calculation.ts), [derechos independientes](../scripts/check-independent-rights.ts) y [cron](../scripts/check-cron-isolation.ts). La existencia de un archivo no implica que cubra todos los casos listados ni que haya pasado en el entorno actual.
 
 ## 4. Puertas de entrega
 
@@ -337,4 +359,109 @@ Riesgos, recuperación y responsable:
 - La evidencia de cada suite es indirecta (resultado y duración del paso) mientras no se lea el log con una sesión de GitHub.
 - Responsable: por asignar.
 Estado: AC-205, AC-206 y AC-209 verificados. AC-306 verificado en los seguimientos; la cola de correo de la academia y las del CRM esperan N14.
+```
+
+### 1 de diciembre de 2026 · Decisiones, accesos, AC-307 y AC-101
+
+```text
+ID y alcance: complemento de AC-005 y de los bloqueos vigentes (efecto de cada respuesta N01–N15 y forma de entregar cada acceso); AC-307 (propuesta de alertas); AC-101 (inventario del arranque del esquema y diseño del ejecutor). Solo documentación; AC-307 espera N14 y AC-101, AC-002.
+Revisión inicial y final: a24b731 → 2b0f084 (decisiones y accesos), 6c3afbe (AC-307) y 5fa5544 (AC-101), en la rama local maycoll/plan-maestro-preparacion, sin publicar. Final: el commit que añade esta entrada.
+Archivos y entidades afectadas: este registro, el backlog, PROPUESTA-ALERTAS-OPERACION.md y PLAN-MIGRACIONES-IDENTIDAD.md. Ninguna tabla ni ruta.
+Comportamiento anterior y nuevo: sin cambios. No se recomienda ninguna regla de negocio ni se fijan responsables o umbrales.
+Migración y compatibilidad: el diseño de AC-101 parte de que las 195 sentencias actuales se pueden repetir y propone una transición en dos pasos; no se aplica nada.
+Entorno y tipo de datos, sin secretos: estación local sin base.
+Comandos, suites y resultado:
+- git diff --check y verificación de enlaces relativos, rangos de línea y anclas: correctos.
+- Cada referencia por línea nueva se comprobó contra el código citado.
+- Conteo de STATEMENTS por tipo de sentencia con un script que solo lee db.ts: 195 en total.
+Casos no probados y motivo: las consultas de AC-307 no se ejecutaron contra datos reales (AC-002); el bloqueo de tablas que causa el arranque se mide en la copia de AC-004.
+Riesgos, recuperación y responsable:
+- La propuesta y el diseño pueden cambiar con N14 y con la comparación de AC-002.
+- Responsable: por asignar.
+Estado: decisiones N01–N15 pendientes; AC-307 propuesto; AC-101 diseñado, sin línea base.
+```
+
+### 1 de diciembre de 2026 · Suites de la matriz de acceso y de las consultas de alertas
+
+```text
+ID y alcance: prueba de la matriz vigente de AC-201 (check-access-matrix.ts) y validación de las consultas de AC-307 (check-alert-queries.ts). No cambian permisos ni comportamiento.
+Revisión inicial y final: a24b731 → c0d8e8c y 6c3afbe, sin publicar. Final: el commit que añade esta entrada.
+Archivos y entidades afectadas: las dos suites, el ejecutor aislado, INVENTARIO-AUTORIZACION.md y las referencias de este registro. Cada suite usa su propio esquema lms_test_.
+Comportamiento anterior y nuevo: sin cambios. check-access-matrix.ts fija canReadProduct (gratuito sin persona; persona activa; junta o autor; cualquier membresía vigente sin mirar su nivel; venta sin reembolso), el orden de canReadCourse (pausa, gratuidad, persona, rol, matrícula y nivel, también leído de la base) y la descarga de productos (gratuito sin sesión, compra, reembolso, revisión y archivo). check-alert-queries.ts ejecuta las ocho consultas de la propuesta sobre el esquema de la aplicación.
+Migración y compatibilidad: no aplica.
+Entorno y tipo de datos, sin secretos: estación local sin base; datos ficticios con correos example.test.
+Comandos, suites y resultado:
+- npx tsc --noEmit: correcto.
+- npx eslint sobre las suites: los mismos avisos no-require-imports que las suites existentes, por el require que sustituye módulos; CI no ejecuta eslint.
+- npm run test:lms no se ejecutó: no hay base aislada local. Pendiente de CI.
+Casos no probados y motivo: las páginas que llaman a estas funciones (la ruta de descargas sí se prueba) y la configuración real de Bunny y Vercel Blob (AC-203).
+Riesgos, recuperación y responsable:
+- Si un caso falla en CI, la diferencia indica una regla mal leída en el inventario o un cambio de comportamiento: se corrige el inventario o se investiga el cambio, sin ajustar la prueba a ciegas.
+- Responsable: por asignar.
+Estado: pendiente de CI.
+```
+
+### 1 de diciembre de 2026 · CI de la matriz de acceso y de las consultas de alertas
+
+```text
+ID y alcance: ejecución en CI de check-access-matrix.ts (AC-201) y check-alert-queries.ts (AC-307), junto con el resto de suites aisladas.
+Revisión inicial y final: 24b7afd, publicada en origin/maycoll/plan-maestro-preparacion. Final: el commit que añade esta entrada, solo de documentación.
+Archivos y entidades afectadas: este registro, el backlog, INVENTARIO-AUTORIZACION.md y PROPUESTA-ALERTAS-OPERACION.md. Cada suite crea y borra su propio esquema lms_test_.
+Comportamiento anterior y nuevo: sin cambios.
+Migración y compatibilidad: no aplica.
+Entorno y tipo de datos, sin secretos: GitHub Actions con la base del secreto LMS_TEST_DATABASE_URL; datos ficticios.
+Comandos, suites y resultado:
+- CI 46674246704 (push de 24b7afd): correcto en 5 min 22 s; tsc correcto. El paso de suites LMS terminó correcto en 278 s, frente a 252 s con 25 suites, así que corrieron las 27. Las dos nuevas son las últimas de la lista y el ejecutor se detiene en la primera que falla: un paso correcto indica que pasaron todas.
+- El log exige iniciar sesión en GitHub: no se leyeron las líneas de cada suite.
+- Aviso de la ejecución: checkout y setup-node v4 apuntan a Node.js 20, que GitHub da por obsoleto y ejecuta con Node.js 24. No depende de estos cambios.
+Casos no probados y motivo: los que anota la entrada anterior.
+Riesgos, recuperación y responsable:
+- La evidencia de cada suite es indirecta (resultado y duración del paso) mientras no se lea el log con una sesión de GitHub.
+- Responsable: por asignar.
+Estado: la regla vigente de lectura de productos y el orden de la de cursos quedan fijados por pruebas; las consultas de AC-307 son válidas sobre el esquema de la aplicación. AC-307 sigue propuesto, a la espera de N14.
+```
+
+### 1 de diciembre de 2026 · AC-304, AC-210, AC-402 y evidencia de CI
+
+```text
+ID y alcance: cálculo de liquidaciones con el modelo vigente (AC-304, con una corrección), derechos independientes con las reglas vigentes (AC-210), publicación simultánea (AC-402) y resumen de suites en CI. AC-405 se revisó y no necesitaba pruebas nuevas.
+Revisión inicial y final: 3366f96. Final: el commit que añade esta entrada, sin publicar.
+Archivos y entidades afectadas: computePayouts en fulfill.ts; valux_payouts.sale_ids en db.ts; check-payout-calculation.ts y check-independent-rights.ts (nuevas); check-lms-published-course.ts; el ejecutor aislado y ci.yml; README-LMS.md, MAPA-PAGOS.md, PLAN-MIGRACIONES-IDENTIDAD.md, el backlog y este registro.
+Comportamiento anterior y nuevo:
+- Antes, si una venta se reembolsaba en un mes posterior pero antes de calcular su liquidación, quedaba fuera del importe y además se descontaba en el mes del reembolso, porque solo se miraba si su mes estaba transferido. Al docente se le restaba una venta que nunca cobró, contra la regla escrita en README-LMS.md.
+- Ahora cada cálculo guarda en sale_ids las ventas incluidas, leídas en la misma consulta que el importe, y solo se descuentan esas. No se comparan fechas: refunded_at toma la hora de inicio de la transacción, que puede ser anterior a la espera de sus bloqueos.
+- AC-210 y AC-402 no cambian el comportamiento.
+- El ejecutor publica cuántas suites pasaron, cuál falló y cuántos esquemas de la ejecución quedaron sin eliminar, y falla si queda alguno. En CI sale como anotación pública. Si falta la base de prueba, CI lo avisa con otra anotación.
+Migración y compatibilidad: una columna nueva que admite NULL, añadida al final de STATEMENTS. En las liquidaciones con NULL (las cerradas antes y las abiertas que no se recalculen) se aplica el descuento anterior. El código anterior ignora la columna, pero si ambas versiones conviven y la anterior recalcula una liquidación abierta, deja sale_ids desactualizado: hay que recalcular con la versión nueva antes de pagar. Lo mismo aplica si se revierte el código y se vuelve a desplegar.
+Entorno y tipo de datos, sin secretos: estación local sin base; datos ficticios con correos example.test.
+Comandos, suites y resultado:
+- npx tsc --noEmit: correcto.
+- Ejecutor con un cliente de base simulado, sin conexiones: resumen y código de salida correctos con todo aprobado, con una suite fallida, con un esquema sin eliminar y fuera de CI. No prueba las suites.
+- npm run test:lms no se ejecutó: no hay base aislada local. Las suites nuevas, la ampliada y la corrección están pendientes de CI.
+- CI 46679911710 (push de 3366f96, solo documentación): correcto; el paso de suites LMS tardó 64 s.
+Corrección de la evidencia anterior: las entradas de los CI 46584302684 y 46674246704 deducían cuántas suites corrieron por la duración del paso. Esa deducción no vale. Con las mismas 27 suites, el paso tardó 278 s y 64 s; entre las 22 ejecuciones más recientes varió de 44 a 300 s, y en 729406b tardó 174 s y 300 s. La duración solo descarta la omisión, que termina al instante. Que pasaran todas se apoya en el código del ejecutor, que recorre la lista fija y falla ante la primera suite fallida. Los estados del backlog no cambian. Desde este cambio, la evidencia es la anotación con el número de suites.
+Casos no probados y motivo: PayPal Sandbox (AC-207); el historial real de liquidaciones, que necesita acceso de lectura (AC-302); en AC-402, editar mientras se publica.
+Riesgos, recuperación y responsable:
+- Las liquidaciones reales ya transferidas pueden incluir el doble descuento. No se corrigen solas: AC-302 debe buscar reembolsos descontados de ventas que no entraron en la liquidación de su mes. Como esas filas no tienen sale_ids, hay que contrastar el importe y el detalle guardados.
+- Las observaciones 12 y 13 del mapa de pagos describen otros dos casos de importe incorrecto que no se cambian: dependen de AC-303.
+- Responsable: por asignar.
+Estado: en curso; pendiente de CI. Después, AC-304, AC-210 y AC-402 quedan verificados solo en la parte que no depende de decisiones.
+```
+
+### 1 de diciembre de 2026 · CI de AC-304, AC-210 y AC-402
+
+```text
+ID y alcance: ejecución en CI de la corrección de liquidaciones (AC-304), los derechos independientes (AC-210) y la publicación simultánea (AC-402), junto con el resto de suites aisladas.
+Revisión inicial y final: fdc39b5, publicada en origin/maycoll/plan-maestro-preparacion. Final: el commit que añade esta entrada, solo de documentación.
+Archivos y entidades afectadas: este registro y el backlog. Cada suite crea y borra su propio esquema lms_test_.
+Comportamiento anterior y nuevo: sin cambios respecto a la entrada anterior.
+Migración y compatibilidad: sale_ids se creó en los esquemas de prueba. No se comprobó en ninguna base existente.
+Entorno y tipo de datos, sin secretos: GitHub Actions con la base del secreto LMS_TEST_DATABASE_URL; datos ficticios.
+Comandos, suites y resultado:
+- CI 46709681237 (push de fdc39b5): correcto; tsc correcto.
+- Anotación pública «Suites LMS»: 29 de 29 suites pasaron; 0 esquemas de esta ejecución sin eliminar. Es la primera ejecución que muestra el número de suites. No se leyó la salida de cada una, porque el log exige iniciar sesión.
+- La otra anotación avisa de que checkout y setup-node v4 usan Node.js 20, que GitHub da por obsoleto. No depende de estos cambios.
+Casos no probados y motivo: los que anota la entrada anterior. La prueba nueva no se ejecutó contra el código sin corregir: que el error existía se dedujo leyendo la consulta anterior.
+Riesgos, recuperación y responsable: los de la entrada anterior, incluida la revisión del historial (AC-302). Responsable: por asignar.
+Estado: AC-304, AC-210 y AC-402 verificados en CI solo en la parte que no depende de decisiones; sin desplegar en producción.
 ```

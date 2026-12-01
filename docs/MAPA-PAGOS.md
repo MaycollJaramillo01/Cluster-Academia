@@ -138,7 +138,7 @@ stateDiagram-v2
 | Actor | Stripe, cuando se reembolsa en su panel, o Finanzas con el botón "Reembolsar" de Ventas. |
 | Inicio y webhook | `charge.refunded` ([route.ts:114](../src/app/api/academia/stripe/route.ts#L114)); acción `refundSale` ([actions.ts:948](../src/lib/valux/actions.ts#L948)). |
 | Objeto e ID | Cargo y `payment_intent` de Stripe, que la API traduce a sesión, factura y suscripción ([stripe.ts:134](../src/lib/valux/stripe.ts#L134)). En la devolución manual, el ID de la venta y su `paypal_order_id`. |
-| Idempotencia propia | `valux_revoked_orders` con clave por orden y `refunded_at IS NULL` en la actualización; bloqueos de pago y de curso ([fulfill.ts:551](../src/lib/valux/fulfill.ts#L551)). |
+| Idempotencia propia | `valux_revoked_orders` con clave por orden y `refunded_at IS NULL` en la actualización; bloqueos de pago y de curso ([fulfill.ts:559](../src/lib/valux/fulfill.ts#L559)). |
 | Datos firmados | Firma del webhook; `refunded` (devolución total) se toma del evento. |
 | Validación | Solo devolución total; la parcial se ignora ([route.ts:115](../src/app/api/academia/stripe/route.ts#L115)). Un cargo que no corresponde a una venta, intención o membresía registradas se ignora, salvo que su factura sea de una suscripción de la academia ([route.ts:20](../src/app/api/academia/stripe/route.ts#L20)). |
 | Cambios locales | Revoca la orden y su `:bump`; marca la venta con `refunded_at` y motivo; borra la matrícula salvo acceso manual u otra compra vigente del curso; cancela al momento la membresía ligada a esa orden y, si el aviso viene de Stripe, también la suscripción allí; deja la donación o la transferencia `reembolsada`; registra `refund_issued`. Una orden revocada no vuelve a entregarse. |
@@ -170,12 +170,12 @@ stateDiagram-v2
 | Actor | Finanzas. |
 | Inicio y webhook | `/dashboard/cursos/liquidaciones`: calcular el mes ([actions.ts:672](../src/lib/valux/actions.ts#L672)) y pagar cada fila ([actions.ts:723](../src/lib/valux/actions.ts#L723)). Sin webhook. |
 | Objeto e ID | `valux_payouts`, única por vendedor y mes ([db.ts:411](../src/lib/crm/db.ts#L411)). Con PayPal, un lote de Payouts cuyos `sender_batch_id` y `sender_item_id` son el ID de la liquidación ([paypal.ts:230](../src/lib/valux/paypal.ts#L230)). |
-| Idempotencia propia | La fila pasa de `pendiente` a `en revisión` con un token y un bloqueo de 5 minutos, solo si no se inició antes ([actions.ts:740](../src/lib/valux/actions.ts#L740)). Ante un lote duplicado, el código sigue únicamente enlaces de PayPal para encontrar el original ([paypal.ts:255](../src/lib/valux/paypal.ts#L255)). Recalcular solo cambia filas `pendiente` o `sin saldo` ([fulfill.ts:537](../src/lib/valux/fulfill.ts#L537)). |
+| Idempotencia propia | La fila pasa de `pendiente` a `en revisión` con un token y un bloqueo de 5 minutos, solo si no se inició antes ([actions.ts:740](../src/lib/valux/actions.ts#L740)). Ante un lote duplicado, el código sigue únicamente enlaces de PayPal para encontrar el original ([paypal.ts:255](../src/lib/valux/paypal.ts#L255)). Recalcular solo cambia filas `pendiente` o `sin saldo` ([fulfill.ts:543](../src/lib/valux/fulfill.ts#L543)). |
 | Datos firmados | Respuesta de la API; un lote solo se acepta si su `sender_batch_id` y su único `sender_item_id` coinciden con la liquidación ([paypal.ts:273](../src/lib/valux/paypal.ts#L273)). |
 | Validación | `transferida` solo cuando PayPal informa `SUCCESS`. Sin PayPal configurado, Finanzas la marca a mano. |
 | Cambios locales | Importe en HNL; envío en USD redondeado con la tasa fija de 27; receptor, modo y huella de la cuenta PayPal se guardan para el reintento. |
 | Reintentos | `recoverPaypalPayout`, con la misma cuenta y modo, sin bloqueo vigente y con lote conocido o iniciado hace menos de 29 días ([actions.ts:784](../src/lib/valux/actions.ts#L784)). `reconcilePayout`, con el ID del lote que escribe Finanzas ([actions.ts:804](../src/lib/valux/actions.ts#L804)). |
-| Compensaciones | Una liquidación pagada no se revierte; las devoluciones posteriores se descuentan del mes en que ocurren si el contrato dice `descontar` (N04). |
+| Compensaciones | Una liquidación pagada no se revierte; las devoluciones posteriores se descuentan del mes en que ocurren si el contrato dice `descontar` (N04) y la venta está en `sale_ids`, las ventas que entraron en el importe. Las liquidaciones anteriores a esa columna descuentan todas las de su mes. |
 | Política de acceso | No aplica. |
 | Conciliación | Manual, lote por lote. |
 
@@ -231,7 +231,7 @@ El nombre es histórico: la columna guarda IDs de varios proveedores y tipos, y 
 | `orders.gateway_id` | Sesión `cs_…` u orden de PayPal de la tienda | Sin índice ([db.ts:469](../src/lib/crm/db.ts#L469)) |
 | `stripe_events.id` | Evento `evt_…` | Clave primaria ([db.ts:793](../src/lib/crm/db.ts#L793)) |
 
-El código distingue por prefijo en tres sitios: `cs_%` en la conciliación ([reconcile.ts:123](../src/lib/valux/reconcile.ts#L123)), `tr_` en la devolución ([fulfill.ts:594](../src/lib/valux/fulfill.ts#L594)) e `I-`/`sub_` al cancelar ([actions.ts:271](../src/lib/valux/actions.ts#L271)). Las órdenes y ventas de PayPal no tienen prefijo fijo. Antes de sustituir la columna por proveedor y referencia hay que contar los valores por prefijo en cada base (AC-002, AC-301).
+El código distingue por prefijo en tres sitios: `cs_%` en la conciliación ([reconcile.ts:123](../src/lib/valux/reconcile.ts#L123)), `tr_` en la devolución ([fulfill.ts:602](../src/lib/valux/fulfill.ts#L602)) e `I-`/`sub_` al cancelar ([actions.ts:271](../src/lib/valux/actions.ts#L271)). Las órdenes y ventas de PayPal no tienen prefijo fijo. Antes de sustituir la columna por proveedor y referencia hay que contar los valores por prefijo en cada base (AC-002, AC-301).
 
 ## 5. Claves de concurrencia
 
@@ -286,8 +286,8 @@ Todas simulan al proveedor reemplazando `fetch` y corren con `npm run test:lms` 
 | Compra con Stripe | [check-lms-access-delivery.ts](../scripts/check-lms-access-delivery.ts), [check-academia-currency.ts](../scripts/check-academia-currency.ts), [check-payment-recovery.ts](../scripts/check-payment-recovery.ts) |
 | Membresía con Stripe | [check-lms-access-delivery.ts](../scripts/check-lms-access-delivery.ts), [check-subscription-sync.ts](../scripts/check-subscription-sync.ts), [check-lms-cierre.ts](../scripts/check-lms-cierre.ts), [check-phase4-regressions.ts](../scripts/check-phase4-regressions.ts), [check-subscription-lifecycle.ts](../scripts/check-subscription-lifecycle.ts) |
 | Transferencia | [check-lms-access-delivery.ts](../scripts/check-lms-access-delivery.ts), [check-lms-security.ts](../scripts/check-lms-security.ts), [check-cron-isolation.ts](../scripts/check-cron-isolation.ts) |
-| Devolución y disputa | [check-academia.ts](../scripts/check-academia.ts), [check-lms-access-delivery.ts](../scripts/check-lms-access-delivery.ts), [check-lms-cierre.ts](../scripts/check-lms-cierre.ts), [check-payment-recovery.ts](../scripts/check-payment-recovery.ts) |
-| Liquidación | [check-finance-regressions.ts](../scripts/check-finance-regressions.ts), [check-lms-cierre.ts](../scripts/check-lms-cierre.ts), [check-phase4-regressions.ts](../scripts/check-phase4-regressions.ts) |
+| Devolución y disputa | [check-academia.ts](../scripts/check-academia.ts), [check-lms-access-delivery.ts](../scripts/check-lms-access-delivery.ts), [check-lms-cierre.ts](../scripts/check-lms-cierre.ts), [check-payment-recovery.ts](../scripts/check-payment-recovery.ts), [check-independent-rights.ts](../scripts/check-independent-rights.ts) |
+| Liquidación | [check-finance-regressions.ts](../scripts/check-finance-regressions.ts), [check-lms-cierre.ts](../scripts/check-lms-cierre.ts), [check-phase4-regressions.ts](../scripts/check-phase4-regressions.ts), [check-payout-calculation.ts](../scripts/check-payout-calculation.ts) |
 | PayPal anterior y tienda | [check-finance-regressions.ts](../scripts/check-finance-regressions.ts), [check-subscription-sync.ts](../scripts/check-subscription-sync.ts), [check-subscription-lifecycle.ts](../scripts/check-subscription-lifecycle.ts) |
 | Reintentos y conciliación | [check-lms-access-delivery.ts](../scripts/check-lms-access-delivery.ts), [check-lms-cierre.ts](../scripts/check-lms-cierre.ts), [check-delivery-queues.ts](../scripts/check-delivery-queues.ts), [check-cron-isolation.ts](../scripts/check-cron-isolation.ts), [check-payment-recovery.ts](../scripts/check-payment-recovery.ts), [check-reconcile-continuation.ts](../scripts/check-reconcile-continuation.ts) |
 
@@ -308,5 +308,7 @@ Comportamiento vigente que no se cambia sin decisión:
 9. `setSubscriptionEnded` no tiene llamadas en `src/`; solo lo usan pruebas ([fulfill.ts:461](../src/lib/valux/fulfill.ts#L461)).
 10. `orders.gateway_id` no tiene índice único y la tienda no tiene devoluciones ni conciliación.
 11. Una factura de Stripe procesada después de la baja de la suscripción la reactiva hasta el fin del periodo cobrado; si la factura llega antes, la baja la deja vencida. El estado final depende del orden de los avisos (N03, AC-206).
+12. Una venta registrada en un mes cuya liquidación ya está `en revisión` o `transferida` no se paga al docente. Pasa, por ejemplo, cuando un pago de fin de mes se entrega con retraso, porque el periodo sale de la fecha del pago (AC-303).
+13. Pagar no recalcula. Si una venta se reembolsa en su mismo mes después del cálculo y la liquidación se transfiere sin recalcular, el docente cobra esa venta y no se descuenta después, porque solo se revisan los reembolsos de meses posteriores al de la venta. Calcular el mes otra vez justo antes de pagar lo evita (N04, AC-303).
 
 **Estado:** mapa completo de los flujos vigentes, sin cambios de código ni pruebas ejecutadas. AC-205, AC-206 y AC-209 ya tienen la base que pedían; AC-207 necesita credenciales sandbox.

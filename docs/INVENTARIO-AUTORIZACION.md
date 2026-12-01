@@ -131,7 +131,7 @@ Las suites ejecutan estas funciones, pero no recorren cada fila de la matriz. Ni
 | Video | [check-seguimiento.ts](../scripts/check-seguimiento.ts) |
 | Constancia | [check-lms-certificates.ts](../scripts/check-lms-certificates.ts) |
 | Comprobante de transferencia | [check-lms-security.ts](../scripts/check-lms-security.ts) |
-| Producto (`canReadProduct`) | Ninguna. |
+| Producto (`canReadProduct`), orden de la regla de cursos y descarga de productos | [check-access-matrix.ts](../scripts/check-access-matrix.ts), que pasa en el CI 46674246704 |
 
 ## 7. Observaciones para AC-202, AC-203 y AC-210
 
@@ -144,6 +144,6 @@ No se encontraron dos rutas que decidan distinto sobre el mismo recurso. Estas d
 5. La pausa se impone a cualquier otra fuente, incluidos `junta`, el profesor y los cursos gratuitos.
 6. El profesor del panel y su persona de la academia se vinculan por correo (N11, AC-106).
 7. La protección del proveedor no se puede comprobar desde el código: la firma de Bunny exige activar la autenticación por token en la biblioteca, y los enlaces externos y archivos antiguos con URL pública se entregan por redirección, así que cualquiera con la URL los abre ([upload.ts:89](../src/lib/valux/upload.ts#L89)). Los archivos nuevos de recursos y productos van al almacenamiento privado. Corresponde a AC-203.
-8. `canReadProduct` no tiene prueba.
+8. `canReadProduct` no tenía prueba. [check-access-matrix.ts](../scripts/check-access-matrix.ts) fija su regla vigente, el orden de `canReadCourse` y la descarga de productos, incluida la de un producto gratuito sin sesión; pasa en el CI 46674246704.
 
 **Estado:** inventario completo para la academia y el panel, sin cambios de permisos ni pruebas ejecutadas. AC-202 y AC-210 dependen de N01–N04; AC-203 necesita un entorno aislado y acceso a la configuración de los proveedores.
