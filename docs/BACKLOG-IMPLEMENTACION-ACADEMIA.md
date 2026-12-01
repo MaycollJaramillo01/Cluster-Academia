@@ -10,6 +10,18 @@ Este backlog traduce el [plan maestro](PLAN-MAESTRO-ACADEMIA.md) en cambios revi
 - Un despliegue progresivo debe permitir que versiones antiguas y nuevas convivan durante el intervalo definido. Para volver atrás considerar escrituras realizadas con el esquema nuevo.
 - Cada tarea marca sus decisiones y dependencias como pendientes hasta que exista evidencia. En producción seguir el procedimiento de la intervención concreta.
 
+## Estado registrado
+
+Actualizado el 30 de noviembre de 2026 sobre `3c8d7ab`. Evidencia en el [registro de ejecuciones](PLAN-PRUEBAS-Y-DECISIONES.md#6-registro-de-ejecuciones). Las tareas sin fila siguen pendientes.
+
+| ID | Estado | Resumen |
+|---|---|---|
+| AC-001 | En curso | Rama, remoto, CI y producción identificados; falta comparar el esquema del código con cada base. |
+| AC-002 | Bloqueado | Falta una conexión de lectura confirmada para cada base. |
+| AC-003 | Bloqueado | Depende de AC-002. |
+| AC-004 | Bloqueado | Faltan una copia autorizada y un destino aislado. |
+| AC-005 | Verificado (documento) | [Comportamiento vigente de N01–N15](PLAN-PRUEBAS-Y-DECISIONES.md#comportamiento-vigente-en-el-código-ac-005) con evidencia; las quince decisiones siguen pendientes. |
+
 ## Grupo 0: preparación
 
 | ID | Trabajo | Entrega verificable | Bloqueo |
