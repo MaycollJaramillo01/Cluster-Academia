@@ -35,9 +35,9 @@ export default async function ProductPage({
           <p aria-current="page" className="truncate font-semibold">{product.title}</p>
         </HStack>
         <VStack as="header" gap={3}>
-          <small className="text-xs font-bold uppercase tracking-widest text-academy-primary">Recurso digital · Clúster</small>
+          <small className="text-xs font-bold uppercase tracking-widest text-academy-primary">Recurso digital · Cluster</small>
           <Heading level={1} className="academy-title font-medium">{product.title}</Heading>
-          <p className="text-sm font-semibold text-academy-muted">Por {product.creator_name || 'Clúster Academia'}</p>
+          <p className="text-sm font-semibold text-academy-muted">Por {product.creator_name || 'Cluster Academia'}</p>
         </VStack>
         {query.ok ? <p role="status" className="academy-notice flex items-center gap-2"><Icon name="check" size={16} className="text-academy-primary" />Compra registrada.</p> : null}
         {query.error ? <p role="alert" className="academy-notice">{payNote(query.error)}</p> : null}

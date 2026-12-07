@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { requireCourseEditor } from '@/lib/crm/course-access';
 import { crm } from '@/lib/crm/db';
+import { saveAssignmentResponse } from './assignments';
 import { academiaPersonId } from './session';
 import { lessonContext } from './lesson-progress';
 import { trackEvent } from './events';
@@ -24,18 +25,7 @@ export async function submitAssignment(form: FormData) {
   if (!response || response.length > 12000 || !Number.isInteger(attempt) || attempt < 0 || attempt >= 2147483647) {
     redirect(`${lesson.url}?mision=respuesta#mision`);
   }
-  const sql = await crm();
-  const [saved] = await sql`
-    INSERT INTO lms_assignment_submissions (lesson_id, person_id, response)
-    SELECT l.id, ${personId}, ${response} FROM lms_lessons l JOIN lms_courses c ON c.id = l.course_id
-    WHERE l.id = ${lessonId} AND c.published AND l.mission = ${lesson.rawMission}
-      AND (${attempt}::integer = 0 OR EXISTS (SELECT FROM lms_assignment_submissions
-        WHERE lesson_id = ${lessonId} AND person_id = ${personId} AND attempt = ${attempt}))
-    ON CONFLICT (lesson_id, person_id) DO UPDATE SET response = EXCLUDED.response, status = 'pendiente',
-      submitted_at = now(), reviewed_at = NULL, reviewed_by = NULL, attempt = lms_assignment_submissions.attempt + 1
-    WHERE lms_assignment_submissions.status = 'cambios' AND lms_assignment_submissions.attempt = ${attempt}
-    RETURNING attempt
-  `;
+  const saved = await saveAssignmentResponse({ personId, lessonId, response, attempt, rawMission: lesson.rawMission });
   if (!saved) redirect(`${lesson.url}#mision`);
   await trackEvent('mission_submitted', { id: `assignment_submitted:${personId}:${lessonId}:${saved.attempt}`, personId, data: { lesson: lessonId, kind: 'tarea' } });
   revalidatePath('/dashboard', 'layout');

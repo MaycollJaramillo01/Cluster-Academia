@@ -13,7 +13,7 @@ export function AuthShell({ course, children }: { course?: Course | null; childr
         {course ? (
           <VStack as="aside" gap={6} className="academy-hero order-first justify-between p-6 text-white sm:p-8 lg:order-last lg:col-span-2 lg:p-10">
             <VStack gap={4}>
-              <small className="text-xs font-bold uppercase tracking-widest text-academy-action">Clúster Academia · Aprende haciendo</small>
+              <small className="text-xs font-bold uppercase tracking-widest text-academy-action">Cluster Academia · Aprende haciendo</small>
               <Link href={`/academia/${course.slug}`} className="academy-focus flex items-center gap-4 rounded-academy-lg border border-white/15 bg-white/5 p-3 transition-colors hover:border-white/40">
                 <figure className="w-24 shrink-0 overflow-hidden rounded-academy-sm"><Cover url={course.cover_url} title={course.title} slug={course.slug} /></figure>
                 <VStack gap={1} className="min-w-0">

@@ -83,14 +83,14 @@ export function AcademyHome({ featured, topics, freeCourse, ratings, heroProgres
         <Grid columns={{ minWidth: 340, max: 2 }} gap={10} align="center" className="mx-auto w-full max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
           <VStack gap={6} className="min-w-0 items-start">
             <Text className="text-xs font-bold uppercase tracking-widest text-academy-primary">
-              Clúster Academia · Aprende haciendo
+              Cluster Academia · Aprende haciendo
             </Text>
             <VStack gap={4}>
               <Heading id="academy-hero-title" level={1} className="text-balance text-4xl font-medium leading-tight tracking-tight text-academy-ink sm:text-5xl lg:text-6xl">
                 Aprende marketing que <em className="font-semibold italic text-academy-primary">sí vende.</em>
               </Heading>
               <Text as="p" className="max-w-lg text-base leading-relaxed text-academy-muted sm:text-lg">
-                Cursos prácticos creados por el equipo de Clúster para hacer crecer tu negocio sin fórmulas mágicas ni rodeos teóricos.
+                Cursos prácticos creados por el equipo de Cluster para hacer crecer tu negocio sin fórmulas mágicas ni rodeos teóricos.
               </Text>
             </VStack>
             <HStack gap={3} wrap="wrap">
@@ -125,7 +125,7 @@ export function AcademyHome({ featured, topics, freeCourse, ratings, heroProgres
                 height={675}
                 priority
                 sizes="(min-width: 1024px) 480px, (min-width: 800px) 44vw, 100vw"
-                alt="Clase práctica en video de Clúster Academia"
+                alt="Clase práctica en video de Cluster Academia"
                 className="aspect-video w-full object-cover opacity-85 mix-blend-multiply transition-opacity group-hover:opacity-95"
               />
               <VStack gap={0} align="center" justify="center" className="absolute inset-0">
@@ -265,7 +265,7 @@ export function AcademyHome({ featured, topics, freeCourse, ratings, heroProgres
               <Text className="rounded-academy-full border border-academy-line bg-academy-surface px-3.5 py-1.5 text-xs font-semibold text-academy-ink">
                 0% comisión por cambio de divisa
               </Text>
-              <a href={whatsappLink('Hola, quisiera información sobre los cursos de Clúster Academia.')} className="academy-focus text-xs font-bold text-academy-primary hover:underline">
+              <a href={whatsappLink('Hola, quisiera información sobre los cursos de Cluster Academia.')} className="academy-focus text-xs font-bold text-academy-primary hover:underline">
                 Hablar por WhatsApp →
               </a>
             </HStack>

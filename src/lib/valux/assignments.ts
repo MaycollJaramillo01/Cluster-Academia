@@ -3,6 +3,28 @@ import { crm } from '@/lib/crm/db';
 export type AssignmentStatus = 'pendiente' | 'cambios' | 'aprobada';
 type Submission = { response: string; status: AssignmentStatus; feedback: string; submitted_at: string; attempt: number };
 
+export async function saveAssignmentResponse(input: {
+  personId: string;
+  lessonId: string;
+  response: string;
+  attempt: number;
+  rawMission: string;
+}) {
+  const sql = await crm();
+  const [saved] = await sql`
+    INSERT INTO lms_assignment_submissions (lesson_id, person_id, response)
+    SELECT l.id, ${input.personId}, ${input.response} FROM lms_lessons l JOIN lms_courses c ON c.id = l.course_id
+    WHERE l.id = ${input.lessonId} AND c.published AND l.mission = ${input.rawMission}
+      AND (${input.attempt}::integer = 0 OR EXISTS (SELECT FROM lms_assignment_submissions
+        WHERE lesson_id = ${input.lessonId} AND person_id = ${input.personId} AND attempt = ${input.attempt}))
+    ON CONFLICT (lesson_id, person_id) DO UPDATE SET response = EXCLUDED.response, status = 'pendiente',
+      submitted_at = now(), reviewed_at = NULL, reviewed_by = NULL, attempt = lms_assignment_submissions.attempt + 1
+    WHERE lms_assignment_submissions.status = 'cambios' AND lms_assignment_submissions.attempt = ${input.attempt}
+    RETURNING attempt
+  `;
+  return (saved as { attempt: number } | undefined) ?? null;
+}
+
 export async function getAssignmentSubmission(lessonId: string, personId: string) {
   if (!personId) return null;
   const sql = await crm();

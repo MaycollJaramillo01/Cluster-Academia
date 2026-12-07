@@ -9,47 +9,59 @@ type Field = { name: string; label: string; type?: string; wide?: boolean; long?
 
 // Los nombres de los campos son los que guarda submitApplication: no cambiarlos.
 const sections: { id: string; title: string; detail: string; fields: Field[] }[] = [
-  { id: 'basicos', title: 'Datos básicos', detail: 'Nombre y correo son obligatorios.', fields: [
-    { name: 'full_name', label: 'Nombre completo', required: true, auto: 'name', wide: true, hint: 'Como figura en tu documento.' },
-    { name: 'email', label: 'Correo', type: 'email', required: true, auto: 'email' },
-    { name: 'photo_url', label: 'Foto (URL)', type: 'url', hint: 'Enlace a una foto tuya.' },
-    { name: 'birth_date', label: 'Fecha de nacimiento', type: 'date', auto: 'bday' },
-    { name: 'birth_place', label: 'Lugar de nacimiento' },
-    { name: 'nationality', label: 'Nacionalidad' },
-    { name: 'identity_number', label: 'Identidad' },
-    { name: 'gender', label: 'Género' },
-    { name: 'marital_status', label: 'Estado civil' },
-  ] },
-  { id: 'contacto', title: 'Contacto', detail: 'Cómo te localiza el equipo.', fields: [
-    { name: 'phone', label: 'Teléfono', type: 'tel', auto: 'tel' },
-    { name: 'alt_contact', label: 'Contacto alterno', hint: 'Nombre y teléfono de otra persona.' },
-    { name: 'address', label: 'Dirección', auto: 'street-address', wide: true },
-    { name: 'social_media', label: 'Redes', wide: true },
-  ] },
-  { id: 'trabajo', title: 'Formación y trabajo', detail: 'Tu experiencia y lo que aportas.', fields: [
-    { name: 'education_level', label: 'Nivel de estudios' },
-    { name: 'profession', label: 'Profesión' },
-    { name: 'occupation', label: 'Ocupación' },
-    { name: 'workplace', label: 'Lugar de trabajo' },
-    { name: 'skills', label: 'Habilidades', long: true, wide: true },
-    { name: 'org_value', label: 'Qué aportas a la organización', long: true, wide: true },
-  ] },
-  { id: 'salud', title: 'Salud', detail: 'Opcional y confidencial: solo lo ve el equipo de la academia.', fields: [
-    { name: 'blood_type', label: 'Tipo de sangre' },
-    { name: 'height_weight', label: 'Estatura y peso' },
-    { name: 'medical_condition', label: 'Condición médica' },
-    { name: 'allergies', label: 'Alergias' },
-  ] },
-  { id: 'sobre-ti', title: 'Sobre ti', detail: 'Para conocerte mejor.', fields: [
-    { name: 'favorite_colors', label: 'Colores favoritos' },
-    { name: 'favorite_food', label: 'Comida favorita' },
-    { name: 'favorite_dessert', label: 'Postre favorito' },
-    { name: 'hobby', label: 'Pasatiempo' },
-  ] },
-  { id: 'declaracion', title: 'Declaración', detail: 'Confirma que los datos son correctos.', fields: [
-    { name: 'signature', label: 'Firma', hint: 'Escribe tu nombre completo.' },
-    { name: 'declaration_date', label: 'Fecha de la declaración', type: 'date' },
-  ] },
+  {
+    id: 'basicos', title: 'Datos básicos', detail: 'Nombre y correo son obligatorios.', fields: [
+      { name: 'full_name', label: 'Nombre completo', required: true, auto: 'name', wide: true, hint: 'Como figura en tu documento.' },
+      { name: 'email', label: 'Correo', type: 'email', required: true, auto: 'email' },
+      { name: 'photo_url', label: 'Foto (URL)', type: 'url', hint: 'Enlace a una foto tuya.' },
+      { name: 'birth_date', label: 'Fecha de nacimiento', type: 'date', auto: 'bday' },
+      { name: 'birth_place', label: 'Lugar de nacimiento' },
+      { name: 'nationality', label: 'Nacionalidad' },
+      { name: 'identity_number', label: 'Identidad' },
+      { name: 'gender', label: 'Género' },
+      { name: 'marital_status', label: 'Estado civil' },
+    ]
+  },
+  {
+    id: 'contacto', title: 'Contacto', detail: 'Cómo te localiza el equipo.', fields: [
+      { name: 'phone', label: 'Teléfono', type: 'tel', auto: 'tel' },
+      { name: 'alt_contact', label: 'Contacto alterno', hint: 'Nombre y teléfono de otra persona.' },
+      { name: 'address', label: 'Dirección', auto: 'street-address', wide: true },
+      { name: 'social_media', label: 'Redes', wide: true },
+    ]
+  },
+  {
+    id: 'trabajo', title: 'Formación y trabajo', detail: 'Tu experiencia y lo que aportas.', fields: [
+      { name: 'education_level', label: 'Nivel de estudios' },
+      { name: 'profession', label: 'Profesión' },
+      { name: 'occupation', label: 'Ocupación' },
+      { name: 'workplace', label: 'Lugar de trabajo' },
+      { name: 'skills', label: 'Habilidades', long: true, wide: true },
+      { name: 'org_value', label: 'Qué aportas a la organización', long: true, wide: true },
+    ]
+  },
+  {
+    id: 'salud', title: 'Salud', detail: 'Opcional y confidencial: solo lo ve el equipo de la academia.', fields: [
+      { name: 'blood_type', label: 'Tipo de sangre' },
+      { name: 'height_weight', label: 'Estatura y peso' },
+      { name: 'medical_condition', label: 'Condición médica' },
+      { name: 'allergies', label: 'Alergias' },
+    ]
+  },
+  {
+    id: 'sobre-ti', title: 'Sobre ti', detail: 'Para conocerte mejor.', fields: [
+      { name: 'favorite_colors', label: 'Colores favoritos' },
+      { name: 'favorite_food', label: 'Comida favorita' },
+      { name: 'favorite_dessert', label: 'Postre favorito' },
+      { name: 'hobby', label: 'Pasatiempo' },
+    ]
+  },
+  {
+    id: 'declaracion', title: 'Declaración', detail: 'Confirma que los datos son correctos.', fields: [
+      { name: 'signature', label: 'Firma', hint: 'Escribe tu nombre completo.' },
+      { name: 'declaration_date', label: 'Fecha de la declaración', type: 'date' },
+    ]
+  },
 ];
 
 function Input({ field }: { field: Field }) {
@@ -75,7 +87,7 @@ export default async function FichaPage({ searchParams }: { searchParams: Promis
   return (
     <VStack as="main" gap={8} className="academy-page max-w-6xl">
       <VStack as="header" gap={3} className="max-w-3xl">
-        <small className="text-xs font-bold uppercase tracking-widest text-academy-primary">Registro de asociados · Clúster</small>
+        <small className="text-xs font-bold uppercase tracking-widest text-academy-primary">Registro de asociados · Cluster</small>
         <Heading level={1} className="academy-title font-medium">Ficha de asociado</Heading>
         <p className="text-lg text-academy-muted">Solicita tu alta como asociado de la academia. El equipo revisa cada ficha. Solo el nombre y el correo son obligatorios.</p>
       </VStack>

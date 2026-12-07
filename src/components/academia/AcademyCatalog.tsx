@@ -29,7 +29,7 @@ function CatalogCover({ course, eager = false }: { course: Course; eager?: boole
 
 function CatalogCourse({ course, rating, list }: { course: Course; rating?: Rating; list: boolean }) {
   const [topic] = catalogTopicsFor(course);
-  const teacher = course.teacher_name || 'Clúster Academia';
+  const teacher = course.teacher_name || 'Cluster Academia';
   const initials = teacher.split(/\s+/).slice(0, 2).map((word) => Array.from(word)[0]).join('');
   const href = `/academia/${course.slug}`;
   return (
@@ -93,7 +93,7 @@ function CatalogAdvice() {
           Cuéntanos sobre tu negocio y te recomendamos el curso exacto según tu nivel actual.
         </Text>
       </VStack>
-      <Button as="a" href={whatsappLink('Hola, quisiera orientación para elegir un curso de Clúster Academia.')} label="Escríbenos por WhatsApp" variant="secondary" icon={<Icon name="arrow-right" size={16} />} />
+      <Button as="a" href={whatsappLink('Hola, quisiera orientación para elegir un curso de Cluster Academia.')} label="Escríbenos por WhatsApp" variant="secondary" icon={<Icon name="arrow-right" size={16} />} />
     </VStack>
   );
 }
@@ -220,7 +220,7 @@ export function AcademyCatalog({ courses, topics, ratings, total, q, category, p
             </VStack>
             <HStack gap={3} wrap="wrap">
               <Button as={Link} href="/academia/suscripcion" label="Ver planes de suscripción" variant="primary" icon={<Icon name="arrow-right" size={16} />} />
-              <Link href={whatsappLink('Hola, quisiera información sobre formación para mi equipo con Clúster Academia.')} className="academy-action academy-action-on-dark">
+              <Link href={whatsappLink('Hola, quisiera información sobre formación para mi equipo con Cluster Academia.')} className="academy-action academy-action-on-dark">
                 Consultar para mi equipo
               </Link>
             </HStack>
@@ -231,7 +231,7 @@ export function AcademyCatalog({ courses, topics, ratings, total, q, category, p
               <HStack align="center" justify="center" className="size-11 rounded-academy-full bg-academy-tint text-academy-primary">
                 <Icon name="shield" size={22} aria-hidden="true" />
               </HStack>
-              <Heading level={2} className="text-2xl font-medium text-academy-ink">Garantía y acreditación Clúster</Heading>
+              <Heading level={2} className="text-2xl font-medium text-academy-ink">Garantía y acreditación Cluster</Heading>
               <Text as="p" className="text-sm leading-relaxed text-academy-muted">
                 Cada curso completado incluye una constancia digital con código QR verificable públicamente, acceso a materiales descargables y pagos directos en Lempiras sin cargos ocultos.
               </Text>

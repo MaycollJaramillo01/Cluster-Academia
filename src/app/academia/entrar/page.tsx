@@ -58,7 +58,7 @@ export default async function EntrarPage({ searchParams }: { searchParams: Promi
       ) : (
         <VStack gap={6}>
           <VStack gap={2}>
-            <small className="text-xs font-bold uppercase tracking-widest text-academy-primary">{register ? 'Nueva cuenta' : 'Clúster Academia'}</small>
+            <small className="text-xs font-bold uppercase tracking-widest text-academy-primary">{register ? 'Nueva cuenta' : 'Cluster Academia'}</small>
             <Heading level={1} className="academy-title font-medium">{register ? 'Crea tu cuenta' : 'Entra a la academia'}</Heading>
             <p className="text-academy-muted">
               {course

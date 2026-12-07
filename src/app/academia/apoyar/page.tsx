@@ -16,7 +16,7 @@ export default async function ApoyarPage({ searchParams }: { searchParams: Promi
   return (
     <VStack as="main" gap={8} className="academy-page max-w-5xl">
       <VStack as="header" gap={2}>
-        <small className="text-xs font-bold uppercase tracking-widest text-academy-primary">Comunidad Clúster</small>
+        <small className="text-xs font-bold uppercase tracking-widest text-academy-primary">Comunidad Cluster</small>
         <Heading level={1} className="academy-title font-medium">Apoya la academia</Heading>
         <p className="max-w-prose text-academy-muted">Una donación mensual en Lempiras, por los meses que elijas, para impulsar más cursos prácticos.</p>
       </VStack>

@@ -7,7 +7,7 @@ import { redirect } from 'next/navigation';
 import { crm } from '@/lib/crm/db';
 import { requireDashboard } from '@/lib/crm/session';
 import { site } from '@/lib/site';
-import { getPersonByEmail, getPerson, getPlan, ownsCourse, personSubscription, publishedCourse, getProduct, canReadCourse } from './data';
+import { getPersonByEmail, getPerson, getPlan, ownsCourse, publishedCourse, getProduct, canReadCourse } from './data';
 import { gradeMission } from './mission';
 import { lessonContext } from './lesson-progress';
 import { courseAccessPaused } from '@/lib/crm/course-access-requests';
@@ -15,12 +15,14 @@ import { challengeProgress, getChallenge } from './challenges';
 import { applyCoupon, cleanCode } from './coupons';
 import { computePayouts, ensurePerson, grantAccess, revokeSales, subscriptionCanceled, type GrantKind } from './fulfill';
 import { periodYm, slugify, USD_HNL_RATE, validPeriodYm } from './money';
-import { cancelPaypalSubscription, paypalAccountFingerprint, paypalConfigured, readPaypalPayout, readPaypalSubscription, sendPaypalPayout } from './paypal';
+import { paypalAccountFingerprint, paypalConfigured, readPaypalPayout, sendPaypalPayout } from './paypal';
 import { bankDetails, createTransfer } from './transfers';
 import { academiaPersonId, clearAcademiaPerson, setAcademiaPerson } from './session';
 import { startLogin, verifyLoginCode, verifyLoginLink } from './login';
 import { courseLoginQuery, loginCourse } from './login-course';
-import { cancelStripeSubscription, createStripeCheckout, stripeConfigured } from './stripe';
+import { createStripeCheckout, stripeConfigured } from './stripe';
+import { cancelOwnSubscription, stopSubscriptionRenewal } from './subscription-stop';
+import { insertApplication, APPLICATION_FIELDS } from './applications';
 import { sendAcademiaMail } from './mail';
 import { sendQueuedAcademiaMail } from './mail-queue';
 import { advanceStage, trackEvent, type Lead } from './events';
@@ -267,34 +269,12 @@ export async function buySubscription(previous: { attempt: number }, formData: F
   return payFeedback(formData, previous.attempt + 1, error);
 }
 
-async function stopRenewal(gatewayId: string, immediately: boolean) {
-  if (!gatewayId) return;
-  if (gatewayId.startsWith('I-')) {
-    if (!paypalConfigured()) throw new Error('PayPal no está configurado');
-    const subscription = await readPaypalSubscription(gatewayId);
-    if (!['CANCELLED', 'EXPIRED'].includes(subscription.status)) await cancelPaypalSubscription(gatewayId);
-  } else if (gatewayId.startsWith('sub_')) {
-    if (!stripeConfigured()) throw new Error('Stripe no está configurado');
-    await cancelStripeSubscription(gatewayId, !immediately);
-  } else {
-    throw new Error('Pasarela de suscripción desconocida');
-  }
-}
-
 export async function cancelMySubscription() {
   const personId = await academiaPersonId();
   if (!personId) redirect('/academia/entrar');
-  const current = await personSubscription(personId);
-  if (!current || current.status !== 'activa') redirect('/academia/suscripcion');
-  try {
-    await stopRenewal(current.gateway_id, false);
-  } catch {
-    redirect('/academia/suscripcion?error=cancelar');
-  }
-  const sql = await crm();
-  // El equipo o la pasarela pudieron cerrarla mientras se cancelaba: no se vuelve a abrir.
-  const changed = await sql`UPDATE valux_subscriptions SET status = 'no_renueva' WHERE id = ${current.id} AND status = 'activa' RETURNING id`;
-  if (changed.length) await subscriptionCanceled(current.id, personId, 'alumno');
+  const result = await cancelOwnSubscription(personId);
+  if (result === 'absent') redirect('/academia/suscripcion');
+  if (result === 'gateway') redirect('/academia/suscripcion?error=cancelar');
   refresh();
   redirect('/academia/suscripcion?cancelada=1');
 }
@@ -595,33 +575,12 @@ export async function reviewPost(formData: FormData) {
   refresh();
 }
 
-const APPLICATION_FIELDS = [
-  'photo_url', 'birth_date', 'birth_place', 'nationality', 'identity_number', 'gender', 'marital_status',
-  'address', 'phone', 'blood_type', 'height_weight', 'alt_contact', 'favorite_colors', 'favorite_food',
-  'favorite_dessert', 'hobby', 'occupation', 'workplace', 'education_level', 'profession', 'org_value',
-  'skills', 'social_media', 'medical_condition', 'allergies', 'signature', 'declaration_date',
-] as const;
-
 export async function submitApplication(formData: FormData) {
   const email = field(formData, 'email').toLowerCase();
   const fullName = field(formData, 'full_name');
   if (!email.includes('@') || !fullName) redirect('/academia/ficha?error=datos');
-  const sql = await crm();
-  const values = APPLICATION_FIELDS.map((key) => field(formData, key));
-  await sql`
-    INSERT INTO valux_applications (
-      id, email, full_name, photo_url, birth_date, birth_place, nationality, identity_number, gender,
-      marital_status, address, phone, blood_type, height_weight, alt_contact, favorite_colors, favorite_food,
-      favorite_dessert, hobby, occupation, workplace, education_level, profession, org_value, skills,
-      social_media, medical_condition, allergies, signature, declaration_date
-    ) VALUES (
-      ${crypto.randomUUID()}, ${email}, ${fullName},
-      ${values[0]}, ${values[1]}, ${values[2]}, ${values[3]}, ${values[4]}, ${values[5]}, ${values[6]},
-      ${values[7]}, ${values[8]}, ${values[9]}, ${values[10]}, ${values[11]}, ${values[12]}, ${values[13]},
-      ${values[14]}, ${values[15]}, ${values[16]}, ${values[17]}, ${values[18]}, ${values[19]}, ${values[20]},
-      ${values[21]}, ${values[22]}, ${values[23]}, ${values[24]}, ${values[25]}, ${values[26]}
-    )
-  `;
+  const fields = Object.fromEntries(APPLICATION_FIELDS.map((key) => [key, field(formData, key)])) as Record<(typeof APPLICATION_FIELDS)[number], string>;
+  await insertApplication(email, fullName, fields);
   refresh();
   redirect('/academia/ficha?ok=1');
 }
@@ -666,7 +625,7 @@ export async function setSubscriptionStatus(formData: FormData) {
     const rows = await sql`SELECT gateway_id FROM valux_subscriptions WHERE id = ${id}`;
     const gatewayId = (rows[0] as { gateway_id?: string } | undefined)?.gateway_id || '';
     try {
-      await stopRenewal(gatewayId, true);
+      await stopSubscriptionRenewal(gatewayId, true);
     } catch (error) {
       console.error('[academia] cancelar suscripción:', error);
       redirect('/dashboard/cursos/suscripcion?error=cancelar');

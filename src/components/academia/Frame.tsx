@@ -24,12 +24,12 @@ const reserved = new Set(['marketplace', 'blog', 'paypal', 'stripe', 'entrar', '
 
 function AcademyBrand() {
   return (
-    <Link href="/academia" className="academy-focus flex shrink-0 items-center gap-2.5" aria-label="Clúster Academia">
+    <Link href="/academia" className="academy-focus flex shrink-0 items-center gap-2.5" aria-label="Cluster Academia">
       <HStack align="center" justify="center" className="size-9 shrink-0 rounded-academy-full bg-academy-deep">
         <Image src="/assets/logo-white.webp" alt="" width={24} height={15} className="h-auto w-6" />
       </HStack>
       <HStack gap={1.5} align="center">
-        <Text className="font-academy-heading text-lg font-bold tracking-tight text-academy-ink">Clúster</Text>
+        <Text className="font-academy-heading text-lg font-bold tracking-tight text-academy-ink">Cluster</Text>
         <Text className="font-academy-heading text-lg font-medium tracking-tight text-academy-primary">Academia</Text>
       </HStack>
     </Link>

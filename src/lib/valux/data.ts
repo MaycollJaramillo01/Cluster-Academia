@@ -19,6 +19,7 @@ export type ValuxPerson = {
   id: string;
   name: string;
   email: string;
+  phone: string;
   role: string;
   paypal_email: string;
   is_active: boolean;
@@ -41,6 +42,7 @@ function mapPerson(row: Record<string, unknown>): ValuxPerson {
     id: text(row.id),
     name: text(row.name),
     email: text(row.email),
+    phone: text(row.phone),
     role: text(row.role),
     paypal_email: text(row.paypal_email),
     is_active: bool(row.is_active),
@@ -83,7 +85,7 @@ export async function getPerson(id: string) {
   if (!id) return null;
   const sql = await crm();
   const rows = await sql`
-    SELECT id, name, email, role, paypal_email, is_active, bio, niche, instagram_url, portfolio_url,
+    SELECT id, name, email, phone, role, paypal_email, is_active, bio, niche, instagram_url, portfolio_url,
       source, utm, stage, consent_email, consent_whatsapp, reminders_off
     FROM valux_people WHERE id = ${id}
   `;
@@ -93,7 +95,7 @@ export async function getPerson(id: string) {
 export async function getPersonByEmail(email: string) {
   const sql = await crm();
   const rows = await sql`
-    SELECT id, name, email, role, paypal_email, is_active, bio, niche, instagram_url, portfolio_url,
+    SELECT id, name, email, phone, role, paypal_email, is_active, bio, niche, instagram_url, portfolio_url,
       source, utm, stage, consent_email, consent_whatsapp, reminders_off
     FROM valux_people WHERE email = ${email.trim().toLowerCase()}
   `;

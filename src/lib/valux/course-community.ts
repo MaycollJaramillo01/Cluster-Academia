@@ -21,8 +21,24 @@ export const reviewAccessSql = `NOT EXISTS (
 
 export async function getLessonQuestions(lessonId: string, personId: string) {
   const sql = await crm();
-  return sql`SELECT id, question, answer FROM lms_lesson_questions
+  return sql`SELECT id, question, answer, created_at FROM lms_lesson_questions
     WHERE lesson_id = ${lessonId} AND person_id = ${personId} ORDER BY created_at DESC LIMIT 100`;
+}
+
+export async function insertCourseReview(personId: string, slug: string, rating: number, body: string) {
+  const sql = await crm();
+  const [row] = await sql.query(
+    `INSERT INTO lms_course_reviews (course_id, person_id, rating, body)
+    SELECT c.id, v.id, $1, $2 FROM lms_courses c
+    JOIN valux_people v ON v.id = $3 AND v.is_active
+    WHERE c.slug = $4 AND c.published AND c.teacher_id IS DISTINCT FROM v.id AND ${reviewAccessSql}
+      AND EXISTS (SELECT FROM lms_progress p JOIN lms_lessons l ON l.id = p.lesson_id
+        WHERE p.person_id = v.id AND l.course_id = c.id AND p.completed_at IS NOT NULL)
+    ON CONFLICT (course_id, person_id) DO UPDATE SET rating = EXCLUDED.rating, body = EXCLUDED.body,
+      status = 'pendiente', updated_at = now() RETURNING course_id`,
+    [rating, body, personId, slug],
+  );
+  return (row as { course_id: string } | undefined) ?? null;
 }
 
 export async function getCourseReviews(courseId: string, personId: string) {

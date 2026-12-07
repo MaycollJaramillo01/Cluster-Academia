@@ -21,7 +21,7 @@ export async function CertificateDocument({ certificate, verificationUrl }: {
             Certificado oficial · Honduras
           </p>
           <p className="font-academy-heading text-sm font-bold uppercase tracking-widest text-academy-primary">
-            Clúster Academia · Aprende haciendo
+            Cluster Academia · Aprende haciendo
           </p>
         </VStack>
         <VStack as="header" gap={4} className="w-full">

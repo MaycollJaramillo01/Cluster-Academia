@@ -14,7 +14,7 @@ export default async function BlogIndex() {
   return (
     <main className="academy-page max-w-6xl space-y-8">
       <VStack as="header" gap={2}>
-        <small className="text-xs font-bold uppercase tracking-widest text-academy-primary">Blog práctico · Clúster Academia</small>
+        <small className="text-xs font-bold uppercase tracking-widest text-academy-primary">Blog práctico · Cluster Academia</small>
         <Heading level={1} className="academy-title font-medium">Notas de la <em className="font-semibold italic text-academy-primary">Academia</em></Heading>
       </VStack>
       <section className="grid items-start gap-8 lg:grid-cols-[1fr_theme(spacing.80)]">
