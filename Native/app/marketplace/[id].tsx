@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { useI18n, useTheme } from '@/state/usePrefsStore';
+import React, { useState, useMemo } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { MoneyFormatter } from '@/core/models/MoneyFormatter';
@@ -10,11 +11,13 @@ import { Button, Card, Screen, SectionHeader } from '@/shared/components/Primiti
 import { openDownload } from '@/shared/openDownload';
 import { useAuthStore } from '@/state/useAuthStore';
 import { useUiStore } from '@/state/useUiStore';
-import { colors, radius, spacing, typography } from '@/shared/theme/tokens';
+import { type AppColors, colors, radius, spacing, typography } from '@/shared/theme/tokens';
 
 const money = new MoneyFormatter('HNL');
 
 export default function ProductDetailScreen() {
+  const { colors, styles } = useStyles();
+  useI18n();
   const router = useRouter();
   const params = useLocalSearchParams<{ id: string }>();
   const id = String(params.id || '');
@@ -54,7 +57,7 @@ export default function ProductDetailScreen() {
             <Card style={styles.buy}>
               {product.coverUrl ? <Image source={{ uri: product.coverUrl }} style={styles.cover} /> : null}
               <Text style={styles.priceLabel}>{product.priceCents > 0 ? 'Inversión única' : 'Acceso gratuito'}</Text>
-              <Text style={styles.price}>{product.priceCents > 0 ? `${money.formatCents(product.priceCents)} HNL` : 'Gratis'}</Text>
+              <Text style={styles.price}>{product.priceCents > 0 ? `${money.formatCents(product.priceCents)} HNL` : money.formatCents(0)}</Text>
               {product.owned && product.downloadPath ? (
                 <Button
                   label="Descargar"
@@ -95,7 +98,8 @@ export default function ProductDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function buildStyles(colors: AppColors) {
+  return StyleSheet.create({
   layout: { gap: spacing.lg },
   copy: { gap: spacing.md },
   description: { ...typography.body, color: colors.ink },
@@ -106,3 +110,10 @@ const styles = StyleSheet.create({
   price: { ...typography.h1, color: colors.ink },
   actions: { gap: spacing.sm },
 });
+}
+
+
+function useStyles() {
+  const { colors } = useTheme();
+  return { colors, styles: useMemo(() => buildStyles(colors), [colors]) };
+}

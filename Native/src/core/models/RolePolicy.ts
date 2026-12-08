@@ -26,7 +26,7 @@ export class RolePolicy {
   }
 
   static canAccessTeacherPanel(role?: AppRole | null): boolean {
-    return role === 'profesor' || role === 'superadmin';
+    return role === 'profesor' || role === 'contenido' || role === 'superadmin';
   }
 
   static isStaff(role?: AppRole | null): boolean {

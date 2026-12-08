@@ -1,10 +1,12 @@
-import React, { useState } from 'react';
+import { useTheme } from '@/state/usePrefsStore';
+import React, { useState, useMemo } from 'react';
 import { StyleSheet, Text, TextInput } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Button, Card, Screen, SectionHeader } from '@/shared/components/Primitives';
-import { colors, radius, spacing, typography } from '@/shared/theme/tokens';
+import { type AppColors, colors, radius, spacing, typography } from '@/shared/theme/tokens';
 
 export default function VerificarScreen() {
+  const { colors, styles } = useStyles();
   const router = useRouter();
   const [code, setCode] = useState('');
 
@@ -36,7 +38,8 @@ export default function VerificarScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function buildStyles(colors: AppColors) {
+  return StyleSheet.create({
   card: { gap: spacing.md },
   label: { ...typography.label, color: colors.ink },
   input: {
@@ -48,3 +51,10 @@ const styles = StyleSheet.create({
     color: colors.ink,
   },
 });
+}
+
+
+function useStyles() {
+  const { colors } = useTheme();
+  return { colors, styles: useMemo(() => buildStyles(colors), [colors]) };
+}

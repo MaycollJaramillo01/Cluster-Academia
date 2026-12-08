@@ -1,4 +1,5 @@
-import React from 'react';
+import { useTheme } from '@/state/usePrefsStore';
+import React, { useMemo } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { MoneyFormatter } from '@/core/models/MoneyFormatter';
@@ -6,11 +7,12 @@ import { QueryKeys } from '@/core/query/QueryKeys';
 import { services } from '@/core/services/ServiceRegistry';
 import { Button, Card, Screen, SectionHeader } from '@/shared/components/Primitives';
 import { useUiStore } from '@/state/useUiStore';
-import { colors, spacing, typography } from '@/shared/theme/tokens';
+import { type AppColors, colors, spacing, typography } from '@/shared/theme/tokens';
 
 const money = new MoneyFormatter('HNL');
 
 export default function PlansManageScreen() {
+  const { colors, styles } = useStyles();
   const queryClient = useQueryClient();
   const pushToast = useUiStore((state) => state.pushToast);
   const list = useQuery({ queryKey: QueryKeys.manage.plans(), queryFn: () => services.manage.plans() });
@@ -38,8 +40,16 @@ export default function PlansManageScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function buildStyles(colors: AppColors) {
+  return StyleSheet.create({
   block: { gap: spacing.sm, marginTop: spacing.md },
   name: { ...typography.body, fontWeight: '700', color: colors.ink },
   muted: { ...typography.bodySm, color: colors.muted },
 });
+}
+
+
+function useStyles() {
+  const { colors } = useTheme();
+  return { colors, styles: useMemo(() => buildStyles(colors), [colors]) };
+}

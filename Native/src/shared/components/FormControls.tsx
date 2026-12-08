@@ -1,4 +1,5 @@
-import React from 'react';
+import { useTheme } from '@/state/usePrefsStore';
+import React, { useMemo } from 'react';
 import {
   StyleSheet,
   Switch,
@@ -13,7 +14,7 @@ import {
   type FieldValues,
   type Path,
 } from 'react-hook-form';
-import { colors, radius, spacing, typography } from '../theme/tokens';
+import { type AppColors, colors, radius, spacing, typography } from '../theme/tokens';
 
 interface FormInputProps<T extends FieldValues> {
   control: Control<T>;
@@ -38,6 +39,7 @@ export function FormInput<T extends FieldValues>({
   autoCapitalize = 'sentences',
   maxLength,
 }: FormInputProps<T>) {
+  const { colors, styles } = useStyles();
   return (
     <Controller
       control={control}
@@ -86,6 +88,7 @@ export function FormSwitch<T extends FieldValues>({
   label,
   description,
 }: FormSwitchProps<T>) {
+  const { colors, styles } = useStyles();
   return (
     <Controller
       control={control}
@@ -108,7 +111,8 @@ export function FormSwitch<T extends FieldValues>({
   );
 }
 
-const styles = StyleSheet.create({
+function buildStyles(colors: AppColors) {
+  return StyleSheet.create({
   field: {
     width: '100%',
     gap: spacing.xs,
@@ -157,3 +161,10 @@ const styles = StyleSheet.create({
     gap: 2,
   },
 });
+}
+
+
+function useStyles() {
+  const { colors } = useTheme();
+  return { colors, styles: useMemo(() => buildStyles(colors), [colors]) };
+}

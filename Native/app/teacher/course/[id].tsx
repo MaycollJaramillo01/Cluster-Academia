@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import { useTheme } from '@/state/usePrefsStore';
+import React, { useEffect, useState, useMemo } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -19,7 +20,7 @@ import { FormInput } from '@/shared/components/FormControls';
 import { CourseListSkeleton } from '@/shared/components/Skeleton';
 import { Button, Card, EmptyState, Screen, SectionHeader } from '@/shared/components/Primitives';
 import { useAuthStore } from '@/state/useAuthStore';
-import { colors, spacing, typography } from '@/shared/theme/tokens';
+import { type AppColors, colors, spacing, typography } from '@/shared/theme/tokens';
 
 const schema = z.object({
   title: z.string().trim().min(4, 'Escribe un título de al menos 4 caracteres.').max(140),
@@ -32,6 +33,7 @@ const schema = z.object({
 type Values = z.infer<typeof schema>;
 
 export default function TeacherCourseScreen() {
+  const { colors, styles } = useStyles();
   const router = useRouter();
   const params = useLocalSearchParams<{ id: string }>();
   const courseId = String(params.id || '');
@@ -66,8 +68,9 @@ export default function TeacherCourseScreen() {
   }
 
   const course = query.data;
-  const locked = Boolean(course && course.published && person.role !== 'superadmin');
-  const inReview = Boolean(course?.reviewRequestedAt && person.role !== 'superadmin');
+  const staffEditor = person.role === 'superadmin' || person.role === 'contenido';
+  const locked = Boolean(course && course.published && !staffEditor);
+  const inReview = Boolean(course?.reviewRequestedAt && !staffEditor);
 
   return (
     <Screen>
@@ -157,6 +160,7 @@ function NewSection({
   loading: boolean;
   disabled: boolean;
 }) {
+  const { colors, styles } = useStyles();
   return (
     <View style={styles.row}>
       <View style={styles.grow}>
@@ -169,6 +173,7 @@ function NewSection({
 }
 
 function TextInputShim({ value, onChange, placeholder }: { value: string; onChange: (value: string) => void; placeholder: string }) {
+  const { colors, styles } = useStyles();
   return (
     <TextInput
       value={value}
@@ -193,6 +198,7 @@ function SectionBlock({
   lessons: { id: string; title: string; durationMin: number | null; previewPublic: boolean }[];
   disabled: boolean;
 }) {
+  const { colors, styles } = useStyles();
   const router = useRouter();
   const [name, setName] = useState(title);
   const [lessonTitle, setLessonTitle] = useState('');
@@ -251,7 +257,8 @@ function SectionBlock({
   );
 }
 
-const styles = StyleSheet.create({
+function buildStyles(colors: AppColors) {
+  return StyleSheet.create({
   stack: { gap: spacing.md },
   sectionTitle: { ...typography.h3, color: colors.ink },
   body: { ...typography.body, color: colors.muted },
@@ -273,3 +280,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
 });
+}
+
+
+function useStyles() {
+  const { colors } = useTheme();
+  return { colors, styles: useMemo(() => buildStyles(colors), [colors]) };
+}

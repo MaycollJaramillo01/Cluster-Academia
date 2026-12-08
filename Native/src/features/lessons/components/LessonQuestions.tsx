@@ -1,4 +1,5 @@
-import React from 'react';
+import { useTheme } from '@/state/usePrefsStore';
+import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -6,7 +7,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import type { LessonQuestionDTO } from '@/core/models/CourseModel';
 import { Button, Card } from '@/shared/components/Primitives';
 import { FormInput } from '@/shared/components/FormControls';
-import { colors, radius, spacing, typography } from '@/shared/theme/tokens';
+import { type AppColors, colors, radius, spacing, typography } from '@/shared/theme/tokens';
 
 const questionSchema = z.object({
   body: z.string().trim().min(4, 'Escribe tu pregunta con al menos 4 caracteres.').max(1200),
@@ -23,6 +24,7 @@ export function LessonQuestions({
   submitting: boolean;
   onSubmit: (body: string) => Promise<void> | void;
 }) {
+  const { colors, styles } = useStyles();
   const { control, handleSubmit, reset } = useForm<QuestionValues>({
     resolver: zodResolver(questionSchema),
     defaultValues: { body: '' },
@@ -68,7 +70,8 @@ export function LessonQuestions({
   );
 }
 
-const styles = StyleSheet.create({
+function buildStyles(colors: AppColors) {
+  return StyleSheet.create({
   card: { gap: spacing.md, alignItems: 'flex-start' },
   title: { ...typography.h3, color: colors.ink },
   list: { width: '100%', gap: spacing.md, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.md },
@@ -85,3 +88,10 @@ const styles = StyleSheet.create({
   answerLabel: { ...typography.eyebrow, color: colors.primary },
   answerBody: { ...typography.bodySm, color: colors.muted },
 });
+}
+
+
+function useStyles() {
+  const { colors } = useTheme();
+  return { colors, styles: useMemo(() => buildStyles(colors), [colors]) };
+}

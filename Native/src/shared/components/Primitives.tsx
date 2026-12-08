@@ -1,4 +1,5 @@
-import React, { type ReactNode } from 'react';
+import { useTheme } from '@/state/usePrefsStore';
+import React, { type ReactNode, useMemo } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -11,7 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, layout, radius, shadow, spacing, typography } from '../theme/tokens';
+import { type AppColors, colors, layout, radius, shadow, spacing, typography } from '../theme/tokens';
 import { useResponsive } from '../hooks/useResponsive';
 import { DesktopFooter } from './WebShell';
 import { useUiStore } from '@/state/useUiStore';
@@ -27,6 +28,7 @@ export function Screen({
   narrow?: boolean;
   contentStyle?: ViewStyle;
 }) {
+  const { colors, styles } = useStyles();
   const { isMobile } = useResponsive();
   const maxWidth = narrow ? layout.narrowWidth : layout.maxWidth;
   if (!scroll) {
@@ -63,6 +65,7 @@ export function ResponsiveGrid({
   mobileColumns?: 1 | 2;
   gap?: number;
 }) {
+  const { colors, styles } = useStyles();
   const { isDesktop, isTablet } = useResponsive();
   const cols = isDesktop ? desktopColumns : isTablet ? tabletColumns : mobileColumns;
   const itemWidth = `${100 / cols}%` as `${number}%`;
@@ -92,6 +95,7 @@ export function Card({
   padded?: boolean;
   dark?: boolean;
 }) {
+  const { colors, styles } = useStyles();
   return (
     <View
       style={[
@@ -125,9 +129,10 @@ export function Button({
   icon?: keyof typeof Ionicons.glyphMap;
   fullWidth?: boolean;
 }) {
+  const { colors, styles } = useStyles();
   const isDisabled = disabled || loading;
   const textColor =
-    variant === 'primary' ? colors.onTurquoise : variant === 'dark' ? colors.white : colors.ink;
+    variant === 'primary' ? colors.onTurquoise : variant === 'dark' ? colors.onInverse : colors.ink;
 
   return (
     <Pressable
@@ -164,6 +169,7 @@ export function Badge({
   label: string;
   tone?: 'teal' | 'mustard' | 'sky' | 'neutral' | 'dark';
 }) {
+  const { colors, styles } = useStyles();
   const bg =
     tone === 'mustard'
       ? colors.mustardSoft
@@ -172,7 +178,7 @@ export function Badge({
         : tone === 'neutral'
           ? colors.surfaceSubtle
           : tone === 'dark'
-            ? colors.ink
+            ? colors.brand
             : colors.primarySoft;
   const color =
     tone === 'mustard'
@@ -182,7 +188,7 @@ export function Badge({
         : tone === 'neutral'
           ? colors.muted
           : tone === 'dark'
-            ? colors.white
+            ? colors.onBrand
             : colors.primary;
 
   return (
@@ -193,6 +199,7 @@ export function Badge({
 }
 
 export function ProgressBar({ percent }: { percent: number }) {
+  const { colors, styles } = useStyles();
   const clamped = Math.max(0, Math.min(100, percent));
   return (
     <View style={styles.progressTrack} accessibilityRole="progressbar" accessibilityValue={{ now: clamped, min: 0, max: 100 }}>
@@ -212,6 +219,7 @@ export function SectionHeader({
   subtitle?: string;
   action?: ReactNode;
 }) {
+  const { colors, styles } = useStyles();
   return (
     <View style={styles.sectionHeader}>
       <View style={styles.sectionHeaderText}>
@@ -237,6 +245,7 @@ export function EmptyState({
   actionLabel?: string;
   onAction?: () => void;
 }) {
+  const { colors, styles } = useStyles();
   return (
     <Card style={styles.emptyCard}>
       <View style={styles.emptyIcon}>
@@ -250,6 +259,7 @@ export function EmptyState({
 }
 
 export function ToastHost() {
+  const { colors, styles } = useStyles();
   const toasts = useUiStore((state) => state.toasts);
   const dismiss = useUiStore((state) => state.dismissToast);
   const insets = useSafeAreaInsets();
@@ -280,7 +290,8 @@ export function ToastHost() {
   );
 }
 
-const styles = StyleSheet.create({
+function buildStyles(colors: AppColors) {
+  return StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: colors.bg,
@@ -316,8 +327,8 @@ const styles = StyleSheet.create({
     padding: spacing.xl,
   },
   cardDark: {
-    backgroundColor: colors.ink,
-    borderColor: colors.ink,
+    backgroundColor: colors.brand,
+    borderColor: colors.brand,
     borderRadius: radius.banner,
   },
   button: {
@@ -334,7 +345,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.turquoise,
   },
   btnDark: {
-    backgroundColor: colors.ink,
+    backgroundColor: colors.inverse,
   },
   btnSecondary: {
     backgroundColor: colors.surface,
@@ -435,7 +446,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    backgroundColor: colors.ink,
+    backgroundColor: colors.inverse,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
     borderRadius: radius.pill,
@@ -448,7 +459,7 @@ const styles = StyleSheet.create({
   },
   toastText: {
     ...typography.label,
-    color: colors.white,
+    color: colors.onInverse,
   },
   toastDangerText: {
     color: colors.danger,
@@ -463,3 +474,10 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
 });
+}
+
+
+function useStyles() {
+  const { colors } = useTheme();
+  return { colors, styles: useMemo(() => buildStyles(colors), [colors]) };
+}

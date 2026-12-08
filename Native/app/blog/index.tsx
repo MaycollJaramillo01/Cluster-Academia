@@ -1,13 +1,15 @@
-import React, { useState } from 'react';
+import { useTheme } from '@/state/usePrefsStore';
+import React, { useState, useMemo } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useBlogPostsQuery, useNewsletterMutation } from '@/features/content/hooks/useContent';
 import { ErrorBoundary, ErrorFallback } from '@/shared/components/ErrorBoundary';
 import { CourseListSkeleton } from '@/shared/components/Skeleton';
 import { Badge, Button, Card, EmptyState, Screen, SectionHeader } from '@/shared/components/Primitives';
-import { colors, radius, spacing, typography } from '@/shared/theme/tokens';
+import { type AppColors, colors, radius, spacing, typography } from '@/shared/theme/tokens';
 
 export default function BlogScreen() {
+  const { colors, styles } = useStyles();
   const router = useRouter();
   const { data: posts, isLoading, isError, refetch } = useBlogPostsQuery();
   const newsletter = useNewsletterMutation();
@@ -68,7 +70,8 @@ export default function BlogScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function buildStyles(colors: AppColors) {
+  return StyleSheet.create({
   list: { gap: spacing.md },
   card: { gap: spacing.sm },
   title: { ...typography.h2, color: colors.ink },
@@ -83,3 +86,10 @@ const styles = StyleSheet.create({
     color: colors.ink,
   },
 });
+}
+
+
+function useStyles() {
+  const { colors } = useTheme();
+  return { colors, styles: useMemo(() => buildStyles(colors), [colors]) };
+}

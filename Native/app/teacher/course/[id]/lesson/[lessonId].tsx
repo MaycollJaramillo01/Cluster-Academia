@@ -1,4 +1,5 @@
-import React, { useEffect } from 'react';
+import { useTheme } from '@/state/usePrefsStore';
+import React, { useEffect, useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -11,7 +12,7 @@ import { FormInput, FormSwitch } from '@/shared/components/FormControls';
 import { CourseListSkeleton } from '@/shared/components/Skeleton';
 import { Button, Card, EmptyState, Screen, SectionHeader } from '@/shared/components/Primitives';
 import { useAuthStore } from '@/state/useAuthStore';
-import { colors, spacing, typography } from '@/shared/theme/tokens';
+import { type AppColors, colors, spacing, typography } from '@/shared/theme/tokens';
 
 const schema = z.object({
   title: z.string().trim().min(2, 'La clase necesita un título.').max(180),
@@ -26,6 +27,7 @@ const schema = z.object({
 type Values = z.infer<typeof schema>;
 
 export default function TeacherLessonScreen() {
+  const { colors, styles } = useStyles();
   const router = useRouter();
   const params = useLocalSearchParams<{ id: string; lessonId: string }>();
   const courseId = String(params.id || '');
@@ -109,8 +111,16 @@ export default function TeacherLessonScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function buildStyles(colors: AppColors) {
+  return StyleSheet.create({
   stack: { gap: spacing.md },
   notice: { ...typography.bodySm, color: colors.ink, backgroundColor: colors.mustardSoft, padding: spacing.md, borderRadius: 12 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
 });
+}
+
+
+function useStyles() {
+  const { colors } = useTheme();
+  return { colors, styles: useMemo(() => buildStyles(colors), [colors]) };
+}

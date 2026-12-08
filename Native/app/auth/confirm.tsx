@@ -1,11 +1,13 @@
-import React, { useEffect, useRef } from 'react';
+import { useTheme } from '@/state/usePrefsStore';
+import React, { useEffect, useRef, useMemo } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRedeemLinkMutation } from '@/features/auth/hooks/useAuthMutations';
 import { Button, Card, Screen, SectionHeader } from '@/shared/components/Primitives';
-import { colors, spacing, typography } from '@/shared/theme/tokens';
+import { type AppColors, colors, spacing, typography } from '@/shared/theme/tokens';
 
 export default function ConfirmAccessScreen() {
+  const { colors, styles } = useStyles();
   const router = useRouter();
   const { t } = useLocalSearchParams<{ t?: string }>();
   const redeem = useRedeemLinkMutation();
@@ -41,7 +43,15 @@ export default function ConfirmAccessScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function buildStyles(colors: AppColors) {
+  return StyleSheet.create({
   card: { gap: spacing.md },
   body: { ...typography.body, color: colors.muted },
 });
+}
+
+
+function useStyles() {
+  const { colors } = useTheme();
+  return { colors, styles: useMemo(() => buildStyles(colors), [colors]) };
+}

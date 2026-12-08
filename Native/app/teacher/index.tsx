@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { useTheme } from '@/state/usePrefsStore';
+import React, { useState, useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -25,35 +26,30 @@ import {
   Screen,
   SectionHeader,
 } from '@/shared/components/Primitives';
-import { colors, radius, spacing, typography } from '@/shared/theme/tokens';
+import { type AppColors, colors, radius, spacing, typography } from '@/shared/theme/tokens';
 
 const money = new MoneyFormatter('HNL');
 
 const newCourseSchema = z.object({
   title: z.string().trim().min(4, 'Escribe un título de al menos 4 caracteres.').max(140),
-  description: z.string().trim().min(10, 'Agrega una breve descripción del curso.').max(800),
-  priceHnl: z
-    .string()
-    .trim()
-    .refine((v) => v === '' || (!Number.isNaN(Number(v)) && Number(v) >= 0), 'Escribe un precio válido en Lempiras.'),
 });
 
 type NewCourseValues = z.infer<typeof newCourseSchema>;
 
 export default function TeacherDashboardScreen() {
+  const { colors, styles } = useStyles();
   const router = useRouter();
   const person = useAuthStore((state) => state.person);
   const canTeach = Boolean(person && RolePolicy.canAccessTeacherPanel(person.role));
   const { data, isLoading, isError, error, refetch } = useTeacherDashboardQuery();
   const createCourse = useCreateTeacherCourseMutation();
   const requestReview = useRequestCourseReviewMutation();
-  const [showBuilder, setShowBuilder] = useState(false);
   const [expandedCourse, setExpandedCourse] = useState<string | null>(null);
   const [pendingReviewId, setPendingReviewId] = useState<string | null>(null);
 
   const { control, handleSubmit, reset } = useForm<NewCourseValues>({
     resolver: zodResolver(newCourseSchema),
-    defaultValues: { title: '', description: '', priceHnl: '0' },
+    defaultValues: { title: '' },
   });
 
   if (!person) {
@@ -76,7 +72,7 @@ export default function TeacherDashboardScreen() {
         <EmptyState
           icon="lock-closed-outline"
           title="Acceso exclusivo para maestros"
-          description={`Tu cuenta tiene el rol «${RolePolicy.label(person.role)}». Solicita al administrador el rol de Profesor para publicar y gestionar cursos.`}
+          description={`Tu cuenta tiene el rol «${RolePolicy.label(person.role)}». Solicita al administrador el rol de Profesor o de contenido para crear cursos.`}
           actionLabel="Volver a la academia"
           onAction={() => router.replace('/(tabs)')}
         />
@@ -86,13 +82,9 @@ export default function TeacherDashboardScreen() {
 
   const onCreate = handleSubmit(async (values) => {
     try {
-      await createCourse.mutateAsync({
-        title: values.title,
-        description: values.description,
-        priceHnl: Number(values.priceHnl || 0),
-      });
+      const created = await createCourse.mutateAsync({ title: values.title });
       reset();
-      setShowBuilder(false);
+      router.push(`/teacher/course/${created.id}` as Href);
     } catch {
       // El toast de error ya se muestra en onError.
     }
@@ -104,46 +96,20 @@ export default function TeacherDashboardScreen() {
         <SectionHeader
           eyebrow="Panel de maestros · Cluster Academia"
           title="Tus cursos, alumnos y liquidaciones"
-          subtitle="Administra borradores, sigue el avance de tus estudiantes y consulta tus ingresos en Lempiras."
-          action={
-            <Button
-              label={showBuilder ? 'Cerrar formulario' : 'Nuevo curso'}
-              variant={showBuilder ? 'secondary' : 'primary'}
-              icon={showBuilder ? 'close' : 'add'}
-              onPress={() => setShowBuilder((prev) => !prev)}
-            />
-          }
+          subtitle="El borrador se abre en el editor. Ahí completas la ficha, el precio y el temario."
         />
 
-        {showBuilder ? (
-          <Card style={styles.builderCard}>
-            <Text style={styles.sectionTitle}>Crear borrador de curso</Text>
-            <FormInput
-              control={control}
-              name="title"
-              label="Título del curso"
-              placeholder="Ej. Meta Ads avanzado para servicios"
-            />
-            <FormInput
-              control={control}
-              name="description"
-              label="Descripción breve"
-              placeholder="¿Qué logrará el alumno al completar este curso?"
-              multiline
-            />
-            <FormInput
-              control={control}
-              name="priceHnl"
-              label="Precio en Lempiras (HNL)"
-              placeholder="0 para gratuito, ej. 550"
-              keyboardType="numeric"
-            />
-            <View style={styles.builderActions}>
-              <Button label="Crear borrador" variant="dark" loading={createCourse.isPending} onPress={onCreate} />
-              <Button label="Cancelar" variant="ghost" onPress={() => setShowBuilder(false)} />
-            </View>
-          </Card>
-        ) : null}
+        <Card style={styles.builderCard}>
+          <FormInput
+            control={control}
+            name="title"
+            label="Título del nuevo curso"
+            placeholder="Ej. Fotografía de productos con tu celular"
+          />
+          <View style={styles.builderActions}>
+            <Button label="Crear borrador" variant="dark" loading={createCourse.isPending} onPress={onCreate} />
+          </View>
+        </Card>
 
         {isLoading ? (
           <CourseListSkeleton count={3} />
@@ -176,14 +142,14 @@ export default function TeacherDashboardScreen() {
 
             {/* Cursos y alumnos */}
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Mis cursos ({data.courses.length})</Text>
+              <Text style={styles.sectionTitle}>
+                {person.role === 'profesor' ? 'Mis cursos' : 'Cursos'} ({data.courses.length})
+              </Text>
               {!data.courses.length ? (
                 <EmptyState
                   icon="school-outline"
                   title="Todavía no tienes cursos"
                   description="Crea tu primer borrador para armar el temario y solicitar publicación."
-                  actionLabel="Crear curso"
-                  onAction={() => setShowBuilder(true)}
                 />
               ) : (
                 <View style={styles.list}>
@@ -209,7 +175,7 @@ export default function TeacherDashboardScreen() {
                           </View>
                           <View style={styles.courseActions}>
                             <Button label="Editar" variant="secondary" onPress={() => router.push(`/teacher/course/${course.id}` as Href)} />
-                            {!course.published && !course.reviewRequestedAt ? (
+                            {person.role === 'profesor' && !course.published && !course.reviewRequestedAt ? (
                               <Button
                                 label="Pedir revisión"
                                 variant="primary"
@@ -323,7 +289,8 @@ export default function TeacherDashboardScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function buildStyles(colors: AppColors) {
+  return StyleSheet.create({
   stack: { gap: spacing.xl },
   builderCard: { gap: spacing.md },
   builderActions: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
@@ -400,3 +367,10 @@ const styles = StyleSheet.create({
   finAmount: { ...typography.label, color: colors.ink },
   strike: { textDecorationLine: 'line-through', color: colors.muted },
 });
+}
+
+
+function useStyles() {
+  const { colors } = useTheme();
+  return { colors, styles: useMemo(() => buildStyles(colors), [colors]) };
+}

@@ -267,6 +267,11 @@ export class ProfileService extends BaseService {
     return this.api.upload<PersonDTO>('/api/academia/v1/profile/photo', form);
   }
 
+  async deleteAccount(): Promise<{ ok: true }> {
+    if (!this.api.isConfigured) throw new Error('Falta la dirección del servidor.');
+    return this.api.delete('/api/academia/v1/account');
+  }
+
   async updateProfile(patch: Partial<PersonDTO>): Promise<PersonDTO> {
     return this.withFallback(
       () => this.api.patch<PersonDTO>('/api/academia/v1/profile', patch),
@@ -607,7 +612,7 @@ export class TeacherService extends BaseService {
     );
   }
 
-  async createCourse(input: { title: string; description: string; priceHnl: number }): Promise<{ id: string; slug: string }> {
+  async createCourse(input: { title: string; description?: string; priceHnl?: number }): Promise<{ id: string; slug: string }> {
     return this.withFallback(
       () => this.api.post<{ id: string; slug: string }>('/api/academia/v1/teacher/courses', input),
       () => {
@@ -617,7 +622,7 @@ export class TeacherService extends BaseService {
           id,
           slug,
           title: input.title,
-          priceCents: Math.round(input.priceHnl * 100),
+          priceCents: Math.round((input.priceHnl || 0) * 100),
           published: false,
           reviewRequestedAt: null,
           reviewFeedback: null,

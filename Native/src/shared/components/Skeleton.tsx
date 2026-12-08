@@ -1,6 +1,7 @@
-import React, { useEffect, useRef } from 'react';
+import { useTheme } from '@/state/usePrefsStore';
+import React, { useEffect, useRef, useMemo } from 'react';
 import { Animated, StyleSheet, View, type DimensionValue, type ViewStyle } from 'react-native';
-import { colors, radius, spacing } from '../theme/tokens';
+import { type AppColors, colors, radius, spacing } from '../theme/tokens';
 import { ResponsiveGrid } from './Primitives';
 
 interface SkeletonProps {
@@ -11,6 +12,7 @@ interface SkeletonProps {
 }
 
 export function Skeleton({ width = '100%', height = 16, borderRadius = radius.sm, style }: SkeletonProps) {
+  const { colors, styles } = useStyles();
   const opacity = useRef(new Animated.Value(0.45)).current;
 
   useEffect(() => {
@@ -36,6 +38,7 @@ export function Skeleton({ width = '100%', height = 16, borderRadius = radius.sm
 }
 
 export function CourseCardSkeleton() {
+  const { colors, styles } = useStyles();
   return (
     <View style={styles.courseCard}>
       <Skeleton height={164} borderRadius={0} />
@@ -69,6 +72,7 @@ export function CourseListSkeleton({
 }
 
 export function CourseDetailSkeleton() {
+  const { colors, styles } = useStyles();
   return (
     <View style={styles.stack}>
       <Skeleton width={140} height={22} borderRadius={radius.pill} />
@@ -81,6 +85,7 @@ export function CourseDetailSkeleton() {
 }
 
 export function ProfileSkeleton() {
+  const { colors, styles } = useStyles();
   return (
     <View style={styles.stack}>
       <Skeleton width={180} height={28} />
@@ -92,7 +97,8 @@ export function ProfileSkeleton() {
   );
 }
 
-const styles = StyleSheet.create({
+function buildStyles(colors: AppColors) {
+  return StyleSheet.create({
   base: {
     backgroundColor: colors.surfaceSubtle,
   },
@@ -129,3 +135,10 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
   },
 });
+}
+
+
+function useStyles() {
+  const { colors } = useTheme();
+  return { colors, styles: useMemo(() => buildStyles(colors), [colors]) };
+}

@@ -37,8 +37,10 @@ export async function openEditor(personId: string, courseId: string): Promise<Ed
   const person = await getPerson(personId);
   if (!person?.is_active) throw new EditorError('Cuenta inactiva.', 403);
   const role = await staffRole(person.email);
-  if (role !== 'profesor' && role !== 'superadmin') throw new EditorError('Esta sección es exclusiva para maestros.', 403);
-  if (role === 'superadmin') return { teacherId: null };
+  if (role !== 'profesor' && role !== 'contenido' && role !== 'superadmin') {
+    throw new EditorError('Esta sección es exclusiva para maestros.', 403);
+  }
+  if (role === 'superadmin' || role === 'contenido') return { teacherId: null };
   const sql = await crm();
   const rows = await sql`
     SELECT c.id FROM lms_courses c

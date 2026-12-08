@@ -1,7 +1,8 @@
-import React from 'react';
+import { useTheme } from '@/state/usePrefsStore';
+import React, { useMemo } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '@/shared/theme/tokens';
+import { type AppColors, colors } from '@/shared/theme/tokens';
 
 function initialsFrom(name: string) {
   return name
@@ -21,6 +22,7 @@ export function AccountAvatar({
   photoUrl?: string;
   size: number;
 }) {
+  const { colors, styles } = useStyles();
   const photo = photoUrl && /^https?:\/\//i.test(photoUrl) ? photoUrl : '';
   const dimension = { width: size, height: size, borderRadius: size / 2 };
 
@@ -40,7 +42,8 @@ export function AccountAvatar({
   );
 }
 
-const styles = StyleSheet.create({
+function buildStyles(colors: AppColors) {
+  return StyleSheet.create({
   photo: {
     backgroundColor: colors.primarySoft,
   },
@@ -54,3 +57,10 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 });
+}
+
+
+function useStyles() {
+  const { colors } = useTheme();
+  return { colors, styles: useMemo(() => buildStyles(colors), [colors]) };
+}

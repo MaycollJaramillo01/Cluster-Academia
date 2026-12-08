@@ -1,15 +1,17 @@
-import React, { useState } from 'react';
+import { useTheme } from '@/state/usePrefsStore';
+import React, { useState, useMemo } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { MoneyFormatter } from '@/core/models/MoneyFormatter';
 import { useDonateMutation } from '@/features/content/hooks/useContent';
 import { Button, Card, Screen, SectionHeader } from '@/shared/components/Primitives';
 import { useAuthStore } from '@/state/useAuthStore';
-import { colors, radius, spacing, typography } from '@/shared/theme/tokens';
+import { type AppColors, colors, radius, spacing, typography } from '@/shared/theme/tokens';
 
 const money = new MoneyFormatter('HNL');
 const MONTHS = [1, 3, 6, 12];
 
 export default function ApoyarScreen() {
+  const { colors, styles } = useStyles();
   const person = useAuthStore((state) => state.person);
   const donate = useDonateMutation();
   const [name, setName] = useState(person?.name || '');
@@ -88,7 +90,8 @@ export default function ApoyarScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function buildStyles(colors: AppColors) {
+  return StyleSheet.create({
   card: { gap: spacing.md },
   label: { ...typography.label, color: colors.ink },
   input: {
@@ -107,8 +110,15 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  chipActive: { backgroundColor: colors.ink, borderColor: colors.ink },
+  chipActive: { backgroundColor: colors.inverse, borderColor: colors.inverse },
   chipText: { ...typography.label, color: colors.ink },
-  chipTextActive: { color: colors.white },
+  chipTextActive: { color: colors.onInverse },
   total: { ...typography.h3, color: colors.ink },
 });
+}
+
+
+function useStyles() {
+  const { colors } = useTheme();
+  return { colors, styles: useMemo(() => buildStyles(colors), [colors]) };
+}

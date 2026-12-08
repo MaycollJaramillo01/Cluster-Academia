@@ -1,4 +1,4 @@
-export const colors = {
+const lightColors = {
   bg: '#F6F8F9',
   surface: '#FFFFFF',
   surfaceSubtle: '#EEF3F4',
@@ -22,8 +22,47 @@ export const colors = {
   danger: '#BA1A1A',
   dangerSoft: '#FFDAD6',
   white: '#FFFFFF',
+  inverse: '#0E0E0E',
+  onInverse: '#FFFFFF',
+  brand: '#0E0E0E',
+  onBrand: '#FFFFFF',
   overlay: 'rgba(14, 14, 14, 0.45)',
 } as const;
+
+const darkColors: { [K in keyof typeof lightColors]: string } = {
+  bg: '#101616',
+  surface: '#1A2222',
+  surfaceSubtle: '#243030',
+  ink: '#F3F7F6',
+  muted: '#A8B6B4',
+  border: '#31403E',
+
+  primary: '#7EE0D8',
+  primarySoft: '#143633',
+  turquoise: '#14C9C0',
+  onTurquoise: '#0E0E0E',
+  sky: '#7DD8F0',
+  skySoft: '#16343C',
+  onSky: '#E8F7FB',
+  mustard: '#FFC83D',
+  mustardSoft: '#3A3014',
+  onMustard: '#FFE7A3',
+
+  success: '#3DDC97',
+  successSoft: '#12352A',
+  danger: '#FFB4AB',
+  dangerSoft: '#3F1512',
+  white: '#FFFFFF',
+  inverse: '#F3F7F6',
+  onInverse: '#101616',
+  brand: '#0E0E0E',
+  onBrand: '#FFFFFF',
+  overlay: 'rgba(0, 0, 0, 0.62)',
+};
+
+export type AppColors = { [K in keyof typeof lightColors]: string };
+export const colors: AppColors = lightColors;
+export const palettes = { light: lightColors, dark: darkColors } as const;
 
 export const spacing = {
   xs: 4,

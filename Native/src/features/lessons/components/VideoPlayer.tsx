@@ -1,9 +1,10 @@
-import React from 'react';
+import { useTheme } from '@/state/usePrefsStore';
+import React, { useMemo } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { WebView } from 'react-native-webview';
 import { Badge } from '@/shared/components/Primitives';
-import { colors, radius, spacing, typography } from '@/shared/theme/tokens';
+import { type AppColors, colors, radius, spacing, typography } from '@/shared/theme/tokens';
 
 // YouTube exige un Referer https://<id de la app>. Sin él el reproductor responde error 153.
 const APP_ORIGIN = 'https://marketing.cluster.academia';
@@ -37,6 +38,7 @@ export function VideoPlayer({
   videoType = 'none',
   tall = false,
 }: VideoPlayerProps) {
+  const { colors, styles } = useStyles();
   const height = tall ? 400 : 240;
 
   if (videoUrl) {
@@ -99,23 +101,24 @@ export function VideoPlayer({
     <View style={[styles.fallbackFrame, { height }]}>
       <Badge label={sectionTitle} tone="dark" />
       <View style={styles.playBtn}>
-        <Ionicons name="play" size={28} color={colors.white} />
+        <Ionicons name="play" size={28} color={colors.onBrand} />
       </View>
       <Text style={styles.caption}>{durationLabel || 'Clase práctica'}</Text>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+function buildStyles(colors: AppColors) {
+  return StyleSheet.create({
   playerWrap: {
     width: '100%',
-    backgroundColor: colors.ink,
+    backgroundColor: colors.brand,
     overflow: 'hidden',
     borderRadius: radius.banner,
   },
   webview: {
     flex: 1,
-    backgroundColor: colors.ink,
+    backgroundColor: colors.brand,
   },
   fallbackFrame: {
     width: '100%',
@@ -129,7 +132,7 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: radius.pill,
-    backgroundColor: colors.ink,
+    backgroundColor: colors.brand,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -138,3 +141,10 @@ const styles = StyleSheet.create({
     color: colors.onSky,
   },
 });
+}
+
+
+function useStyles() {
+  const { colors } = useTheme();
+  return { colors, styles: useMemo(() => buildStyles(colors), [colors]) };
+}

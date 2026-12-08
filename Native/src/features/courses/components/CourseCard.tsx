@@ -1,10 +1,11 @@
-import React from 'react';
+import { useI18n, useTheme } from '@/state/usePrefsStore';
+import React, { useMemo } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { CourseArtwork } from '@/core/models/CourseArtwork';
 import type { CourseModel } from '@/core/models/CourseModel';
 import { Badge, ProgressBar } from '@/shared/components/Primitives';
-import { colors, radius, shadow, spacing, typography } from '@/shared/theme/tokens';
+import { type AppColors, colors, radius, shadow, spacing, typography } from '@/shared/theme/tokens';
 
 interface CourseCardProps {
   course: CourseModel;
@@ -13,6 +14,8 @@ interface CourseCardProps {
 }
 
 export function CourseCard({ course, onPress, showProgress = false }: CourseCardProps) {
+  const { colors, styles } = useStyles();
+  const { t } = useI18n();
   return (
     <Pressable
       onPress={onPress}
@@ -30,7 +33,7 @@ export function CourseCard({ course, onPress, showProgress = false }: CourseCard
           <View style={styles.topicPill}>
             <Text style={styles.topicPillText}>{course.data.topicLabel}</Text>
           </View>
-          {course.isCompleted ? <Badge label="Completado" tone="mustard" /> : null}
+          {course.isCompleted ? <Badge label={t('card.completed')} tone="mustard" /> : null}
         </View>
       </View>
 
@@ -44,7 +47,7 @@ export function CourseCard({ course, onPress, showProgress = false }: CourseCard
             </View>
           ) : (
             <Text style={styles.lessonMeta}>
-              {course.data.lessonCount} clases{course.durationLabel ? ` · ${course.durationLabel}` : ''}
+              {course.data.lessonCount} {t('card.lessons')}{course.durationLabel ? ` · ${course.durationLabel}` : ''}
             </Text>
           )}
         </View>
@@ -60,7 +63,7 @@ export function CourseCard({ course, onPress, showProgress = false }: CourseCard
           <View style={styles.progressWrap}>
             <View style={styles.progressLabels}>
               <Text style={styles.progressText}>
-                {course.data.completedLessons} de {course.data.lessonCount} clases
+                {course.data.completedLessons} {t('card.of')} {course.data.lessonCount} {t('card.lessons')}
               </Text>
               <Text style={styles.progressPct}>{course.progressPercent}%</Text>
             </View>
@@ -79,7 +82,8 @@ export function CourseCard({ course, onPress, showProgress = false }: CourseCard
   );
 }
 
-const styles = StyleSheet.create({
+function buildStyles(colors: AppColors) {
+  return StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
     borderWidth: 1,
@@ -198,3 +202,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
 });
+}
+
+
+function useStyles() {
+  const { colors } = useTheme();
+  return { colors, styles: useMemo(() => buildStyles(colors), [colors]) };
+}

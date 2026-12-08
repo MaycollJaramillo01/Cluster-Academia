@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import { useTheme } from '@/state/usePrefsStore';
+import React, { useState, useMemo } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { useApplicationMutation } from '@/features/content/hooks/useContent';
 import { Button, Card, Screen, SectionHeader } from '@/shared/components/Primitives';
-import { colors, radius, spacing, typography } from '@/shared/theme/tokens';
+import { type AppColors, colors, radius, spacing, typography } from '@/shared/theme/tokens';
 
 const SECTIONS: { title: string; detail: string; fields: { name: string; label: string; long?: boolean }[] }[] = [
   {
@@ -71,6 +72,7 @@ const SECTIONS: { title: string; detail: string; fields: { name: string; label: 
 ];
 
 export default function FichaScreen() {
+  const { colors, styles } = useStyles();
   const apply = useApplicationMutation();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -141,6 +143,7 @@ function Field({
   onChange: (value: string) => void;
   long?: boolean;
 }) {
+  const { colors, styles } = useStyles();
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
@@ -156,7 +159,8 @@ function Field({
   );
 }
 
-const styles = StyleSheet.create({
+function buildStyles(colors: AppColors) {
+  return StyleSheet.create({
   stack: { gap: spacing.lg },
   card: { gap: spacing.md },
   title: { ...typography.h3, color: colors.ink },
@@ -174,3 +178,10 @@ const styles = StyleSheet.create({
   },
   long: { minHeight: 96, textAlignVertical: 'top' },
 });
+}
+
+
+function useStyles() {
+  const { colors } = useTheme();
+  return { colors, styles: useMemo(() => buildStyles(colors), [colors]) };
+}

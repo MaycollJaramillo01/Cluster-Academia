@@ -1,12 +1,14 @@
-import React from 'react';
+import { useTheme } from '@/state/usePrefsStore';
+import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useChallengesQuery, useClaimChallengeMutation } from '@/features/content/hooks/useContent';
 import { ErrorBoundary, ErrorFallback } from '@/shared/components/ErrorBoundary';
 import { CourseListSkeleton } from '@/shared/components/Skeleton';
 import { Badge, Button, Card, EmptyState, ProgressBar, Screen, SectionHeader } from '@/shared/components/Primitives';
-import { colors, spacing, typography } from '@/shared/theme/tokens';
+import { type AppColors, colors, spacing, typography } from '@/shared/theme/tokens';
 
 export default function ChallengesScreen() {
+  const { colors, styles } = useStyles();
   const { data: challenges, isLoading, isError, refetch } = useChallengesQuery();
   const claim = useClaimChallengeMutation();
 
@@ -60,7 +62,8 @@ export default function ChallengesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function buildStyles(colors: AppColors) {
+  return StyleSheet.create({
   list: { gap: spacing.md },
   card: { gap: spacing.sm },
   top: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
@@ -68,3 +71,10 @@ const styles = StyleSheet.create({
   desc: { ...typography.bodySm, color: colors.muted },
   meta: { ...typography.bodySm, color: colors.primary, fontWeight: '600' },
 });
+}
+
+
+function useStyles() {
+  const { colors } = useTheme();
+  return { colors, styles: useMemo(() => buildStyles(colors), [colors]) };
+}

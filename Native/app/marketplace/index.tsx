@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { useTheme } from '@/state/usePrefsStore';
+import React, { useState, useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { type Href, useRouter } from 'expo-router';
 import { MoneyFormatter } from '@/core/models/MoneyFormatter';
@@ -10,11 +11,12 @@ import { Badge, Button, Card, EmptyState, ResponsiveGrid, Screen, SectionHeader 
 import { openDownload } from '@/shared/openDownload';
 import { useAuthStore } from '@/state/useAuthStore';
 import { useUiStore } from '@/state/useUiStore';
-import { colors, spacing, typography } from '@/shared/theme/tokens';
+import { type AppColors, colors, spacing, typography } from '@/shared/theme/tokens';
 
 const money = new MoneyFormatter('HNL');
 
 export default function MarketplaceScreen() {
+  const { colors, styles } = useStyles();
   const router = useRouter();
   const token = useAuthStore((state) => state.token);
   const { data: products, isLoading, isError, refetch } = useProductsQuery();
@@ -98,7 +100,8 @@ export default function MarketplaceScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function buildStyles(colors: AppColors) {
+  return StyleSheet.create({
   card: { flex: 1, gap: spacing.md, justifyContent: 'space-between' },
   title: { ...typography.h3, color: colors.ink },
   desc: { ...typography.bodySm, color: colors.muted, flex: 1 },
@@ -115,3 +118,10 @@ const styles = StyleSheet.create({
   price: { ...typography.price, color: colors.ink },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
 });
+}
+
+
+function useStyles() {
+  const { colors } = useTheme();
+  return { colors, styles: useMemo(() => buildStyles(colors), [colors]) };
+}

@@ -1,4 +1,5 @@
-import React from 'react';
+import { useI18n, useTheme } from '@/state/usePrefsStore';
+import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -21,9 +22,11 @@ import { Badge, Button, Card, EmptyState, ProgressBar, Screen } from '@/shared/c
 import { useResponsive } from '@/shared/hooks/useResponsive';
 import { useAuthStore } from '@/state/useAuthStore';
 import { services } from '@/core/services/ServiceRegistry';
-import { colors, radius, spacing, typography } from '@/shared/theme/tokens';
+import { type AppColors, colors, radius, spacing, typography } from '@/shared/theme/tokens';
 
 export default function LessonScreen() {
+  const { colors, styles } = useStyles();
+  const { t } = useI18n();
   const { slug, lesson: lessonSlug } = useLocalSearchParams<{ slug: string; lesson: string }>();
   const router = useRouter();
   const { isDesktop } = useResponsive();
@@ -42,25 +45,25 @@ export default function LessonScreen() {
 
   return (
     <Screen>
-      <ErrorBoundary fallbackTitle="Error al cargar la clase" resetKey={`${slug}:${lessonSlug}`}>
+      <ErrorBoundary fallbackTitle={t('error.lesson')} resetKey={`${slug}:${lessonSlug}`}>
         {isLoading ? (
           <CourseDetailSkeleton />
         ) : isError || !data ? (
-          <ErrorFallback title="No pudimos abrir esta clase" onRetry={() => refetch()} />
+          <ErrorFallback title={t('error.lessonLoad')} onRetry={() => refetch()} />
         ) : !token && services.api.isConfigured && !data.lesson.data.previewPublic ? (
           <EmptyState
             icon="lock-closed-outline"
-            title="Inicia sesión para empezar"
-            description="Esta clase se abre con tu cuenta, para guardar el avance."
-            actionLabel="Iniciar sesión"
+            title={t('lesson.loginTitle')}
+            description={t('lesson.loginBody')}
+            actionLabel={t('lesson.login')}
             onAction={() => router.push('/auth/login')}
           />
         ) : isLocked ? (
           <EmptyState
             icon="lock-closed-outline"
-            title="Esta clase está bloqueada"
-            description="Inscríbete al curso o completa las clases anteriores para desbloquear este contenido."
-            actionLabel="Volver a la ficha del curso"
+            title={t('lesson.lockedTitle')}
+            description={t('lesson.lockedBody')}
+            actionLabel={t('lesson.back')}
             onAction={() => router.replace(`/course/${data.course.slug}`)}
           />
         ) : (
@@ -69,7 +72,7 @@ export default function LessonScreen() {
               <Card style={styles.progressBarCard}>
                 <View style={styles.progressTop}>
                   <Text style={styles.courseLabel}>{data.course.title}</Text>
-                  <Badge label={`${data.course.progressPercent}% completado`} tone="teal" />
+                  <Badge label={`${data.course.progressPercent}% ${t('lesson.progress')}`} tone="teal" />
                 </View>
                 <ProgressBar percent={data.course.progressPercent} />
               </Card>
@@ -88,14 +91,14 @@ export default function LessonScreen() {
               <Card style={styles.contentCard}>
                 <View style={styles.lessonHeader}>
                   <Text style={styles.lessonTitle}>{data.lesson.data.title}</Text>
-                  {data.lesson.data.completed ? <Badge label="Completada" tone="mustard" /> : null}
+                  {data.lesson.data.completed ? <Badge label={t('lesson.completed')} tone="mustard" /> : null}
                 </View>
 
                 <Text style={styles.lessonBody}>{readable(data.lesson.data.content)}</Text>
 
                 {data.lesson.data.resources.length ? (
                   <View style={styles.resources}>
-                    <Text style={styles.subTitle}>Materiales y descargas</Text>
+                    <Text style={styles.subTitle}>{t('lesson.materials')}</Text>
                     {data.lesson.data.resources.map((res) => {
                       const path = res.downloadPath || res.url;
                       return (
@@ -119,7 +122,7 @@ export default function LessonScreen() {
                 <View style={styles.actions}>
                   {!data.lesson.data.completed && !data.lesson.data.mission ? (
                     <Button
-                      label="Marcar clase completada"
+                      label={t('lesson.markDone')}
                       variant="primary"
                       icon="checkmark"
                       loading={completeMutation.isPending}
@@ -128,14 +131,14 @@ export default function LessonScreen() {
                   ) : null}
                   {nextLesson && !nextLesson.locked ? (
                     <Button
-                      label={`Siguiente: ${nextLesson.title}`}
+                      label={`${t('lesson.next')}: ${nextLesson.title}`}
                       variant="dark"
                       icon="arrow-forward"
                       onPress={() => router.replace(`/course/${data.course.slug}/${nextLesson.slug}`)}
                     />
                   ) : (
                     <Button
-                      label="Volver al temario"
+                      label={t('lesson.syllabusBack')}
                       variant="secondary"
                       icon="list-outline"
                       onPress={() => router.replace(`/course/${data.course.slug}`)}
@@ -185,7 +188,7 @@ export default function LessonScreen() {
 
             {lessonsList.length ? (
               <Card style={[styles.syllabusSidebar, isDesktop && styles.syllabusSidebarDesktop]}>
-                <Text style={styles.subTitle}>Contenido del curso</Text>
+                <Text style={styles.subTitle}>{t('lesson.contents')}</Text>
                 {lessonsList.map((item, idx) => {
                   const active = item.slug === data.lesson.data.slug;
                   return (
@@ -213,7 +216,7 @@ export default function LessonScreen() {
                           {item.title}
                         </Text>
                         <Text style={styles.syllabusSub}>
-                          {item.durationMin} min{item.locked ? ' · Bloqueada' : ''}
+                          {item.durationMin} {t('lesson.min')}{item.locked ? ` · ${t('lesson.locked')}` : ''}
                         </Text>
                       </View>
                     </Pressable>
@@ -238,7 +241,8 @@ function readable(html: string) {
     .trim();
 }
 
-const styles = StyleSheet.create({
+function buildStyles(colors: AppColors) {
+  return StyleSheet.create({
   layout: {
     gap: spacing.xl,
   },
@@ -335,7 +339,7 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: radius.pill,
-    backgroundColor: colors.ink,
+    backgroundColor: colors.brand,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -398,3 +402,10 @@ const styles = StyleSheet.create({
     paddingTop: spacing.md,
   },
 });
+}
+
+
+function useStyles() {
+  const { colors } = useTheme();
+  return { colors, styles: useMemo(() => buildStyles(colors), [colors]) };
+}

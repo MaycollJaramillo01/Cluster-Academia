@@ -8,69 +8,74 @@ import { ErrorBoundary } from '@/shared/components/ErrorBoundary';
 import { ToastHost } from '@/shared/components/Primitives';
 import { DesktopHeader } from '@/shared/components/WebShell';
 import { useResponsive } from '@/shared/hooks/useResponsive';
-import { colors } from '@/shared/theme/tokens';
+import { AppearanceControls } from '@/shared/components/AppearanceControls';
+import { useI18n, useTheme } from '@/state/usePrefsStore';
 import { useUiStore } from '@/state/useUiStore';
 
 function PaymentReturn() {
   const pushToast = useUiStore((state) => state.pushToast);
+  const { t } = useI18n();
   useEffect(() => {
     const handle = (url: string) => {
       const pago = Linking.parse(url).queryParams?.pago;
       const value = Array.isArray(pago) ? pago[0] : pago;
-      if (value === 'ok') pushToast('Pago confirmado.');
-      if (value === 'error') pushToast('El pago no se completó.', 'danger');
+      if (value === 'ok') pushToast(t('toast.payOk'));
+      if (value === 'error') pushToast(t('toast.payError'), 'danger');
     };
     void Linking.getInitialURL().then((url) => {
       if (url) handle(url);
     });
     const subscription = Linking.addEventListener('url', ({ url }) => handle(url));
     return () => subscription.remove();
-  }, [pushToast]);
+  }, [pushToast, t]);
   return null;
 }
 
 export default function RootLayout() {
   const { isMobile } = useResponsive();
+  const { colors, mode } = useTheme();
+  const { t } = useI18n();
 
   return (
     <SafeAreaProvider>
       <QueryProvider>
-        <ErrorBoundary fallbackTitle="Ocurrió un error en Cluster Academia">
-          <StatusBar style="dark" />
+        <ErrorBoundary fallbackTitle={t('error.app')}>
+          <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
           <Stack
             screenOptions={{
               header: isMobile ? undefined : () => <DesktopHeader />,
+              headerRight: isMobile ? () => <AppearanceControls compact /> : undefined,
               headerStyle: { backgroundColor: colors.surface },
               headerTintColor: colors.ink,
-              headerTitleStyle: { fontWeight: '600' },
+              headerTitleStyle: { fontWeight: '600', color: colors.ink },
               headerShadowVisible: false,
-              headerBackTitle: 'Atrás',
+              headerBackTitle: t('screen.back'),
               contentStyle: { backgroundColor: colors.bg },
             }}
           >
-            <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Inicio' }} />
-            <Stack.Screen name="auth/login" options={{ title: 'Acceder a Cluster Academia' }} />
-            <Stack.Screen name="auth/confirm" options={{ title: 'Confirmando acceso' }} />
-            <Stack.Screen name="course/[slug]/index" options={{ title: 'Ficha del curso' }} />
-            <Stack.Screen name="course/[slug]/[lesson]" options={{ title: 'Aula virtual' }} />
-            <Stack.Screen name="subscriptions" options={{ title: 'Membresías' }} />
-            <Stack.Screen name="receipts/index" options={{ title: 'Mis recibos' }} />
-            <Stack.Screen name="receipts/[id]" options={{ title: 'Recibo de pago' }} />
-            <Stack.Screen name="blog/index" options={{ title: 'Blog' }} />
-            <Stack.Screen name="blog/[slug]" options={{ title: 'Nota del blog' }} />
-            <Stack.Screen name="challenges" options={{ title: 'Retos' }} />
-            <Stack.Screen name="marketplace/index" options={{ title: 'Recursos digitales' }} />
-            <Stack.Screen name="marketplace/[id]" options={{ title: 'Recurso digital' }} />
-            <Stack.Screen name="transfer/[reference]" options={{ title: 'Transferencia bancaria' }} />
-            <Stack.Screen name="certificate/[id]" options={{ title: 'Constancia oficial' }} />
-            <Stack.Screen name="certificate/verify/[code]" options={{ title: 'Verificar constancia' }} />
-            <Stack.Screen name="verificar" options={{ title: 'Verificar constancia' }} />
-            <Stack.Screen name="apoyar" options={{ title: 'Apoyar la academia' }} />
-            <Stack.Screen name="ficha" options={{ title: 'Ficha de asociado' }} />
-            <Stack.Screen name="teacher/index" options={{ title: 'Panel de maestros' }} />
-            <Stack.Screen name="teacher/course/[id]" options={{ title: 'Editor del curso' }} />
-            <Stack.Screen name="teacher/course/[id]/lesson/[lessonId]" options={{ title: 'Editar clase' }} />
-            <Stack.Screen name="manage/index" options={{ title: 'Gestión' }} />
+            <Stack.Screen name="(tabs)" options={{ headerShown: false, title: t('nav.home') }} />
+            <Stack.Screen name="auth/login" options={{ title: t('screen.login') }} />
+            <Stack.Screen name="auth/confirm" options={{ title: t('screen.confirm') }} />
+            <Stack.Screen name="course/[slug]/index" options={{ title: t('screen.course') }} />
+            <Stack.Screen name="course/[slug]/[lesson]" options={{ title: t('screen.lesson') }} />
+            <Stack.Screen name="subscriptions" options={{ title: t('screen.plans') }} />
+            <Stack.Screen name="receipts/index" options={{ title: t('screen.receipts') }} />
+            <Stack.Screen name="receipts/[id]" options={{ title: t('screen.receipt') }} />
+            <Stack.Screen name="blog/index" options={{ title: t('screen.blog') }} />
+            <Stack.Screen name="blog/[slug]" options={{ title: t('screen.post') }} />
+            <Stack.Screen name="challenges" options={{ title: t('screen.challenges') }} />
+            <Stack.Screen name="marketplace/index" options={{ title: t('screen.marketplace') }} />
+            <Stack.Screen name="marketplace/[id]" options={{ title: t('screen.product') }} />
+            <Stack.Screen name="transfer/[reference]" options={{ title: t('screen.transfer') }} />
+            <Stack.Screen name="certificate/[id]" options={{ title: t('screen.certificate') }} />
+            <Stack.Screen name="certificate/verify/[code]" options={{ title: t('screen.verify') }} />
+            <Stack.Screen name="verificar" options={{ title: t('screen.verify') }} />
+            <Stack.Screen name="apoyar" options={{ title: t('screen.support') }} />
+            <Stack.Screen name="ficha" options={{ title: t('screen.application') }} />
+            <Stack.Screen name="teacher/index" options={{ title: t('screen.teachers') }} />
+            <Stack.Screen name="teacher/course/[id]" options={{ title: t('screen.editor') }} />
+            <Stack.Screen name="teacher/course/[id]/lesson/[lessonId]" options={{ title: t('screen.editLesson') }} />
+            <Stack.Screen name="manage/index" options={{ title: t('screen.manage') }} />
             <Stack.Screen name="manage/course/[id]" options={{ title: 'Operar curso' }} />
             <Stack.Screen name="manage/people" options={{ title: 'Personas' }} />
             <Stack.Screen name="manage/blog" options={{ title: 'Blog' }} />

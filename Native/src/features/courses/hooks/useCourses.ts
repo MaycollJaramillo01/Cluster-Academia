@@ -1,11 +1,47 @@
 import { Linking } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { CourseModel, LessonModel, type LessonDTO } from '@/core/models/CourseModel';
 import { QueryKeys } from '@/core/query/QueryKeys';
 import type { CourseFilterParams } from '@/core/services/AcademiaServices';
 import { services } from '@/core/services/ServiceRegistry';
 import { useAuthStore } from '@/state/useAuthStore';
 import { useUiStore } from '@/state/useUiStore';
+
+function passedLessons(lessons: LessonDTO[] | undefined, lessonSlug: string): LessonDTO[] | undefined {
+  if (!lessons) return lessons;
+  return lessons.map((item, index, all) => {
+    if (item.slug === lessonSlug) return { ...item, completed: true };
+    if (all[index - 1]?.slug === lessonSlug) return { ...item, locked: false };
+    return item;
+  });
+}
+
+function showLessonPassed(queryClient: QueryClient, courseSlug: string, lessonSlug: string) {
+  queryClient.setQueryData(
+    QueryKeys.courses.lesson(courseSlug, lessonSlug),
+    (current: { course: CourseModel; lesson: LessonModel; note: string; noteVersion: string; questions: unknown[] } | null | undefined) => {
+      if (!current) return current;
+      const lessons = passedLessons(current.course.data.lessons, lessonSlug);
+      const course = new CourseModel({
+        ...current.course.data,
+        lessons,
+        completedLessons: (lessons || []).filter((item) => item.completed).length,
+      });
+      const lessonDto = lessons?.find((item) => item.slug === lessonSlug) ?? { ...current.lesson.data, completed: true };
+      return { ...current, course, lesson: new LessonModel(lessonDto) };
+    },
+  );
+  queryClient.setQueryData(QueryKeys.courses.detail(courseSlug), (current: CourseModel | null | undefined) => {
+    if (!current?.data.lessons) return current;
+    const lessons = passedLessons(current.data.lessons, lessonSlug);
+    return new CourseModel({
+      ...current.data,
+      lessons,
+      completedLessons: (lessons || []).filter((item) => item.completed).length,
+    });
+  });
+}
 
 export function useCoursesQuery(filters: CourseFilterParams = {}) {
   return useQuery({
@@ -74,6 +110,7 @@ export function useCompleteLessonMutation(courseSlug: string, lessonSlug: string
   return useMutation({
     mutationFn: (lessonId: string) => services.courses.completeLesson(courseSlug, lessonId),
     onSuccess: () => {
+      showLessonPassed(queryClient, courseSlug, lessonSlug);
       queryClient.invalidateQueries({ queryKey: QueryKeys.courses.detail(courseSlug) });
       queryClient.invalidateQueries({ queryKey: QueryKeys.courses.lesson(courseSlug, lessonSlug) });
       queryClient.invalidateQueries({ queryKey: QueryKeys.courses.mine() });
@@ -113,6 +150,7 @@ export function useSubmitMissionMutation(courseSlug: string, lessonSlug: string)
       services.courses.submitMission(lessonId, answers),
     onSuccess: (res) => {
       if (res.passed) {
+        showLessonPassed(queryClient, courseSlug, lessonSlug);
         queryClient.invalidateQueries({ queryKey: QueryKeys.courses.detail(courseSlug) });
         queryClient.invalidateQueries({ queryKey: QueryKeys.courses.lesson(courseSlug, lessonSlug) });
         queryClient.invalidateQueries({ queryKey: QueryKeys.courses.mine() });

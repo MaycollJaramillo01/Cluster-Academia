@@ -1,3 +1,4 @@
+import { after } from 'next/server';
 import { put } from '@vercel/blob';
 import { crm } from '@/lib/crm/db';
 import { getCourse, listCourseReviewRequests } from '@/lib/crm/lms';
@@ -24,14 +25,24 @@ export class OpsError extends Error {
 
 type Actor = { personId: string; email: string; role: StaffRole; teacherId: string | null };
 
+function scheduleAnnouncement(title: string, slug: string) {
+  const send = () => announcePost(title, slug).catch((error) => console.error('[academia] aviso del blog:', error));
+  try {
+    after(send);
+  } catch {
+    void send();
+  }
+}
+
 async function announcePost(title: string, slug: string) {
   const sql = await crm();
   const rows = await sql`SELECT email FROM valux_newsletter WHERE unsubscribed_at IS NULL`;
   const base = (process.env.ACADEMIA_BASE_URL || '').replace(/\/$/, '');
   const link = base ? `${base}/academia/blog/${slug}` : `/academia/blog/${slug}`;
   for (const row of rows) {
-    const email = String((row as { email?: string }).email || '');
-    if (email.includes('@')) await sendAcademiaMail(email, `Nueva nota: ${title}`, `Publicamos una nota en la academia:\n\n${title}\n${link}\n`);
+    const email = String((row as { email?: string }).email || '').trim().toLowerCase();
+    if (!email.includes('@')) continue;
+    await sendAcademiaMail(email, `Nueva nota: ${title}`, `Publicamos una nota en la academia:\n\n${title}\n${link}\n`, `blog:${slug}:${email}`);
   }
 }
 
@@ -681,7 +692,7 @@ export async function saveManagedPost(personId: string, input: { id?: string; ti
     `;
     if (!rows.length || !before) throw new OpsError('No encontramos esa nota.', 404);
     if (status === 'publicado' && String((before as { status?: string }).status) !== 'publicado') {
-      await announcePost(title, String((before as { slug?: string }).slug || ''));
+      scheduleAnnouncement(title, String((before as { slug?: string }).slug || ''));
     }
     return { ok: true, id: input.id };
   }
@@ -697,7 +708,7 @@ export async function saveManagedPost(personId: string, input: { id?: string; ti
     VALUES (${id}, ${slug}, ${who.personId}, ${title}, ${input.excerpt || ''}, ${input.body || ''}, ${status},
       CASE WHEN ${status} = 'publicado' THEN now() ELSE NULL END)
   `;
-  if (status === 'publicado') await announcePost(title, slug);
+  if (status === 'publicado') scheduleAnnouncement(title, slug);
   return { ok: true, id };
 }
 

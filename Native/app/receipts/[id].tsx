@@ -1,4 +1,5 @@
-import React from 'react';
+import { useTheme } from '@/state/usePrefsStore';
+import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { MoneyFormatter } from '@/core/models/MoneyFormatter';
@@ -7,11 +8,12 @@ import { ErrorBoundary, ErrorFallback } from '@/shared/components/ErrorBoundary'
 import { CourseListSkeleton } from '@/shared/components/Skeleton';
 import { Badge, Button, Card, EmptyState, Screen, SectionHeader } from '@/shared/components/Primitives';
 import { useAuthStore } from '@/state/useAuthStore';
-import { colors, spacing, typography } from '@/shared/theme/tokens';
+import { type AppColors, colors, spacing, typography } from '@/shared/theme/tokens';
 
 const money = new MoneyFormatter('HNL');
 
 export default function ReceiptDetailScreen() {
+  const { colors, styles } = useStyles();
   const router = useRouter();
   const token = useAuthStore((state) => state.token);
   const params = useLocalSearchParams<{ id: string }>();
@@ -80,7 +82,8 @@ export default function ReceiptDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function buildStyles(colors: AppColors) {
+  return StyleSheet.create({
   card: { gap: spacing.md },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: spacing.md },
   grow: { flex: 1, gap: 4 },
@@ -95,3 +98,10 @@ const styles = StyleSheet.create({
   struck: { textDecorationLine: 'line-through', color: colors.muted },
   notice: { ...typography.bodySm, color: colors.ink, backgroundColor: colors.mustardSoft, padding: spacing.md, borderRadius: 12 },
 });
+}
+
+
+function useStyles() {
+  const { colors } = useTheme();
+  return { colors, styles: useMemo(() => buildStyles(colors), [colors]) };
+}

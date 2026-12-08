@@ -1,7 +1,8 @@
-import React, { Component, type ErrorInfo, type ReactNode } from 'react';
+import { useTheme } from '@/state/usePrefsStore';
+import React, { Component, type ErrorInfo, type ReactNode, useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, radius, spacing, typography } from '../theme/tokens';
+import { type AppColors, colors, radius, spacing, typography } from '../theme/tokens';
 
 export interface ErrorFallbackProps {
   title?: string;
@@ -14,6 +15,7 @@ export function ErrorFallback({
   message = 'No pudimos cargar esta sección. Intenta nuevamente en unos segundos.',
   onRetry,
 }: ErrorFallbackProps) {
+  const { colors, styles } = useStyles();
   return (
     <View style={styles.card} accessibilityRole="alert">
       <View style={styles.iconWrap}>
@@ -27,7 +29,7 @@ export function ErrorFallback({
           style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}
           accessibilityRole="button"
         >
-          <Ionicons name="refresh" size={16} color={colors.white} />
+          <Ionicons name="refresh" size={16} color={colors.onInverse} />
           <Text style={styles.buttonText}>Reintentar</Text>
         </Pressable>
       ) : null}
@@ -83,7 +85,8 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   }
 }
 
-const styles = StyleSheet.create({
+function buildStyles(colors: AppColors) {
+  return StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
     borderColor: colors.border,
@@ -113,7 +116,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    backgroundColor: colors.ink,
+    backgroundColor: colors.inverse,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
     borderRadius: radius.pill,
@@ -123,6 +126,13 @@ const styles = StyleSheet.create({
   },
   buttonText: {
     ...typography.label,
-    color: colors.white,
+    color: colors.onInverse,
   },
 });
+}
+
+
+function useStyles() {
+  const { colors } = useTheme();
+  return { colors, styles: useMemo(() => buildStyles(colors), [colors]) };
+}

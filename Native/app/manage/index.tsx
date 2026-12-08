@@ -1,11 +1,12 @@
-import React, { useState } from 'react';
+import { useTheme } from '@/state/usePrefsStore';
+import React, { useState, useMemo } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { type Href, useRouter } from 'expo-router';
 import { RolePolicy } from '@/core/models/RolePolicy';
 import { useManageHomeQuery, useReviewDecisionMutation } from '@/features/manage/useManage';
 import { Button, Card, EmptyState, Screen, SectionHeader } from '@/shared/components/Primitives';
 import { useAuthStore } from '@/state/useAuthStore';
-import { colors, radius, spacing, typography } from '@/shared/theme/tokens';
+import { type AppColors, colors, radius, spacing, typography } from '@/shared/theme/tokens';
 
 const LINKS: { href: Href; label: string; area: 'content' | 'finance' }[] = [
   { href: '/manage/people', label: 'Personas', area: 'content' },
@@ -24,6 +25,7 @@ const LINKS: { href: Href; label: string; area: 'content' | 'finance' }[] = [
 ];
 
 export default function ManageHomeScreen() {
+  const { colors, styles } = useStyles();
   const router = useRouter();
   const person = useAuthStore((state) => state.person);
   const home = useManageHomeQuery();
@@ -79,7 +81,8 @@ export default function ManageHomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function buildStyles(colors: AppColors) {
+  return StyleSheet.create({
   links: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   block: { gap: spacing.lg, marginTop: spacing.xl },
   row: { gap: spacing.sm, paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: colors.border },
@@ -89,3 +92,10 @@ const styles = StyleSheet.create({
   input: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.sm, padding: spacing.md, color: colors.ink },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
 });
+}
+
+
+function useStyles() {
+  const { colors } = useTheme();
+  return { colors, styles: useMemo(() => buildStyles(colors), [colors]) };
+}

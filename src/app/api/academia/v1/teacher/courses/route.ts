@@ -18,7 +18,7 @@ export async function POST(request: Request) {
   if (!person?.is_active) return jsonResponse(request, { error: 'Cuenta inactiva.' }, 403);
 
   const role = await staffRole(person.email);
-  if (role !== 'profesor' && role !== 'superadmin') {
+  if (role !== 'profesor' && role !== 'contenido' && role !== 'superadmin') {
     return jsonResponse(request, { error: 'Solo maestros autorizados pueden crear cursos.' }, 403);
   }
 
@@ -40,9 +40,10 @@ export async function POST(request: Request) {
   const slug = `${baseSlug}-${Math.random().toString(36).slice(2, 6)}`;
   const id = crypto.randomUUID();
 
+  const teacherId = role === 'profesor' ? person.id : null;
   await sql`
     INSERT INTO lms_courses (id, slug, title, description, price_cents, published, teacher_id)
-    VALUES (${id}, ${slug}, ${title}, ${description}, ${priceCents}, false, ${person.id})
+    VALUES (${id}, ${slug}, ${title}, ${description}, ${priceCents}, false, ${teacherId})
   `;
 
   return jsonResponse(request, { id, slug, title, priceCents, published: false }, 201);

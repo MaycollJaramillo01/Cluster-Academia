@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { useI18n, useTheme } from '@/state/usePrefsStore';
+import React, { useState, useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -22,9 +23,11 @@ import {
   SectionHeader,
 } from '@/shared/components/Primitives';
 import { useAuthStore } from '@/state/useAuthStore';
-import { colors, radius, spacing, typography } from '@/shared/theme/tokens';
+import { type AppColors, colors, radius, spacing, typography } from '@/shared/theme/tokens';
 
 export default function MyCoursesScreen() {
+  const { colors, styles } = useStyles();
+  const { t } = useI18n();
   const router = useRouter();
   const { token, person } = useAuthStore();
   const { data: profile } = useProfileQuery();
@@ -39,32 +42,32 @@ export default function MyCoursesScreen() {
 
   return (
     <Screen>
-      <ErrorBoundary fallbackTitle="Error al cargar tus cursos">
+      <ErrorBoundary fallbackTitle={t('mine.error')}>
         <SectionHeader
-          eyebrow="Tu aprendizaje"
-          title="Mis cursos"
-          subtitle="Retoma tus clases donde las dejaste y descarga tus constancias verificables."
-          action={!isLoggedOut ? <Badge label={`Nivel ${level} · ${xp} XP`} tone="mustard" /> : undefined}
+          eyebrow={t('mine.eyebrow')}
+          title={t('mine.title')}
+          subtitle={t('mine.subtitle')}
+          action={!isLoggedOut ? <Badge label={`${t('mine.level')} ${level} · ${xp} XP`} tone="mustard" /> : undefined}
         />
 
         {isLoggedOut ? (
           <EmptyState
             icon="person-circle-outline"
-            title="Inicia sesión para ver tus cursos"
-            description="Entra con el mismo correo con el que te inscribiste para retomar tus clases y descargar tus constancias."
-            actionLabel="Iniciar sesión"
+            title={t('mine.loginTitle')}
+            description={t('mine.loginBody')}
+            actionLabel={t('account.login')}
             onAction={() => router.push('/auth/login')}
           />
         ) : isLoading ? (
           <CourseListSkeleton count={2} />
         ) : isError ? (
-          <ErrorFallback title="No pudimos cargar tus cursos" onRetry={() => refetch()} />
+          <ErrorFallback title={t('mine.loadError')} onRetry={() => refetch()} />
         ) : !courses?.length ? (
           <EmptyState
             icon="play-circle-outline"
-            title="Tu biblioteca está vacía"
-            description="Cuando te inscribas en un curso aparecerá aquí con tu avance clase por clase."
-            actionLabel="Explorar catálogo"
+            title={t('mine.emptyTitle')}
+            description={t('mine.emptyBody')}
+            actionLabel={t('mine.explore')}
             onAction={() => router.push('/(tabs)/catalog')}
           />
         ) : (
@@ -82,15 +85,15 @@ export default function MyCoursesScreen() {
 
         <View style={styles.section}>
           <SectionHeader
-            eyebrow="Acreditación oficial con código QR"
-            title="Mis constancias"
-            subtitle="Activa o desactiva el enlace público de verificación cuando lo necesites."
+            eyebrow={t('mine.certsEyebrow')}
+            title={t('mine.certs')}
+            subtitle={t('mine.certsSub')}
           />
           {!certificates?.length ? (
             <EmptyState
               icon="ribbon-outline"
-              title="Todavía no tienes constancias"
-              description="Completa todas las clases de un curso para emitir tu constancia oficial."
+              title={t('mine.noCerts')}
+              description={t('mine.noCertsBody')}
             />
           ) : (
             <View style={styles.certList}>
@@ -102,16 +105,16 @@ export default function MyCoursesScreen() {
                   <View style={styles.certBody}>
                     <Text style={styles.certTitle}>{cert.courseTitle}</Text>
                     <Text style={styles.certMeta}>
-                      Folio {cert.id} · Completado el {cert.completedAt} · {cert.lessonCount} clases
+                      {t('mine.folio')} {cert.id} · {t('mine.completedOn')} {cert.completedAt} · {cert.lessonCount} {t('home.lessons')}
                     </Text>
                     <Badge
-                      label={cert.shared ? 'Verificación QR activa' : 'Constancia privada'}
+                      label={cert.shared ? t('mine.qrOn') : t('mine.private')}
                       tone={cert.shared ? 'teal' : 'neutral'}
                     />
                   </View>
                   <View style={styles.certActions}>
                     <Button
-                      label="Ver diploma"
+                      label={t('mine.diploma')}
                       variant="dark"
                       onPress={() => router.push(`/certificate/${encodeURIComponent(cert.id)}`)}
                     />
@@ -139,7 +142,8 @@ export default function MyCoursesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function buildStyles(colors: AppColors) {
+  return StyleSheet.create({
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -188,3 +192,10 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
 });
+}
+
+
+function useStyles() {
+  const { colors } = useTheme();
+  return { colors, styles: useMemo(() => buildStyles(colors), [colors]) };
+}

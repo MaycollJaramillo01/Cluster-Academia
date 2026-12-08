@@ -1,15 +1,17 @@
-import React, { useState } from 'react';
+import { useTheme } from '@/state/usePrefsStore';
+import React, { useState, useMemo } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { QueryKeys } from '@/core/query/QueryKeys';
 import { services } from '@/core/services/ServiceRegistry';
 import { Button, Card, Screen, SectionHeader } from '@/shared/components/Primitives';
 import { useUiStore } from '@/state/useUiStore';
-import { colors, radius, spacing, typography } from '@/shared/theme/tokens';
+import { type AppColors, colors, radius, spacing, typography } from '@/shared/theme/tokens';
 
 const money = (cents: number) => `L ${(cents / 100).toLocaleString('es-HN', { maximumFractionDigits: 2 })}`;
 
 export default function PayoutsScreen() {
+  const { colors, styles } = useStyles();
   const queryClient = useQueryClient();
   const pushToast = useUiStore((state) => state.pushToast);
   const list = useQuery({ queryKey: QueryKeys.manage.payouts(), queryFn: () => services.manage.payouts() });
@@ -25,6 +27,7 @@ export default function PayoutsScreen() {
   const [commission, setCommission] = useState('');
   const [bank, setBank] = useState('');
   const [batch, setBatch] = useState<Record<string, string>>({});
+  const [confirmPay, setConfirmPay] = useState<string | null>(null);
 
   return (
     <Screen>
@@ -49,7 +52,19 @@ export default function PayoutsScreen() {
           <Text style={styles.muted}>{item.period_ym} · {item.status}{item.paypal_email ? ` · ${item.paypal_email}` : ''}</Text>
           {item.notes ? <Text style={styles.muted}>{item.notes}</Text> : null}
           {item.status === 'pendiente' ? (
-            <Button label={list.data?.paypal ? 'Enviar por PayPal' : 'Marcar transferida'} variant="dark" onPress={() => save.mutate({ action: 'settle', id: item.id })} />
+            confirmPay === item.id ? (
+              <View style={styles.actions}>
+                <Button
+                  label={list.data?.paypal ? 'Confirmar envío de dinero' : 'Confirmar'}
+                  variant="dark"
+                  loading={save.isPending}
+                  onPress={() => { setConfirmPay(null); save.mutate({ action: 'settle', id: item.id }); }}
+                />
+                <Button label="Cancelar" variant="ghost" onPress={() => setConfirmPay(null)} />
+              </View>
+            ) : (
+              <Button label={list.data?.paypal ? 'Enviar por PayPal' : 'Marcar transferida'} variant="dark" onPress={() => setConfirmPay(item.id)} />
+            )
           ) : null}
           {item.status === 'en revisión' ? (
             <View style={styles.actions}>
@@ -74,10 +89,18 @@ export default function PayoutsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function buildStyles(colors: AppColors) {
+  return StyleSheet.create({
   block: { gap: spacing.sm, marginTop: spacing.md },
   name: { ...typography.body, fontWeight: '700', color: colors.ink },
   muted: { ...typography.bodySm, color: colors.muted },
   input: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.sm, padding: spacing.md, color: colors.ink },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' },
 });
+}
+
+
+function useStyles() {
+  const { colors } = useTheme();
+  return { colors, styles: useMemo(() => buildStyles(colors), [colors]) };
+}

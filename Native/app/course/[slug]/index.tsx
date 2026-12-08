@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { useTheme } from '@/state/usePrefsStore';
+import React, { useState, useMemo } from 'react';
 import { Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -23,11 +24,12 @@ import {
 import { useResponsive } from '@/shared/hooks/useResponsive';
 import { useAuthStore } from '@/state/useAuthStore';
 import { services } from '@/core/services/ServiceRegistry';
-import { colors, radius, spacing, typography } from '@/shared/theme/tokens';
+import { type AppColors, colors, radius, spacing, typography } from '@/shared/theme/tokens';
 
 const money = new MoneyFormatter('HNL');
 
 export default function CourseDetailScreen() {
+  const { colors, styles } = useStyles();
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const router = useRouter();
   const { isDesktop } = useResponsive();
@@ -330,7 +332,8 @@ export default function CourseDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function buildStyles(colors: AppColors) {
+  return StyleSheet.create({
   layout: {
     gap: spacing.xl,
   },
@@ -492,3 +495,10 @@ const styles = StyleSheet.create({
     color: colors.ink,
   },
 });
+}
+
+
+function useStyles() {
+  const { colors } = useTheme();
+  return { colors, styles: useMemo(() => buildStyles(colors), [colors]) };
+}

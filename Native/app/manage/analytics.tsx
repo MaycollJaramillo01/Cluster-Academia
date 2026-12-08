@@ -1,15 +1,17 @@
-import React, { useState } from 'react';
+import { useTheme } from '@/state/usePrefsStore';
+import React, { useState, useMemo } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { QueryKeys } from '@/core/query/QueryKeys';
 import { services } from '@/core/services/ServiceRegistry';
 import { Button, Card, Screen, SectionHeader } from '@/shared/components/Primitives';
-import { colors, radius, spacing, typography } from '@/shared/theme/tokens';
+import { type AppColors, colors, radius, spacing, typography } from '@/shared/theme/tokens';
 
 const money = (cents: number) => `L ${(cents / 100).toLocaleString('es-HN', { maximumFractionDigits: 0 })}`;
 const pct = (value: number | null) => (value == null ? '—' : `${Math.round(value * 100)}%`);
 
 export default function AnalyticsScreen() {
+  const { colors, styles } = useStyles();
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [course, setCourse] = useState('');
@@ -51,10 +53,18 @@ export default function AnalyticsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function buildStyles(colors: AppColors) {
+  return StyleSheet.create({
   block: { gap: spacing.sm, marginTop: spacing.md },
   name: { ...typography.body, fontWeight: '700', color: colors.ink },
   muted: { ...typography.bodySm, color: colors.muted },
   input: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.sm, padding: spacing.md, color: colors.ink },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
 });
+}
+
+
+function useStyles() {
+  const { colors } = useTheme();
+  return { colors, styles: useMemo(() => buildStyles(colors), [colors]) };
+}

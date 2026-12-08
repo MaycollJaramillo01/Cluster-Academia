@@ -1,21 +1,29 @@
-import React, { useEffect } from 'react';
-import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useI18n, useTheme } from '@/state/usePrefsStore';
+import React, { useEffect, useState, useMemo } from 'react';
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { type Href, useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { RolePolicy } from '@/core/models/RolePolicy';
-import { useProfileQuery, useUpdateProfileMutation, useUploadPhotoMutation } from '@/features/profile/hooks/useProfile';
-import { ErrorBoundary, ErrorFallback } from '@/shared/components/ErrorBoundary';
-import { ProfileSkeleton } from '@/shared/components/Skeleton';
-import { FormInput, FormSwitch } from '@/shared/components/FormControls';
-import { AccountAvatar } from '@/shared/components/AccountAvatar';
-import { Badge, Button, Card, Screen, SectionHeader } from '@/shared/components/Primitives';
+import { MoneyFormatter } from '@/core/models/MoneyFormatter';
+import { RolePolicy, type AppRole } from '@/core/models/RolePolicy';
+import type { MessageKey } from '@/shared/i18n/messages';
 import { services } from '@/core/services/ServiceRegistry';
+import { useMyCoursesQuery } from '@/features/courses/hooks/useCourses';
+import { useCancelPlanMutation, usePlansQuery, useReceiptsQuery } from '@/features/content/hooks/useContent';
+import { useCertificatesQuery, useProfileQuery, useUpdateProfileMutation, useUploadPhotoMutation } from '@/features/profile/hooks/useProfile';
+import { ErrorBoundary, ErrorFallback } from '@/shared/components/ErrorBoundary';
+import { FormInput, FormSwitch } from '@/shared/components/FormControls';
+import { ProfileSkeleton } from '@/shared/components/Skeleton';
+import { AccountAvatar } from '@/shared/components/AccountAvatar';
+import { AppearanceControls } from '@/shared/components/AppearanceControls';
+import { Badge, Button, Card, EmptyState, ProgressBar, Screen } from '@/shared/components/Primitives';
+import { useResponsive } from '@/shared/hooks/useResponsive';
 import { useAuthStore } from '@/state/useAuthStore';
-import { colors, radius, spacing, typography } from '@/shared/theme/tokens';
+import { useUiStore } from '@/state/useUiStore';
+import { type AppColors, colors, radius, spacing, typography } from '@/shared/theme/tokens';
 
 const profileSchema = z.object({
   name: z.string().trim().min(2, 'Escribe tu nombre completo.'),
@@ -31,17 +39,25 @@ const profileSchema = z.object({
 });
 
 type ProfileFormValues = z.infer<typeof profileSchema>;
+type SectionId = 'perfil' | 'cursos' | 'membresia' | 'pagos' | 'constancias' | 'ajustes';
 
-const QUICK_LINKS: { href: '/blog' | '/challenges' | '/marketplace' | '/subscriptions' | '/receipts' | '/apoyar' | '/ficha' | '/verificar'; icon: keyof typeof Ionicons.glyphMap; label: string; desc: string }[] = [
-  { href: '/blog', icon: 'newspaper-outline', label: 'Blog práctico', desc: 'Guías rápidas de marketing y ventas' },
-  { href: '/challenges', icon: 'trophy-outline', label: 'Retos aplicados', desc: 'Suma XP y reclama bonos activos' },
-  { href: '/marketplace', icon: 'folder-open-outline', label: 'Recursos digitales', desc: 'Plantillas y herramientas listas' },
-  { href: '/subscriptions', icon: 'sparkles-outline', label: 'Membresías HNL', desc: 'Planes mensuales sin comisión FX' },
-  { href: '/receipts', icon: 'receipt-outline', label: 'Mis recibos', desc: 'Historial de pagos y comprobantes' },
-  { href: '/apoyar', icon: 'heart-outline', label: 'Apoyar la academia', desc: 'Donación mensual en Lempiras' },
-  { href: '/ficha', icon: 'document-text-outline', label: 'Ficha de asociado', desc: 'Solicita tu alta en la comunidad' },
-  { href: '/verificar', icon: 'qr-code-outline', label: 'Verificar constancia', desc: 'Comprueba un código público' },
+const SECTIONS: { id: SectionId; label: MessageKey; icon: keyof typeof Ionicons.glyphMap }[] = [
+  { id: 'perfil', label: 'account.navProfile', icon: 'person-outline' },
+  { id: 'cursos', label: 'account.navCourses', icon: 'play-circle-outline' },
+  { id: 'membresia', label: 'account.navPlan', icon: 'sparkles-outline' },
+  { id: 'pagos', label: 'account.navPay', icon: 'card-outline' },
+  { id: 'constancias', label: 'account.navCerts', icon: 'ribbon-outline' },
+  { id: 'ajustes', label: 'account.navSettings', icon: 'settings-outline' },
 ];
+
+function roleKey(role?: AppRole | null): MessageKey {
+  if (role === 'profesor' || role === 'contenido' || role === 'finanzas' || role === 'superadmin') {
+    return `role.${role}`;
+  }
+  return 'role.alumno';
+}
+
+const money = new MoneyFormatter('HNL');
 
 function openLegal(path: string) {
   const base = (services.api.base || 'https://academia.cluster.marketing').replace(/\/$/, '');
@@ -49,12 +65,24 @@ function openLegal(path: string) {
 }
 
 export default function ProfileScreen() {
+  const { colors, styles } = useStyles();
   const router = useRouter();
+  const { isMobile } = useResponsive();
   const queryClient = useQueryClient();
   const { token, person: sessionPerson, logout } = useAuthStore();
   const { data: profile, isLoading, isError, refetch } = useProfileQuery();
+  const courses = useMyCoursesQuery();
+  const plans = usePlansQuery();
+  const receipts = useReceiptsQuery();
+  const certificates = useCertificatesQuery();
   const updateProfile = useUpdateProfileMutation();
   const uploadPhoto = useUploadPhotoMutation();
+  const cancelPlan = useCancelPlanMutation();
+  const [section, setSection] = useState<SectionId>('perfil');
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const pushToast = useUiStore((state) => state.pushToast);
+  const { t } = useI18n();
 
   const { control, handleSubmit, reset } = useForm<ProfileFormValues>({
     resolver: zodResolver(profileSchema),
@@ -72,190 +100,313 @@ export default function ProfileScreen() {
     },
   });
 
-  useEffect(() => {
-    const source = profile || sessionPerson;
-    if (source) {
-      reset({
-        name: source.name,
-        phone: source.phone,
-        niche: source.niche,
-        bio: source.bio,
-        instagramUrl: source.instagramUrl || '',
-        portfolioUrl: source.portfolioUrl || '',
-        paypalEmail: source.paypalEmail || '',
-        consentEmail: source.consentEmail,
-        consentWhatsapp: source.consentWhatsapp,
-        reminders: source.reminders !== false,
-      });
-    }
-  }, [sessionPerson, profile, reset]);
-
   const activePerson = profile || sessionPerson;
+  const loggedIn = Boolean(token || activePerson);
+
+  useEffect(() => {
+    if (!activePerson) return;
+    reset({
+      name: activePerson.name,
+      phone: activePerson.phone,
+      niche: activePerson.niche,
+      bio: activePerson.bio,
+      instagramUrl: activePerson.instagramUrl || '',
+      portfolioUrl: activePerson.portfolioUrl || '',
+      paypalEmail: activePerson.paypalEmail || '',
+      consentEmail: activePerson.consentEmail,
+      consentWhatsapp: activePerson.consentWhatsapp,
+      reminders: activePerson.reminders !== false,
+    });
+  }, [activePerson, reset]);
 
   const handleLogout = () => {
     logout();
     queryClient.clear();
   };
 
-  return (
-    <Screen narrow>
-      <ErrorBoundary fallbackTitle="Error en tu perfil">
-        <SectionHeader
-          eyebrow="Cuenta de alumno"
-          title="Mi cuenta"
-          subtitle="Tu nombre aparecerá tal cual en las constancias digitales emitidas."
-          action={
-            sessionPerson ? (
-              <Badge label="Sesión activa" tone="teal" />
-            ) : (
-              <Button label="Iniciar sesión" variant="dark" onPress={() => router.push('/auth/login')} />
-            )
-          }
-        />
+  const handleDelete = async () => {
+    setDeleting(true);
+    try {
+      await services.profile.deleteAccount();
+      handleLogout();
+      router.replace('/auth/login');
+    } catch (error) {
+      setDeleting(false);
+      pushToast(error instanceof Error ? error.message : t('toast.deleteError'), 'danger');
+    }
+  };
 
-        {!token && !profile && !isLoading ? (
-          <Card style={styles.formCard}>
-            <Text style={styles.emailValue}>Entra con tu correo para ver tu perfil, tu rol, tus constancias y tus recibos.</Text>
-            <Button label="Entrar a la Academia" variant="primary" onPress={() => router.push('/auth/login')} />
+  const save = handleSubmit((values) => updateProfile.mutate(values));
+
+  return (
+    <Screen>
+      <ErrorBoundary fallbackTitle={t('error.profile')}>
+        <Text style={styles.eyebrow}>{t('account.eyebrow')}</Text>
+        <Text style={styles.title}>{t('account.title')}</Text>
+
+        {!loggedIn && !isLoading ? (
+          <Card style={styles.panel}>
+            <Text style={styles.body}>{t('account.loginPrompt')}</Text>
+            <Button label={t('account.login')} variant="primary" onPress={() => router.push('/auth/login')} />
           </Card>
         ) : isLoading ? (
           <Card>
             <ProfileSkeleton />
           </Card>
         ) : isError ? (
-          <ErrorFallback title="No pudimos cargar tu perfil" onRetry={() => refetch()} />
+          <ErrorFallback title={t('error.profileLoad')} onRetry={() => refetch()} />
         ) : (
-          <Card style={styles.formCard}>
-            <View style={styles.photoRow}>
+          <View style={styles.page}>
+            <Card style={styles.headerCard}>
               <AccountAvatar name={activePerson?.name} photoUrl={activePerson?.photoUrl} size={72} />
-              <View style={styles.photoCopy}>
-                <Text style={styles.emailValue}>{activePerson?.name || 'Tu cuenta'}</Text>
-                <Text style={styles.quickDesc}>Se muestra en la barra de la app.</Text>
-                {token ? (
-                  <Button
-                    label="Cambiar foto"
-                    variant="secondary"
-                    loading={uploadPhoto.isPending}
-                    onPress={() => pickProfilePhoto((form) => uploadPhoto.mutate(form))}
-                  />
+              <View style={styles.headerCopy}>
+                <Text style={styles.name}>{activePerson?.name || t('account.title')}</Text>
+                <Text style={styles.muted}>{activePerson?.email}</Text>
+                <Badge
+                  label={t(roleKey(activePerson?.role))}
+                  tone={RolePolicy.isStaff(activePerson?.role) ? 'mustard' : 'teal'}
+                />
+              </View>
+              <Button label={t('account.edit')} variant="secondary" onPress={() => setSection('perfil')} />
+            </Card>
+
+            <View style={[styles.stats, isMobile && styles.statsStack]}>
+              <Stat label={t('account.courses')} value={String(courses.data?.length ?? 0)} />
+              <Stat label={t('account.subscription')} value={plans.data?.current?.planName || t('account.noPlan')} />
+              <Stat label={t('account.certificates')} value={String(certificates.data?.length ?? 0)} />
+            </View>
+
+            <View style={[styles.layout, isMobile && styles.layoutStack]}>
+              {isMobile ? (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.navScroll}>
+                  {SECTIONS.map((item) => (
+                    <NavItem key={item.id} item={item} active={section === item.id} onPress={() => setSection(item.id)} />
+                  ))}
+                </ScrollView>
+              ) : (
+                <View style={styles.nav}>
+                  {SECTIONS.map((item) => (
+                    <NavItem key={item.id} item={item} active={section === item.id} onPress={() => setSection(item.id)} />
+                  ))}
+                </View>
+              )}
+
+              <View style={styles.content}>
+                {section === 'perfil' ? (
+                  <Card style={styles.panel}>
+                    <Text style={styles.panelTitle}>{t('account.profile')}</Text>
+                    <Text style={styles.muted}>{t('account.profileHint')}</Text>
+                    <View style={styles.photoRow}>
+                      <AccountAvatar name={activePerson?.name} photoUrl={activePerson?.photoUrl} size={64} />
+                      {token ? (
+                        <Button
+                          label={t('account.photo')}
+                          variant="secondary"
+                          loading={uploadPhoto.isPending}
+                          onPress={() => pickProfilePhoto((form) => uploadPhoto.mutate(form))}
+                        />
+                      ) : null}
+                    </View>
+                    <FormInput control={control} name="name" label={t('account.name')} placeholder={t('auth.namePh')} />
+                    <FormInput control={control} name="phone" label={t('account.phone')} placeholder="+504 9999-0000" keyboardType="phone-pad" />
+                    <FormInput control={control} name="niche" label={t('account.niche')} placeholder="Ej. Agencia, tienda local…" />
+                    <FormInput control={control} name="bio" label={t('account.bio')} placeholder="Cuéntanos qué quieres lograr…" multiline />
+                    <FormInput control={control} name="instagramUrl" label={t('account.instagram')} placeholder="https://instagram.com/tuusuario" autoCapitalize="none" />
+                    <FormInput control={control} name="portfolioUrl" label={t('account.website')} placeholder="https://tunegocio.com" autoCapitalize="none" />
+                    <Button label={t('account.saveProfile')} variant="primary" loading={updateProfile.isPending} onPress={save} />
+                  </Card>
+                ) : null}
+
+                {section === 'cursos' ? (
+                  <Card style={styles.panel}>
+                    <Text style={styles.panelTitle}>{t('account.bought')}</Text>
+                    <Text style={styles.muted}>{t('account.boughtHint')}</Text>
+                    {courses.isLoading ? <Text style={styles.muted}>{t('account.loadingCourses')}</Text> : null}
+                    {courses.isError ? <Button label={t('account.retry')} variant="ghost" onPress={() => courses.refetch()} /> : null}
+                    {!courses.isLoading && !courses.data?.length ? (
+                      <EmptyState
+                        icon="play-circle-outline"
+                        title={t('account.emptyCourses')}
+                        description={t('account.emptyCoursesBody')}
+                        actionLabel={t('account.seeCatalog')}
+                        onAction={() => router.push('/(tabs)/catalog')}
+                      />
+                    ) : (
+                      courses.data?.map((course) => (
+                        <Pressable key={course.id} onPress={() => router.push(`/course/${course.slug}`)} style={styles.row}>
+                          <View style={styles.rowCopy}>
+                            <Text style={styles.rowTitle}>{course.title}</Text>
+                            <Text style={styles.muted}>{course.data.completedLessons} {t('account.lessonsOf')} {course.data.lessonCount} {t('account.classes')} · {course.progressPercent}%</Text>
+                            <ProgressBar percent={course.progressPercent} />
+                          </View>
+                          <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+                        </Pressable>
+                      ))
+                    )}
+                  </Card>
+                ) : null}
+
+                {section === 'membresia' ? (
+                  <Card style={styles.panel}>
+                    <Text style={styles.panelTitle}>{t('account.subscription')}</Text>
+                    {plans.data?.current ? (
+                      <View style={styles.block}>
+                        <Badge label={plans.data.current.status === 'activa' ? t('account.planActive') : t('account.planEnding')} tone="mustard" />
+                        <Text style={styles.rowTitle}>{plans.data.current.planName}</Text>
+                        <Text style={styles.muted}>{t('account.planUntil')} {plans.data.current.currentPeriodEnd}</Text>
+                        {plans.data.current.status === 'activa' ? (
+                          <Button label={t('account.stopRenew')} variant="ghost" loading={cancelPlan.isPending} onPress={() => cancelPlan.mutate()} />
+                        ) : null}
+                      </View>
+                    ) : (
+                      <Text style={styles.body}>{t('account.noMembership')}</Text>
+                    )}
+                    <Button label={t('account.seePlans')} variant="primary" onPress={() => router.push('/subscriptions')} />
+                  </Card>
+                ) : null}
+
+                {section === 'pagos' ? (
+                  <Card style={styles.panel}>
+                    <Text style={styles.panelTitle}>{t('account.payments')}</Text>
+                    <View style={styles.method}>
+                      <Ionicons name="card-outline" size={20} color={colors.primary} />
+                      <View style={styles.rowCopy}>
+                        <Text style={styles.rowTitle}>{t('account.card')}</Text>
+                        <Text style={styles.muted}>{t('account.cardBody')}</Text>
+                      </View>
+                    </View>
+                    <View style={styles.method}>
+                      <Ionicons name="business-outline" size={20} color={colors.primary} />
+                      <View style={styles.rowCopy}>
+                        <Text style={styles.rowTitle}>{t('account.transfer')}</Text>
+                        <Text style={styles.muted}>{t('account.transferBody')}</Text>
+                      </View>
+                    </View>
+                    <FormInput
+                      control={control}
+                      name="paypalEmail"
+                      label={t('account.paypal')}
+                      placeholder="tu@correo.com"
+                      autoCapitalize="none"
+                      keyboardType="email-address"
+                    />
+                    <Text style={styles.muted}>{t('account.paypalHint')}</Text>
+                    <Button label={t('account.savePaypal')} variant="secondary" loading={updateProfile.isPending} onPress={save} />
+                    <Text style={styles.panelTitle}>{t('account.recentPayments')}</Text>
+                    {!receipts.data?.length ? (
+                      <Text style={styles.muted}>{t('account.noPayments')}</Text>
+                    ) : (
+                      receipts.data.slice(0, 6).map((item) => (
+                        <Pressable key={item.id} onPress={() => router.push(`/receipts/${item.id}` as Href)} style={styles.row}>
+                          <View style={styles.rowCopy}>
+                            <Text style={styles.rowTitle}>{item.concept}</Text>
+                            <Text style={styles.muted}>{item.method} · {item.createdAt}</Text>
+                          </View>
+                          <Text style={styles.amount}>{money.formatCents(item.amountCents)}</Text>
+                        </Pressable>
+                      ))
+                    )}
+                    <Button label={t('account.allReceipts')} variant="ghost" onPress={() => router.push('/receipts')} />
+                  </Card>
+                ) : null}
+
+                {section === 'constancias' ? (
+                  <Card style={styles.panel}>
+                    <Text style={styles.panelTitle}>{t('account.certs')}</Text>
+                    {!certificates.data?.length ? (
+                      <EmptyState
+                        icon="ribbon-outline"
+                        title={t('account.noCerts')}
+                        description={t('account.noCertsBody')}
+                      />
+                    ) : (
+                      certificates.data.map((item) => (
+                        <Pressable key={item.id} onPress={() => router.push(`/certificate/${item.id}` as Href)} style={styles.row}>
+                          <View style={styles.rowCopy}>
+                            <Text style={styles.rowTitle}>{item.courseTitle}</Text>
+                            <Text style={styles.muted}>{item.shared ? t('account.certPublic') : t('account.certPrivate')}</Text>
+                          </View>
+                          <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+                        </Pressable>
+                      ))
+                    )}
+                  </Card>
+                ) : null}
+
+                {section === 'ajustes' ? (
+                  <Card style={styles.panel}>
+                    <Text style={styles.panelTitle}>{t('account.settings')}</Text>
+                    <AppearanceControls />
+                    <View style={styles.emailBox}>
+                      <Text style={styles.eyebrow}>{t('account.email')}</Text>
+                      <Text style={styles.rowTitle}>{activePerson?.email}</Text>
+                      <Text style={styles.muted}>{t('account.emailHint')}</Text>
+                    </View>
+                    <FormSwitch control={control} name="reminders" label={t('account.reminders')} description={t('account.remindersBody')} />
+                    <FormSwitch control={control} name="consentEmail" label={t('account.emailNews')} description={t('account.emailNewsBody')} />
+                    <FormSwitch control={control} name="consentWhatsapp" label={t('account.whatsapp')} description={t('account.whatsappBody')} />
+                    <Button label={t('account.saveNotices')} variant="primary" loading={updateProfile.isPending} onPress={save} />
+                    {RolePolicy.canAccessTeacherPanel(activePerson?.role) ? (
+                      <Button label={t('account.teacherPanel')} variant="secondary" onPress={() => router.push('/teacher')} />
+                    ) : null}
+                    {RolePolicy.isStaff(activePerson?.role) ? (
+                      <Button label={t('account.manage')} variant="dark" onPress={() => router.push('/manage')} />
+                    ) : null}
+                    <Button label={t('account.application')} variant="ghost" onPress={() => router.push('/ficha')} />
+                    <Button label={t('account.logout')} variant="ghost" onPress={handleLogout} />
+                    <Button label={t('account.privacy')} variant="ghost" onPress={() => openLegal('/privacidad')} />
+                    <Button label={t('account.terms')} variant="ghost" onPress={() => openLegal('/terminos')} />
+                    {sessionPerson && !RolePolicy.isStaff(activePerson?.role) ? (
+                      confirmDelete ? (
+                        <View style={styles.block}>
+                          <Text style={styles.muted}>{t('account.deleteBody')}</Text>
+                          <Button label={t('account.deleteConfirm')} variant="dark" loading={deleting} onPress={handleDelete} />
+                          <Button label={t('account.cancel')} variant="ghost" onPress={() => setConfirmDelete(false)} />
+                        </View>
+                      ) : (
+                        <Button label={t('account.delete')} variant="ghost" onPress={() => setConfirmDelete(true)} />
+                      )
+                    ) : null}
+                    {sessionPerson && RolePolicy.isStaff(activePerson?.role) ? (
+                      <Text style={styles.muted}>{t('account.staffHint')}</Text>
+                    ) : null}
+                  </Card>
                 ) : null}
               </View>
             </View>
-            <View style={styles.emailBox}>
-              <View style={styles.roleHeader}>
-                <View>
-                  <Text style={styles.emailLabel}>Correo de acceso</Text>
-                  <Text style={styles.emailValue}>{sessionPerson?.email || profile?.email}</Text>
-                </View>
-                <Badge
-                  label={RolePolicy.label(sessionPerson?.role || profile?.role)}
-                  tone={RolePolicy.isStaff(sessionPerson?.role || profile?.role) ? 'mustard' : 'teal'}
-                />
-              </View>
-              <Text style={styles.roleDesc}>{RolePolicy.description(sessionPerson?.role || profile?.role)}</Text>
-            </View>
-
-            <FormInput control={control} name="name" label="Nombre completo" placeholder="Tu nombre" />
-            <FormInput
-              control={control}
-              name="phone"
-              label="WhatsApp"
-              placeholder="+504 9999-0000"
-              keyboardType="phone-pad"
-            />
-            <FormInput control={control} name="niche" label="Rubro o negocio" placeholder="Ej. Agencia, tienda local…" />
-            <FormInput control={control} name="bio" label="Sobre ti" placeholder="Cuéntanos qué quieres lograr…" multiline />
-            <FormInput
-              control={control}
-              name="instagramUrl"
-              label="Instagram (opcional)"
-              placeholder="https://instagram.com/tuusuario"
-              autoCapitalize="none"
-            />
-            <FormInput
-              control={control}
-              name="portfolioUrl"
-              label="Sitio web o portafolio (opcional)"
-              placeholder="https://tunegocio.com"
-              autoCapitalize="none"
-            />
-
-            <FormInput
-              control={control}
-              name="paypalEmail"
-              label="Correo de PayPal (opcional)"
-              placeholder="tu@correo.com"
-              autoCapitalize="none"
-              keyboardType="email-address"
-            />
-
-            <View style={styles.divider} />
-            <FormSwitch
-              control={control}
-              name="reminders"
-              label="Recordatorios del curso"
-              description="Avisos para retomar las clases que dejaste a medias."
-            />
-            <FormSwitch
-              control={control}
-              name="consentEmail"
-              label="Novedades por correo"
-              description="Avisos de nuevos cursos y materiales gratuitos."
-            />
-            <FormSwitch
-              control={control}
-              name="consentWhatsapp"
-              label="Recordatorios por WhatsApp"
-              description="Soporte y seguimiento de tus cursos activos."
-            />
-
-            <View style={styles.actions}>
-              <Button
-                label="Guardar cambios"
-                variant="primary"
-                loading={updateProfile.isPending}
-                onPress={handleSubmit((values) => updateProfile.mutate(values))}
-              />
-              {RolePolicy.canAccessTeacherPanel(activePerson?.role) ? (
-                <Button label="Panel de maestros" variant="secondary" onPress={() => router.push('/teacher')} />
-              ) : null}
-              {RolePolicy.isStaff(activePerson?.role) ? (
-                <Button label="Gestionar plataforma" variant="dark" onPress={() => router.push('/manage')} />
-              ) : null}
-              {sessionPerson ? (
-                <Button label="Cerrar sesión" variant="ghost" onPress={handleLogout} />
-              ) : (
-                <Button label="Entrar con código" variant="secondary" onPress={() => router.push('/auth/login')} />
-              )}
-              <Button label="Privacidad" variant="ghost" onPress={() => openLegal('/privacidad')} />
-              <Button label="Términos" variant="ghost" onPress={() => openLegal('/terminos')} />
-            </View>
-          </Card>
-        )}
-
-        <Card style={styles.formCard}>
-          <Text style={styles.quickTitle}>Explorar Cluster Academia</Text>
-          <View style={styles.quickList}>
-            {QUICK_LINKS.map((item) => (
-              <Pressable
-                key={item.href}
-                onPress={() => router.push(item.href)}
-                style={({ pressed }) => [styles.quickRow, pressed && styles.quickRowPressed]}
-              >
-                <View style={styles.quickIcon}>
-                  <Ionicons name={item.icon} size={18} color={colors.primary} />
-                </View>
-                <View style={styles.quickCopy}>
-                  <Text style={styles.emailValue}>{item.label}</Text>
-                  <Text style={styles.quickDesc}>{item.desc}</Text>
-                </View>
-                <Ionicons name="chevron-forward" size={18} color={colors.muted} />
-              </Pressable>
-            ))}
           </View>
-        </Card>
+        )}
       </ErrorBoundary>
     </Screen>
+  );
+}
+
+function NavItem({
+  item,
+  active,
+  onPress,
+}: {
+  item: (typeof SECTIONS)[number];
+  active: boolean;
+  onPress: () => void;
+}) {
+  const { colors, styles } = useStyles();
+  const { t } = useI18n();
+  return (
+    <Pressable onPress={onPress} style={[styles.navItem, active && styles.navItemActive]}>
+      <Ionicons name={item.icon} size={18} color={active ? colors.primary : colors.muted} />
+      <Text style={[styles.navLabel, active && styles.navLabelActive]}>{t(item.label)}</Text>
+    </Pressable>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  const { colors, styles } = useStyles();
+  return (
+    <View style={styles.stat}>
+      <Text style={styles.statValue}>{value}</Text>
+      <Text style={styles.muted}>{label}</Text>
+    </View>
   );
 }
 
@@ -291,90 +442,44 @@ function pickProfilePhoto(onFile: (form: FormData) => void) {
   });
 }
 
-const styles = StyleSheet.create({
-  formCard: {
-    gap: spacing.lg,
-  },
-  photoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.lg,
-  },
-  photoCopy: {
-    flex: 1,
-    alignItems: 'flex-start',
-    gap: spacing.sm,
-  },
-  emailBox: {
-    backgroundColor: colors.bg,
-    borderRadius: 12,
-    padding: spacing.md,
-    gap: 2,
-  },
-  emailLabel: {
-    ...typography.eyebrow,
-    color: colors.muted,
-  },
-  emailValue: {
-    ...typography.label,
-    color: colors.ink,
-  },
-  roleHeader: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-  },
-  roleDesc: {
-    ...typography.bodySm,
-    color: colors.muted,
-    marginTop: 4,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: colors.border,
-  },
-  actions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.md,
-    paddingTop: spacing.sm,
-  },
-  quickTitle: {
-    ...typography.h3,
-    color: colors.ink,
-  },
-  quickList: {
-    gap: spacing.xs,
-  },
-  quickRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.sm,
-    borderRadius: radius.sm,
-  },
-  quickRowPressed: {
-    backgroundColor: colors.bg,
-  },
-  quickIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.pill,
-    backgroundColor: colors.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  quickCopy: {
-    flex: 1,
-    gap: 2,
-  },
-  quickDesc: {
-    ...typography.bodySm,
-    color: colors.muted,
-  },
+function buildStyles(colors: AppColors) {
+  return StyleSheet.create({
+  eyebrow: { ...typography.eyebrow, color: colors.primary },
+  title: { ...typography.h1, color: colors.ink },
+  name: { ...typography.h2, color: colors.ink },
+  body: { ...typography.body, color: colors.ink },
+  muted: { ...typography.bodySm, color: colors.muted },
+  page: { gap: spacing.lg },
+  headerCard: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.lg },
+  headerCopy: { flex: 1, minWidth: 180, gap: spacing.xs },
+  stats: { flexDirection: 'row', gap: spacing.md },
+  statsStack: { flexDirection: 'column' },
+  stat: { flex: 1, backgroundColor: colors.surface, borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, padding: spacing.lg, gap: 2 },
+  statValue: { ...typography.h3, color: colors.ink },
+  layout: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.lg, width: '100%' },
+  layoutStack: { flexDirection: 'column', alignItems: 'stretch' },
+  nav: { width: 230, gap: spacing.xs },
+  navScroll: { gap: spacing.sm, paddingBottom: spacing.sm },
+  navItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radius.sm },
+  navItemActive: { backgroundColor: colors.primarySoft },
+  navLabel: { ...typography.label, color: colors.muted },
+  navLabelActive: { color: colors.primary },
+  content: { flex: 1, minWidth: 0, alignSelf: 'stretch' },
+  panel: { gap: spacing.md },
+  panelTitle: { ...typography.h3, color: colors.ink },
+  photoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
+  block: { gap: spacing.sm },
+  method: { flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm, borderTopWidth: 1, borderTopColor: colors.border },
+  rowCopy: { flex: 1, gap: 2 },
+  rowTitle: { ...typography.label, color: colors.ink },
+  amount: { ...typography.label, color: colors.ink },
+  emailBox: { backgroundColor: colors.bg, borderRadius: radius.sm, padding: spacing.md, gap: spacing.xs },
 });
+}
+
+
+function useStyles() {
+  const { colors } = useTheme();
+  return { colors, styles: useMemo(() => buildStyles(colors), [colors]) };
+}

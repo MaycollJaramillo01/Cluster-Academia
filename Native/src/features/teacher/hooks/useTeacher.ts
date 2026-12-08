@@ -18,8 +18,7 @@ export function useCreateTeacherCourseMutation() {
   const pushToast = useUiStore((state) => state.pushToast);
 
   return useMutation({
-    mutationFn: (input: { title: string; description: string; priceHnl: number }) =>
-      services.teacher.createCourse(input),
+    mutationFn: (input: { title: string }) => services.teacher.createCourse(input),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: QueryKeys.teacher.dashboard() });
       pushToast('Borrador de curso creado.');

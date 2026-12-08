@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import { useI18n, useTheme } from '@/state/usePrefsStore';
+import React, { useState, useMemo } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { AssignmentSubmissionDTO, PublicMissionDTO } from '@/core/models/CourseModel';
 import { Badge, Button, Card } from '@/shared/components/Primitives';
-import { colors, radius, spacing, typography } from '@/shared/theme/tokens';
+import { type AppColors, colors, radius, spacing, typography } from '@/shared/theme/tokens';
 
 export function MissionPanel({
   mission,
@@ -18,6 +19,8 @@ export function MissionPanel({
   onSubmit: (answers: string[]) => void;
   onSubmitAssignment?: (response: string, attempt: number) => void;
 }) {
+  const { colors, styles } = useStyles();
+  const { t } = useI18n();
   const [quizAnswers, setQuizAnswers] = useState<Record<number, string>>({});
   const [checked, setChecked] = useState<Record<number, boolean>>({});
   const [response, setResponse] = useState(submission?.status === 'cambios' ? submission.response : '');
@@ -29,25 +32,25 @@ export function MissionPanel({
     return (
       <Card style={styles.card}>
         <View style={styles.header}>
-          <Badge label="Tarea escrita" tone="mustard" />
-          <Text style={styles.title}>Entrega para tu profesor</Text>
+          <Badge label={t('mission.task')} tone="mustard" />
+          <Text style={styles.title}>{t('mission.taskTitle')}</Text>
         </View>
         <Text style={styles.itemText}>{mission.instructions}</Text>
-        {submission?.feedback ? <Text style={styles.itemText}>Comentario: {submission.feedback}</Text> : null}
+        {submission?.feedback ? <Text style={styles.itemText}>{t('mission.comment')}: {submission.feedback}</Text> : null}
         {waiting || approved ? (
-          <Text style={styles.itemText}>{approved ? 'Tarea aprobada.' : 'Entrega enviada. Esperando revisión.'}</Text>
+          <Text style={styles.itemText}>{approved ? t('mission.approved') : t('mission.waiting')}</Text>
         ) : (
           <>
             <TextInput
               value={response}
               onChangeText={setResponse}
               multiline
-              placeholder="Escribe tu entrega"
+              placeholder={t('mission.write')}
               placeholderTextColor={colors.muted}
               style={styles.answer}
             />
             <Button
-              label={submission?.status === 'cambios' ? 'Enviar corrección' : 'Enviar tarea'}
+              label={submission?.status === 'cambios' ? t('mission.sendFix') : t('mission.sendTask')}
               variant="primary"
               loading={submitting}
               onPress={() => onSubmitAssignment?.(response.trim(), attempt)}
@@ -62,8 +65,8 @@ export function MissionPanel({
     return (
       <Card style={styles.card}>
         <View style={styles.header}>
-          <Badge label="Misión práctica · Checklist" tone="mustard" />
-          <Text style={styles.title}>Marca cada paso completado</Text>
+          <Badge label={t('mission.check')} tone="mustard" />
+          <Text style={styles.title}>{t('mission.checkTitle')}</Text>
         </View>
         {mission.items.map((item, idx) => {
           const isChecked = Boolean(checked[idx]);
@@ -81,7 +84,7 @@ export function MissionPanel({
           );
         })}
         <Button
-          label="Enviar misión"
+          label={t('mission.send')}
           variant="primary"
           loading={submitting}
           onPress={() => onSubmit(mission.items.map((_, idx) => (checked[idx] ? '1' : '0')))}
@@ -93,8 +96,8 @@ export function MissionPanel({
   return (
     <Card style={styles.card}>
       <View style={styles.header}>
-        <Badge label="Misión · Cuestionario" tone="mustard" />
-        <Text style={styles.title}>Comprueba lo aprendido</Text>
+        <Badge label={t('mission.quiz')} tone="mustard" />
+        <Text style={styles.title}>{t('mission.quizTitle')}</Text>
       </View>
       {mission.questions.map((question, qIdx) => (
         <View key={question.prompt} style={styles.questionBlock}>
@@ -117,7 +120,7 @@ export function MissionPanel({
         </View>
       ))}
       <Button
-        label="Evaluar respuestas"
+        label={t('mission.grade')}
         variant="primary"
         loading={submitting}
         onPress={() => onSubmit(mission.questions.map((_, idx) => quizAnswers[idx] ?? ''))}
@@ -126,7 +129,8 @@ export function MissionPanel({
   );
 }
 
-const styles = StyleSheet.create({
+function buildStyles(colors: AppColors) {
+  return StyleSheet.create({
   card: { gap: spacing.md },
   header: { gap: spacing.xs },
   title: { ...typography.h3, color: colors.ink },
@@ -186,3 +190,10 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
   },
 });
+}
+
+
+function useStyles() {
+  const { colors } = useTheme();
+  return { colors, styles: useMemo(() => buildStyles(colors), [colors]) };
+}

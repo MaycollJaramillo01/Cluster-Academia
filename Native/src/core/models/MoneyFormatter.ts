@@ -1,3 +1,5 @@
+import { readLocale } from '@/state/localeRef';
+
 export class MoneyFormatter {
   private readonly currency: string;
 
@@ -6,7 +8,7 @@ export class MoneyFormatter {
   }
 
   formatCents(cents: number): string {
-    if (cents <= 0) return 'Gratis';
+    if (cents <= 0) return readLocale() === 'en' ? 'Free' : 'Gratis';
     const amount = (cents / 100).toLocaleString('es-HN', {
       minimumFractionDigits: cents % 100 === 0 ? 0 : 2,
       maximumFractionDigits: 2,

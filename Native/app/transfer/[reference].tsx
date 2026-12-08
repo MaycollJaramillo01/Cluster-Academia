@@ -1,4 +1,5 @@
-import React from 'react';
+import { useTheme } from '@/state/usePrefsStore';
+import React, { useMemo } from 'react';
 import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -7,11 +8,12 @@ import { useTransferQuery, useUploadReceiptMutation } from '@/features/content/h
 import { ErrorBoundary, ErrorFallback } from '@/shared/components/ErrorBoundary';
 import { CourseDetailSkeleton } from '@/shared/components/Skeleton';
 import { Badge, Button, Card, Screen, SectionHeader } from '@/shared/components/Primitives';
-import { colors, radius, spacing, typography } from '@/shared/theme/tokens';
+import { type AppColors, colors, radius, spacing, typography } from '@/shared/theme/tokens';
 
 const money = new MoneyFormatter('HNL');
 
 export default function TransferScreen() {
+  const { colors, styles } = useStyles();
   const { reference } = useLocalSearchParams<{ reference: string }>();
   const router = useRouter();
   const { data: transfer, isLoading, isError, refetch } = useTransferQuery(reference || '');
@@ -135,7 +137,8 @@ function pickReceipt(onFile: (form: FormData) => void) {
   });
 }
 
-const styles = StyleSheet.create({
+function buildStyles(colors: AppColors) {
+  return StyleSheet.create({
   stack: { gap: spacing.lg },
   card: { gap: spacing.md },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
@@ -160,3 +163,10 @@ const styles = StyleSheet.create({
   stepText: { ...typography.bodySm, color: colors.muted },
   stepTextDone: { color: colors.ink, fontWeight: '600' },
 });
+}
+
+
+function useStyles() {
+  const { colors } = useTheme();
+  return { colors, styles: useMemo(() => buildStyles(colors), [colors]) };
+}

@@ -38,6 +38,16 @@ export type ValuxPerson = {
 
 export type ValuxSettings = { commission_percent: number; subscription_cents: number; bank_details: string };
 
+const ERASED_DOMAIN = '@cuenta-eliminada.invalid';
+
+export function erasedAddress(id: string) {
+  return `deleted+${id}${ERASED_DOMAIN}`;
+}
+
+export function erasedAccount(email: string) {
+  return email.trim().toLowerCase().endsWith(ERASED_DOMAIN);
+}
+
 function mapPerson(row: Record<string, unknown>): ValuxPerson {
   return {
     id: text(row.id),
@@ -561,8 +571,10 @@ export async function ownsCourse(personId: string, courseId: string) {
 export async function canReadCourse(personId: string, course: { id: string; price_cents: number; teacher_id: string; plan_level?: number }) {
   if (!personId) return false;
   if (await courseAccessPaused(personId, course.id)) return false;
+  const recorded = course.price_cents <= 0 ? await getPerson(personId) : null;
+  if (recorded && erasedAccount(recorded.email)) return false;
   if (course.price_cents <= 0) return true;
-  const person = await getPerson(personId);
+  const person = recorded || (await getPerson(personId));
   if (!person || !person.is_active) return false;
   if (person.role === 'junta') return true;
   if (person.role === 'profesor' && person.id === course.teacher_id) return true;
@@ -577,7 +589,11 @@ export async function canReadCourse(personId: string, course: { id: string; pric
 }
 
 export async function canReadProduct(personId: string, product: { id: string; price_cents: number; creator_id: string }) {
-  if (product.price_cents <= 0) return true;
+  if (product.price_cents <= 0) {
+    if (!personId) return true;
+    const owner = await getPerson(personId);
+    return !owner || !erasedAccount(owner.email);
+  }
   const person = await getPerson(personId);
   if (!person || !person.is_active) return false;
   if (person.role === 'junta' || person.id === product.creator_id) return true;

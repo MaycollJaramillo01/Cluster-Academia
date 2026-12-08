@@ -1,4 +1,5 @@
-import React from 'react';
+import { useTheme } from '@/state/usePrefsStore';
+import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { type Href, useRouter } from 'expo-router';
 import { MoneyFormatter } from '@/core/models/MoneyFormatter';
@@ -6,11 +7,12 @@ import { useReceiptsQuery } from '@/features/content/hooks/useContent';
 import { ErrorBoundary, ErrorFallback } from '@/shared/components/ErrorBoundary';
 import { CourseListSkeleton } from '@/shared/components/Skeleton';
 import { Badge, Card, EmptyState, Screen, SectionHeader } from '@/shared/components/Primitives';
-import { colors, spacing, typography } from '@/shared/theme/tokens';
+import { type AppColors, colors, spacing, typography } from '@/shared/theme/tokens';
 
 const money = new MoneyFormatter('HNL');
 
 export default function ReceiptsScreen() {
+  const { colors, styles } = useStyles();
   const router = useRouter();
   const { data: receipts, isLoading, isError, refetch } = useReceiptsQuery();
 
@@ -58,7 +60,8 @@ export default function ReceiptsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function buildStyles(colors: AppColors) {
+  return StyleSheet.create({
   list: { gap: spacing.md },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
   left: { flex: 1, minWidth: 220, gap: 4 },
@@ -67,3 +70,10 @@ const styles = StyleSheet.create({
   meta: { ...typography.bodySm, color: colors.muted },
   amount: { ...typography.price, color: colors.ink },
 });
+}
+
+
+function useStyles() {
+  const { colors } = useTheme();
+  return { colors, styles: useMemo(() => buildStyles(colors), [colors]) };
+}

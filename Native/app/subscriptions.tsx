@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { useTheme } from '@/state/usePrefsStore';
+import React, { useState, useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -9,11 +10,12 @@ import { ErrorBoundary, ErrorFallback } from '@/shared/components/ErrorBoundary'
 import { CourseListSkeleton } from '@/shared/components/Skeleton';
 import { Badge, Button, Card, ResponsiveGrid, Screen, SectionHeader } from '@/shared/components/Primitives';
 import { useAuthStore } from '@/state/useAuthStore';
-import { colors, spacing, typography } from '@/shared/theme/tokens';
+import { type AppColors, colors, spacing, typography } from '@/shared/theme/tokens';
 
 const money = new MoneyFormatter('HNL');
 
 export default function SubscriptionsScreen() {
+  const { colors, styles } = useStyles();
   const router = useRouter();
   const token = useAuthStore((state) => state.token);
   const { data, isLoading, isError, refetch } = usePlansQuery();
@@ -102,7 +104,8 @@ export default function SubscriptionsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function buildStyles(colors: AppColors) {
+  return StyleSheet.create({
   activeCard: { gap: spacing.xs },
   planCard: { flex: 1, gap: spacing.md, justifyContent: 'space-between' },
   planTitle: { ...typography.h2, color: colors.ink },
@@ -115,3 +118,10 @@ const styles = StyleSheet.create({
   lightText: { color: '#D5DDE0' },
   planActions: { gap: spacing.sm },
 });
+}
+
+
+function useStyles() {
+  const { colors } = useTheme();
+  return { colors, styles: useMemo(() => buildStyles(colors), [colors]) };
+}

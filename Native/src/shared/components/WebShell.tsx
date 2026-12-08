@@ -1,4 +1,5 @@
-import React from 'react';
+import { useI18n, useTheme } from '@/state/usePrefsStore';
+import React, { useMemo } from 'react';
 import { Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { usePathname, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -7,13 +8,15 @@ import { RolePolicy } from '@/core/models/RolePolicy';
 import { useAuthStore } from '@/state/useAuthStore';
 import { useUiStore } from '@/state/useUiStore';
 import { AccountAvatar } from './AccountAvatar';
-import { colors, layout, radius, spacing, typography } from '../theme/tokens';
+import { AppearanceControls } from './AppearanceControls';
+import { type AppColors, colors, layout, radius, spacing, typography } from '../theme/tokens';
 import { useResponsive } from '../hooks/useResponsive';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const logoWhite = require('../../../assets/logo-white.png');
 
 export function BrandLogo() {
+  const { colors, styles } = useStyles();
   return (
     <View style={styles.brand}>
       <View style={styles.brandMark}>
@@ -26,15 +29,16 @@ export function BrandLogo() {
 }
 
 const NAV_ITEMS = [
-  { href: '/(tabs)', match: '/', label: 'Inicio', teacherOnly: false },
-  { href: '/(tabs)/catalog', match: '/catalog', label: 'Cursos', teacherOnly: false },
-  { href: '/blog', match: '/blog', label: 'Blog', teacherOnly: false },
-  { href: '/challenges', match: '/challenges', label: 'Retos', teacherOnly: false },
-  { href: '/(tabs)/my-courses', match: '/my-courses', label: 'Mis cursos', teacherOnly: false },
-  { href: '/teacher', match: '/teacher', label: 'Maestros', teacherOnly: true },
+  { href: '/(tabs)', match: '/', label: 'nav.home', teacherOnly: false },
+  { href: '/(tabs)/catalog', match: '/catalog', label: 'nav.courses', teacherOnly: false },
+  { href: '/blog', match: '/blog', label: 'nav.blog', teacherOnly: false },
+  { href: '/challenges', match: '/challenges', label: 'nav.challenges', teacherOnly: false },
+  { href: '/(tabs)/my-courses', match: '/my-courses', label: 'nav.myCourses', teacherOnly: false },
+  { href: '/teacher', match: '/teacher', label: 'nav.teachers', teacherOnly: true },
 ] as const;
 
 export function DesktopHeader() {
+  const { colors, styles } = useStyles();
   const router = useRouter();
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
@@ -42,6 +46,7 @@ export function DesktopHeader() {
   const person = useAuthStore((state) => state.person);
   const { searchQuery, setSearchQuery } = useUiStore();
   const canTeach = RolePolicy.canAccessTeacherPanel(person?.role);
+  const { t } = useI18n();
   const visibleNav = NAV_ITEMS.filter((item) => !item.teacherOnly || canTeach);
 
   const isActive = (match: string) => {
@@ -82,7 +87,7 @@ export function DesktopHeader() {
                 ]}
               >
                 <Text style={[styles.navLinkText, active && styles.navLinkTextActive]}>
-                  {item.label}
+                  {t(item.label)}
                 </Text>
               </Pressable>
             );
@@ -96,7 +101,7 @@ export function DesktopHeader() {
               value={searchQuery}
               onChangeText={(text) => setSearchQuery(text)}
               onSubmitEditing={() => router.push('/(tabs)/catalog')}
-              placeholder="Buscar cursos, temas…"
+              placeholder={t('nav.search')}
               placeholderTextColor={colors.muted}
               returnKeyType="search"
               style={styles.searchInput}
@@ -107,6 +112,7 @@ export function DesktopHeader() {
         )}
 
         <View style={styles.rightRow}>
+          <AppearanceControls compact />
           {isDesktop ? (
             <View style={styles.currencyPill}>
               <Text style={styles.currencyText}>HNL (L.)</Text>
@@ -129,13 +135,13 @@ export function DesktopHeader() {
                 onPress={() => router.push('/auth/login')}
                 style={({ pressed }) => [styles.loginLink, pressed && styles.pressed]}
               >
-                <Text style={styles.loginLinkText}>Ingresar</Text>
+                <Text style={styles.loginLinkText}>{t('nav.login')}</Text>
               </Pressable>
               <Pressable
                 onPress={() => router.push('/(tabs)/catalog')}
                 style={({ pressed }) => [styles.ctaPill, pressed && styles.pressed]}
               >
-                <Text style={styles.ctaPillText}>Explorar cursos</Text>
+                <Text style={styles.ctaPillText}>{t('nav.explore')}</Text>
               </Pressable>
             </>
           )}
@@ -146,10 +152,12 @@ export function DesktopHeader() {
 }
 
 export function DesktopFooter() {
+  const { colors, styles } = useStyles();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const person = useAuthStore((state) => state.person);
   const canTeach = RolePolicy.canAccessTeacherPanel(person?.role);
+  const { t } = useI18n();
 
   return (
     <View style={[styles.footerOuter, { paddingBottom: spacing.xxl + insets.bottom }]}>
@@ -157,63 +165,59 @@ export function DesktopFooter() {
         <View style={styles.footerGrid}>
           <View style={styles.footerBrandCol}>
             <BrandLogo />
-            <Text style={styles.footerDesc}>
-              Educación práctica en marketing, diseño, ventas y tecnología para emprendedores y equipos en Honduras y Latinoamérica.
-            </Text>
+            <Text style={styles.footerDesc}>{t('footer.about')}</Text>
             <Text style={styles.footerLocation}>Tegucigalpa · San Pedro Sula</Text>
           </View>
 
           <View style={styles.footerCol}>
-            <Text style={styles.footerColTitle}>Aprendizaje</Text>
+            <Text style={styles.footerColTitle}>{t('footer.learning')}</Text>
             <Pressable onPress={() => router.push('/(tabs)/catalog')}>
-              <Text style={styles.footerLink}>Catálogo de cursos</Text>
+              <Text style={styles.footerLink}>{t('footer.catalog')}</Text>
             </Pressable>
             <Pressable onPress={() => router.push('/marketplace')}>
-              <Text style={styles.footerLink}>Recursos digitales</Text>
+              <Text style={styles.footerLink}>{t('footer.marketplace')}</Text>
             </Pressable>
             <Pressable onPress={() => router.push('/blog')}>
-              <Text style={styles.footerLink}>Blog práctico</Text>
+              <Text style={styles.footerLink}>{t('footer.blog')}</Text>
             </Pressable>
             <Pressable onPress={() => router.push('/challenges')}>
-              <Text style={styles.footerLink}>Retos aplicados</Text>
+              <Text style={styles.footerLink}>{t('footer.challenges')}</Text>
             </Pressable>
             <Pressable onPress={() => router.push('/apoyar')}>
-              <Text style={styles.footerLink}>Apoyar la academia</Text>
+              <Text style={styles.footerLink}>{t('footer.support')}</Text>
             </Pressable>
           </View>
 
           <View style={styles.footerCol}>
-            <Text style={styles.footerColTitle}>Tu cuenta</Text>
+            <Text style={styles.footerColTitle}>{t('footer.account')}</Text>
             <Pressable onPress={() => router.push('/(tabs)/my-courses')}>
-              <Text style={styles.footerLink}>Mis cursos y constancias</Text>
+              <Text style={styles.footerLink}>{t('footer.myCourses')}</Text>
             </Pressable>
             <Pressable onPress={() => router.push('/receipts')}>
-              <Text style={styles.footerLink}>Mis recibos</Text>
+              <Text style={styles.footerLink}>{t('footer.receipts')}</Text>
             </Pressable>
             <Pressable onPress={() => router.push('/subscriptions')}>
-              <Text style={styles.footerLink}>Membresías</Text>
+              <Text style={styles.footerLink}>{t('footer.plans')}</Text>
             </Pressable>
             <Pressable onPress={() => router.push('/(tabs)/profile')}>
-              <Text style={styles.footerLink}>Mi perfil</Text>
+              <Text style={styles.footerLink}>{t('footer.profile')}</Text>
             </Pressable>
             <Pressable onPress={() => router.push('/ficha')}>
-              <Text style={styles.footerLink}>Ficha de asociado</Text>
+              <Text style={styles.footerLink}>{t('footer.application')}</Text>
             </Pressable>
             <Pressable onPress={() => router.push('/verificar')}>
-              <Text style={styles.footerLink}>Verificar constancia</Text>
+              <Text style={styles.footerLink}>{t('footer.verify')}</Text>
             </Pressable>
             {canTeach ? (
               <Pressable onPress={() => router.push('/teacher')}>
-                <Text style={styles.footerLink}>Panel de maestros</Text>
+                <Text style={styles.footerLink}>{t('footer.teachers')}</Text>
               </Pressable>
             ) : null}
           </View>
 
           <View style={styles.footerCol}>
-            <Text style={styles.footerColTitle}>Compromiso regional</Text>
-            <Text style={styles.footerDesc}>
-              Precios claros en Lempiras (L. HNL), 0% comisión por cambio de divisa y constancias digitales verificables con QR.
-            </Text>
+            <Text style={styles.footerColTitle}>{t('footer.region')}</Text>
+            <Text style={styles.footerDesc}>{t('footer.regionBody')}</Text>
           </View>
         </View>
 
@@ -226,7 +230,8 @@ export function DesktopFooter() {
   );
 }
 
-const styles = StyleSheet.create({
+function buildStyles(colors: AppColors) {
+  return StyleSheet.create({
   headerOuter: {
     width: '100%',
     backgroundColor: colors.surface,
@@ -252,7 +257,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: radius.pill,
-    backgroundColor: colors.ink,
+    backgroundColor: colors.brand,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -356,11 +361,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingVertical: 10,
     borderRadius: radius.pill,
-    backgroundColor: colors.ink,
+    backgroundColor: colors.inverse,
   },
   ctaPillText: {
     ...typography.label,
-    color: colors.white,
+    color: colors.onInverse,
   },
   pressed: {
     opacity: 0.8,
@@ -430,3 +435,10 @@ const styles = StyleSheet.create({
     color: colors.muted,
   },
 });
+}
+
+
+function useStyles() {
+  const { colors } = useTheme();
+  return { colors, styles: useMemo(() => buildStyles(colors), [colors]) };
+}

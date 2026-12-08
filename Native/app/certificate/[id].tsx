@@ -1,4 +1,5 @@
-import React from 'react';
+import { useTheme } from '@/state/usePrefsStore';
+import React, { useMemo } from 'react';
 import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import {
@@ -8,9 +9,10 @@ import {
 import { ErrorBoundary, ErrorFallback } from '@/shared/components/ErrorBoundary';
 import { CourseDetailSkeleton } from '@/shared/components/Skeleton';
 import { Badge, Button, Card, Screen } from '@/shared/components/Primitives';
-import { colors, radius, spacing, typography } from '@/shared/theme/tokens';
+import { type AppColors, colors, radius, spacing, typography } from '@/shared/theme/tokens';
 
 export default function CertificateDetailScreen() {
+  const { colors, styles } = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: cert, isLoading, isError, refetch } = useCertificateDetailQuery(id || '');
   const toggleShare = useToggleCertificateSharingMutation();
@@ -89,7 +91,8 @@ export default function CertificateDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function buildStyles(colors: AppColors) {
+  return StyleSheet.create({
   stack: { gap: spacing.lg },
   diplomaOuter: { padding: spacing.md, borderRadius: radius.banner },
   diplomaInner: {
@@ -125,3 +128,10 @@ const styles = StyleSheet.create({
   controls: { gap: spacing.md },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
 });
+}
+
+
+function useStyles() {
+  const { colors } = useTheme();
+  return { colors, styles: useMemo(() => buildStyles(colors), [colors]) };
+}

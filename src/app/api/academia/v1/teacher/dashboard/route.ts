@@ -18,16 +18,17 @@ export async function GET(request: Request) {
   if (!person?.is_active) return jsonResponse(request, { error: 'Cuenta inactiva.' }, 403);
 
   const role = await staffRole(person.email);
-  if (role !== 'profesor' && role !== 'superadmin') {
+  if (role !== 'profesor' && role !== 'contenido' && role !== 'superadmin') {
     return jsonResponse(request, { error: 'Esta sección es exclusiva para maestros.' }, 403);
   }
 
   const sql = await crm();
+  const ownCoursesOnly = role === 'profesor';
   const courses = (await sql`
     SELECT c.id, c.slug, c.title, c.price_cents, c.published, c.review_requested_at, c.review_feedback,
       (SELECT count(*) FROM lms_lessons l WHERE l.course_id = c.id) AS lessons
     FROM lms_courses c
-    WHERE c.teacher_id = ${person.id} AND c.revision_of IS NULL
+    WHERE c.revision_of IS NULL AND (${ownCoursesOnly}::boolean = false OR c.teacher_id = ${person.id})
     ORDER BY c.created_at DESC
   `) as unknown as {
     id: string;

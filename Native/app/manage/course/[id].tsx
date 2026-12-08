@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { useTheme } from '@/state/usePrefsStore';
+import React, { useState, useMemo } from 'react';
 import { Image, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { RolePolicy } from '@/core/models/RolePolicy';
@@ -15,9 +16,10 @@ import {
 } from '@/features/manage/useManage';
 import { Button, Card, EmptyState, Screen, SectionHeader } from '@/shared/components/Primitives';
 import { useAuthStore } from '@/state/useAuthStore';
-import { colors, radius, spacing, typography } from '@/shared/theme/tokens';
+import { type AppColors, colors, radius, spacing, typography } from '@/shared/theme/tokens';
 
 export default function ManageCourseScreen() {
+  const { colors, styles } = useStyles();
   const router = useRouter();
   const params = useLocalSearchParams<{ id: string }>();
   const courseId = String(params.id || '');
@@ -222,7 +224,8 @@ function pickCourseFile(accept: string, types: string[] | null, onFile: (file: B
   });
 }
 
-const styles = StyleSheet.create({
+function buildStyles(colors: AppColors) {
+  return StyleSheet.create({
   block: { gap: spacing.md, marginTop: spacing.lg },
   item: { gap: spacing.xs, paddingTop: spacing.sm },
   title: { ...typography.h3, color: colors.ink },
@@ -233,3 +236,10 @@ const styles = StyleSheet.create({
   cover: { width: '100%', height: 180, borderRadius: radius.sm, backgroundColor: colors.surfaceSubtle },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' },
 });
+}
+
+
+function useStyles() {
+  const { colors } = useTheme();
+  return { colors, styles: useMemo(() => buildStyles(colors), [colors]) };
+}

@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import { useI18n, useTheme } from '@/state/usePrefsStore';
+import type { MessageKey } from '@/shared/i18n/messages';
+import React, { useState, useMemo } from 'react';
 import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -11,30 +13,32 @@ import { CourseListSkeleton } from '@/shared/components/Skeleton';
 import { Badge, Button, Card, ProgressBar, ResponsiveGrid, Screen, SectionHeader } from '@/shared/components/Primitives';
 import { useResponsive } from '@/shared/hooks/useResponsive';
 import { useUiStore } from '@/state/useUiStore';
-import { colors, radius, spacing, typography } from '@/shared/theme/tokens';
+import { type AppColors, colors, radius, spacing, typography } from '@/shared/theme/tokens';
 
-const TOPICS: { id: CourseTopicId; label: string; icon: keyof typeof Ionicons.glyphMap; desc: string }[] = [
-  { id: 'marketing', label: 'Marketing y Pauta', icon: 'megaphone-outline', desc: 'Anuncios y campañas para medir resultados.' },
-  { id: 'diseno', label: 'Diseño y Contenido', icon: 'color-palette-outline', desc: 'Identidad visual y piezas para comunicar.' },
-  { id: 'ventas', label: 'Ventas y Negocios', icon: 'logo-whatsapp', desc: 'Conversaciones que convierten el interés en venta.' },
-  { id: 'tecnologia', label: 'Tecnología e IA', icon: 'hardware-chip-outline', desc: 'Automatización aplicada al trabajo diario.' },
+const TOPICS: { id: CourseTopicId; label: MessageKey; icon: keyof typeof Ionicons.glyphMap; desc: MessageKey }[] = [
+  { id: 'marketing', label: 'topic.marketing', icon: 'megaphone-outline', desc: 'topic.marketingDesc' },
+  { id: 'diseno', label: 'topic.design', icon: 'color-palette-outline', desc: 'topic.designDesc' },
+  { id: 'ventas', label: 'topic.sales', icon: 'logo-whatsapp', desc: 'topic.salesDesc' },
+  { id: 'tecnologia', label: 'topic.tech', icon: 'hardware-chip-outline', desc: 'topic.techDesc' },
 ];
 
-const METHODOLOGY = [
-  { icon: 'time-outline' as const, title: 'Clases directas', body: 'Cada lección va a la ejecución, para aplicarla el mismo día.' },
-  { icon: 'shield-checkmark-outline' as const, title: 'Constancia con QR', body: 'Certificado verificable para compartir cuando terminas el curso.' },
-  { icon: 'logo-whatsapp' as const, title: 'Soporte en Honduras', body: 'Dudas de acceso, tareas o campañas por WhatsApp.' },
+const METHODOLOGY: { icon: keyof typeof Ionicons.glyphMap; title: MessageKey; body: MessageKey }[] = [
+  { icon: 'time-outline', title: 'method.direct', body: 'method.directBody' },
+  { icon: 'shield-checkmark-outline', title: 'method.cert', body: 'method.certBody' },
+  { icon: 'logo-whatsapp', title: 'method.support', body: 'method.supportBody' },
 ];
 
-const FAQ_ITEMS = [
-  ['¿Cómo empiezo un curso?', 'Elige un curso, revisa su contenido e inscríbete. Entra con el mismo correo para verlo en Mis cursos.'],
-  ['¿Puedo ver una clase antes de inscribirme?', 'Si el curso tiene una clase de muestra, aparece marcada en el temario.'],
-  ['¿En qué horario puedo estudiar?', 'Las clases quedan grabadas. Tu avance se guarda para cuando vuelvas.'],
-  ['¿Dónde están los materiales?', 'Dentro de cada clase, en Materiales y descargas.'],
-  ['¿Cómo consigo mi constancia?', 'Completa las clases y las actividades. Después puedes emitirla desde el curso.'],
-] as const;
+const FAQ_ITEMS: [MessageKey, MessageKey][] = [
+  ['faq.q1', 'faq.a1'],
+  ['faq.q2', 'faq.a2'],
+  ['faq.q3', 'faq.a3'],
+  ['faq.q4', 'faq.a4'],
+  ['faq.q5', 'faq.a5'],
+];
 
 export default function HomeScreen() {
+  const { colors, styles } = useStyles();
+  const { t } = useI18n();
   const router = useRouter();
   const { isDesktop } = useResponsive();
   const setSelectedTopic = useUiStore((state) => state.setSelectedTopic);
@@ -47,20 +51,18 @@ export default function HomeScreen() {
 
   return (
     <Screen>
-      <ErrorBoundary fallbackTitle="Error al mostrar el inicio">
+      <ErrorBoundary fallbackTitle={t('home.error')}>
         <View style={[styles.hero, isDesktop && styles.heroDesktop]}>
           <View style={styles.heroLeft}>
-            <Text style={styles.heroEyebrow}>CLUSTER ACADEMIA · APRENDE HACIENDO</Text>
+            <Text style={styles.heroEyebrow}>{t('home.eyebrow')}</Text>
             <Text style={[styles.heroTitle, isDesktop && styles.heroTitleDesktop]}>
-              Aprende marketing que <Text style={styles.heroItalic}>sí vende.</Text>
+              {t('home.title')} <Text style={styles.heroItalic}>{t('home.titleEm')}</Text>
             </Text>
-            <Text style={styles.heroSubtitle}>
-              Cursos prácticos del equipo de Cluster, en lempiras y sin comisión por cambio de divisa.
-            </Text>
+            <Text style={styles.heroSubtitle}>{t('home.subtitle')}</Text>
             <View style={styles.heroActions}>
-              <Button label="Explorar cursos" variant="dark" onPress={() => router.push('/(tabs)/catalog')} />
+              <Button label={t('home.explore')} variant="dark" onPress={() => router.push('/(tabs)/catalog')} />
               <Button
-                label="Empezar gratis"
+                label={t('home.freeStart')}
                 variant="secondary"
                 onPress={() => router.push(freeCourse ? `/course/${freeCourse.slug}` : '/(tabs)/catalog')}
               />
@@ -86,15 +88,15 @@ export default function HomeScreen() {
             <View style={styles.heroCardBody}>
               <View style={styles.heroCardTop}>
                 <Text style={styles.heroCardMeta}>
-                  {heroCourse?.data.lessonCount || 6} clases
+                  {heroCourse?.data.lessonCount || 6} {t('home.lessons')}
                   {heroCourse?.durationLabel ? ` · ${heroCourse.durationLabel}` : ''}
                 </Text>
-                <Badge label={heroCourse?.data.enrolled ? 'En progreso' : 'Para empezar'} tone="mustard" />
+                <Badge label={heroCourse?.data.enrolled ? t('home.inProgress') : t('home.toStart')} tone="mustard" />
               </View>
               <Text style={styles.heroCardTitle}>{heroCourse?.title || 'Meta Ads para negocios locales'}</Text>
               {heroCourse?.data.enrolled ? <ProgressBar percent={heroCourse.progressPercent} /> : null}
               <Pressable onPress={() => router.push(heroCourse ? `/course/${heroCourse.slug}` : '/(tabs)/catalog')}>
-                <Text style={styles.inlineLinkText}>{heroCourse?.data.enrolled ? 'Continuar lección' : 'Ver la clase de muestra'}</Text>
+                <Text style={styles.inlineLinkText}>{heroCourse?.data.enrolled ? t('home.continue') : t('home.preview')}</Text>
               </Pressable>
             </View>
           </Card>
@@ -116,22 +118,22 @@ export default function HomeScreen() {
                 </View>
                 <Text style={styles.topicCount}>{countByTopic(topic.id)}</Text>
               </View>
-              <Text style={styles.topicTitle}>{topic.label}</Text>
-              <Text style={styles.topicDesc} numberOfLines={2}>{topic.desc}</Text>
+              <Text style={styles.topicTitle}>{t(topic.label)}</Text>
+              <Text style={styles.topicDesc} numberOfLines={2}>{t(topic.desc)}</Text>
             </Pressable>
           ))}
         </View>
 
         <View style={styles.section}>
           <SectionHeader
-            eyebrow="Plan de estudios"
-            title="Cursos para aplicar esta semana"
-            action={<Button label="Ver catálogo" variant="ghost" icon="arrow-forward" onPress={() => router.push('/(tabs)/catalog')} />}
+            eyebrow={t('home.plan')}
+            title={t('home.week')}
+            action={<Button label={t('home.catalog')} variant="ghost" icon="arrow-forward" onPress={() => router.push('/(tabs)/catalog')} />}
           />
           {isLoading ? (
             <CourseListSkeleton count={4} desktopColumns={4} />
           ) : isError ? (
-            <ErrorFallback title="No pudimos cargar los cursos" onRetry={() => refetch()} />
+            <ErrorFallback title={t('home.loadError')} onRetry={() => refetch()} />
           ) : (
             <ResponsiveGrid desktopColumns={4} tabletColumns={2} mobileColumns={1}>
               {(courses || []).map((course) => (
@@ -142,23 +144,23 @@ export default function HomeScreen() {
         </View>
 
         <Card style={styles.methodSection}>
-          <SectionHeader eyebrow="Sin relleno" title="Hecho para quien ya tiene un negocio" />
+          <SectionHeader eyebrow={t('home.methodEyebrow')} title={t('home.methodTitle')} />
           <View style={styles.methodGrid}>
             {METHODOLOGY.map((item) => (
               <View key={item.title} style={styles.methodItem}>
                 <View style={styles.methodIcon}>
                   <Ionicons name={item.icon} size={18} color={colors.primary} />
                 </View>
-                <Text style={styles.methodTitle}>{item.title}</Text>
-                <Text style={styles.methodBody}>{item.body}</Text>
+                <Text style={styles.methodTitle}>{t(item.title)}</Text>
+                <Text style={styles.methodBody}>{t(item.body)}</Text>
               </View>
             ))}
           </View>
           <View style={styles.paymentBar}>
-            <Text style={styles.paymentTitle}>Tarjeta o transferencia en lempiras</Text>
-            <Text style={styles.paymentSub}>BAC, Ficohsa, Atlántida y Banpaís. Sin comisión por cambio de divisa.</Text>
+            <Text style={styles.paymentTitle}>{t('home.payTitle')}</Text>
+            <Text style={styles.paymentSub}>{t('home.paySub')}</Text>
             <Pressable onPress={() => Linking.openURL('https://wa.me/50499990000')}>
-              <Text style={styles.inlineLinkText}>Hablar por WhatsApp</Text>
+              <Text style={styles.inlineLinkText}>{t('home.whatsapp')}</Text>
             </Pressable>
           </View>
         </Card>
@@ -175,27 +177,27 @@ export default function HomeScreen() {
                 />
               </View>
               <View style={styles.freeCopy}>
-                <Badge label="Empieza sin costo" tone="mustard" />
+                <Badge label={t('home.freeBadge')} tone="mustard" />
                 <Text style={styles.freeTitle}>{freeCourse.title}</Text>
                 <Text style={styles.freeDesc} numberOfLines={3}>{freeCourse.data.description}</Text>
-                <Button label="Empezar este curso" variant="primary" onPress={() => router.push(`/course/${freeCourse.slug}`)} />
+                <Button label={t('home.startCourse')} variant="primary" onPress={() => router.push(`/course/${freeCourse.slug}`)} />
               </View>
             </View>
           </Card>
         ) : null}
 
         <View style={styles.faqWrap}>
-          <SectionHeader eyebrow="Dudas rápidas" title="Preguntas frecuentes" />
+          <SectionHeader eyebrow={t('home.faqEyebrow')} title={t('home.faqTitle')} />
           <Card padded={false}>
             {FAQ_ITEMS.map(([question, answer], idx) => {
               const expanded = openFaq === idx;
               return (
                 <View key={question} style={[styles.faqItem, idx > 0 && styles.faqDivider]}>
                   <Pressable onPress={() => setOpenFaq(expanded ? null : idx)} style={styles.faqTrigger}>
-                    <Text style={styles.faqQuestion}>{question}</Text>
+                    <Text style={styles.faqQuestion}>{t(question)}</Text>
                     <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={18} color={colors.primary} />
                   </Pressable>
-                  {expanded ? <Text style={styles.faqAnswer}>{answer}</Text> : null}
+                  {expanded ? <Text style={styles.faqAnswer}>{t(answer)}</Text> : null}
                 </View>
               );
             })}
@@ -206,7 +208,8 @@ export default function HomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function buildStyles(colors: AppColors) {
+  return StyleSheet.create({
   hero: { gap: spacing.xl, paddingVertical: spacing.md },
   heroDesktop: { flexDirection: 'row', alignItems: 'center', gap: spacing.xxxl },
   heroLeft: { flex: 1, gap: spacing.lg },
@@ -297,3 +300,10 @@ const styles = StyleSheet.create({
   faqQuestion: { ...typography.label, fontSize: 15, color: colors.ink, flex: 1 },
   faqAnswer: { ...typography.bodySm, color: colors.muted, marginTop: spacing.sm },
 });
+}
+
+
+function useStyles() {
+  const { colors } = useTheme();
+  return { colors, styles: useMemo(() => buildStyles(colors), [colors]) };
+}
