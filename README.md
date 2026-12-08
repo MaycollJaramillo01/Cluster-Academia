@@ -11,6 +11,23 @@ Aplicación independiente para Academia, CRM interno, sitios publicados desde el
 
 Deja `CRM_OPERATIONS_ENABLED=false` en Preview. Carga exclusivamente credenciales de prueba para pagos, correos, mensajes y almacenamiento. En Vercel define `ACADEMIA_BASE_URL` con el origen público en producción. El cliente de base usa únicamente `DATABASE_URL`.
 
+## Despliegues
+
+Este repositorio es el backend de todo el proyecto. El front (web, iOS y Android) vive en [Academia-Cluster-App](https://github.com/MaycollJaramillo01/Academia-Cluster-App) y solo habla con este servidor por `/api/academia/v1`.
+
+| Pieza | Repositorio | Vercel / EAS | URL de producción |
+| --- | --- | --- | --- |
+| Backend (Next, API, panel, crons) | Cluster-Academia | proyecto `cluster-academia` | https://cluster-academia.vercel.app |
+| Front web (Expo) | Academia-Cluster-App | proyecto `academia-cluster-app` | https://academia-cluster-app.vercel.app |
+| Front móvil | Academia-Cluster-App | EAS `cluster-academia` (perfiles `preview` y `production`) | — |
+
+Ambos proyectos de Vercel publican producción desde `main` y una Preview por rama. La conexión se hace con dos variables:
+
+- En el front, `EXPO_PUBLIC_API_URL` = origen del backend. Se fija en el build: después de cambiarla hay que redesplegar el front.
+- En el backend, `EXPO_PUBLIC_WEB_ORIGIN` = origen del front web. Es el único origen que el CORS acepta en producción, además de `ACADEMIA_BASE_URL`. Después de cambiarla hay que redesplegar el backend.
+
+Las Preview del front no pasan el CORS de producción. Para probarlas, usa el front en local (`localhost:8081` está permitido).
+
 ## Enviar eventos y leads de otros sitios
 
 El backend del sitio origen envía un POST a `/api/crm/ingest`. Cada sitio se autoriza por separado con un token de al menos 32 caracteres. Guarda en el destino `CRM_INGEST_KEYS` como un objeto JSON cuyas claves son los hostnames, por ejemplo `{"www.cluster.marketing":"<token-del-sitio>"}`. Guarda la URL del receptor y el token como secretos de servidor en el origen.
