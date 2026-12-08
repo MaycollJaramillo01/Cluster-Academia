@@ -1,6 +1,6 @@
 # Mapa de pagos (AC-204)
 
-Lectura del código de `08b98f1` del 30 de noviembre de 2026, actualizada con el cambio de AC-209 en la conciliación. Cumple el [apartado D1](PLAN-PAGOS-CONCILIACION.md#d1-mapa-por-proveedor) del plan de pagos: describe cada flujo vigente con sus IDs, claves y recuperación. No cambia pagos, proveedores ni datos, ni adopta políticas; devoluciones, monedas y liquidaciones siguen pendientes de N03–N07 ([comportamiento vigente](PLAN-PRUEBAS-Y-DECISIONES.md#comportamiento-vigente-en-el-código-ac-005)).
+Lectura del código de `08b98f1` del 30 de noviembre de 2026, actualizada con el cambio de AC-209 en la conciliación. Cumple el [apartado D1](PLAN-PAGOS-CONCILIACION.md#d1-mapa-por-proveedor) del plan de pagos: describe cada flujo vigente con sus IDs, claves y recuperación. No cambia pagos, proveedores ni datos. Devoluciones, monedas y liquidaciones quedaron decididas después en la [v1.0 del 2 de diciembre](PLAN-PRUEBAS-Y-DECISIONES.md#1-decisiones-que-determinan-la-implementación); este mapa describe el código anterior y no las implementa.
 
 ## 1. Alcance
 

@@ -34,7 +34,7 @@ export async function POST(request: Request) {
     description: 'Donación a la academia',
     method: body.method,
     cancelPath: '/academia/apoyar',
-    app: body.client === 'app',
+    returnTo: body.client === 'web' ? 'web' : body.client === 'app' ? 'app' : undefined,
   });
   if (!result.ok) return jsonResponse(request, { error: result.error }, result.status);
   return jsonResponse(request, result.body, result.status);

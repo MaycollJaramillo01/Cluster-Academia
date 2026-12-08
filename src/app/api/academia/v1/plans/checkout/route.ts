@@ -32,7 +32,7 @@ export async function POST(request: Request) {
     description: `Membresía ${plan.name}`,
     method: body.method,
     cancelPath: '/academia/suscripcion',
-    app: body.client === 'app',
+    returnTo: body.client === 'web' ? 'web' : body.client === 'app' ? 'app' : undefined,
   });
   if (!result.ok) return jsonResponse(request, { error: result.error }, result.status);
   return jsonResponse(request, result.body, result.status);

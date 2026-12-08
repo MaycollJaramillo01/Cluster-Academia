@@ -121,9 +121,10 @@ export default async function CourseCatalogPage({
   const pct = lessonCount ? Math.round((doneCount / lessonCount) * 100) : 0;
   const lessonUrl = (lesson: { slug: string }) => `/academia/${course.slug}/${lesson.slug}`;
   const [firstLesson] = lessonOrder(course.sections, course.lessons);
-  const sample = hasAccess || paused ? undefined : paid ? course.lessons.find((lesson) => lesson.preview_public) : firstLesson;
+  const previews = paid ? course.lessons.filter((lesson) => lesson.preview_public) : [];
+  const sample = hasAccess || paused ? undefined : previews[0] ?? (personId ? firstLesson : undefined);
   const openLessons = access?.unlocked ?? new Set(
-    paid ? course.lessons.filter((lesson) => lesson.preview_public).map((lesson) => lesson.id) : firstLesson ? [firstLesson.id] : [],
+    previews.length ? previews.map((lesson) => lesson.id) : personId && firstLesson ? [firstLesson.id] : [],
   );
   const teacherName = course.teacher_name.trim() || 'Academia Cluster';
   const byAcademy = teacherName === 'Academia Cluster';

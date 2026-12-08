@@ -188,7 +188,7 @@ async function main() {
   assert.equal(await ownsCourse(personId, courseId), true);
   assert.equal((await myCourses(personId)).find((course) => course.slug === 'versiones-qa')?.availability, 'Acceso al curso pausado');
   assert.equal(await canReadCourse(personId, { id: courseId, price_cents: 0, teacher_id: 'versiones-teacher' }), false);
-  assert.equal(await canReadCourse('', { id: courseId, price_cents: 0, teacher_id: 'versiones-teacher' }), true);
+  assert.equal(await canReadCourse('', { id: courseId, price_cents: 0, teacher_id: 'versiones-teacher' }), false);
   signIn('profesor', teacher);
   assert.match(await redirected(() => sendAccess('resume')), /guardado=solicitud-acceso/);
   const rejectedResume = await currentRequest();

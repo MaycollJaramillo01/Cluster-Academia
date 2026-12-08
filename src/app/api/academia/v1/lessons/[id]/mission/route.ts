@@ -1,6 +1,6 @@
 import { crm } from '@/lib/crm/db';
 import { canReadCourse, getPerson } from '@/lib/valux/data';
-import { gradeMission, parseMission } from '@/lib/valux/mission';
+import { coursePassPercent, gradeMission, parseMission } from '@/lib/valux/mission';
 import { jsonResponse, optionsResponse, readApiPersonId } from '@/lib/valux/api-v1';
 
 export const runtime = 'nodejs';
@@ -51,7 +51,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     const match = key.match(/(\d+)$/);
     return match ? answers[Number(match[1])] || '' : '';
   };
-  const result = gradeMission(mission, read);
+  const result = gradeMission(mission, read, await coursePassPercent(row.course_id));
   if (result.passed) {
     const free = (Number(row.price_cents) || 0) <= 0;
     const missionPoints = 20;

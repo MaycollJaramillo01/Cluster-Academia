@@ -52,6 +52,9 @@ async function migrate(sql: Sql) {
   for (const statement of STATEMENTS) {
     await sql.query(statement);
   }
+  await sql.query(`ALTER TABLE valux_people ADD COLUMN IF NOT EXISTS photo_url TEXT NOT NULL DEFAULT ''`);
+  await sql.query(`ALTER TABLE lms_enrollments ADD COLUMN IF NOT EXISTS access_until TIMESTAMPTZ`);
+  await sql.query(`ALTER TABLE lms_courses ADD COLUMN IF NOT EXISTS pass_percent INTEGER NOT NULL DEFAULT 80`);
   // La base local puede ser la de producción: el cambio se hace con el despliegue.
   if (process.env.NODE_ENV === 'production') {
     await migrateAcademiaCurrency(sql);

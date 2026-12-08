@@ -22,7 +22,7 @@ export async function GET(request: Request, context: { params: Promise<{ slug: s
   const personId = readApiPersonId(request);
   const [enrolled, canRead, ratings, reviews] = await Promise.all([
     personId ? ownsCourse(personId, course.id) : Promise.resolve(false),
-    personId ? canReadCourse(personId, course) : Promise.resolve(course.price_cents === 0),
+    canReadCourse(personId, course),
     catalogCourseRatings([course.id]),
     getCourseReviews(course.id, personId),
   ]);
@@ -78,7 +78,7 @@ export async function GET(request: Request, context: { params: Promise<{ slug: s
   const lessons = await Promise.all(
     ordered.map(async (item) => {
       const done = Boolean(access?.done.has(item.id));
-      const unlocked = Boolean(access?.unlocked.has(item.id)) || item.preview_public || (course.price_cents === 0 && !personId && item.id === ordered[0]?.id);
+      const unlocked = Boolean(access?.unlocked.has(item.id)) || item.preview_public;
       const raw = unlocked ? detailById.get(item.id) : undefined;
       const embed = raw?.video_url ? lessonEmbed(raw.video_url) : '';
       const direct = !embed && raw?.video_url ? directLessonVideo(raw.video_url) : '';

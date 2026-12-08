@@ -33,7 +33,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     description: product.title,
     method: body.method,
     cancelPath: `/academia/marketplace/${encodeURIComponent(product.id)}`,
-    app: body.client === 'app',
+    returnTo: body.client === 'web' ? 'web' : body.client === 'app' ? 'app' : undefined,
   });
   if (!result.ok) return jsonResponse(request, { error: result.error }, result.status);
   if (result.body.status === 'enrolled') refreshAcademia();

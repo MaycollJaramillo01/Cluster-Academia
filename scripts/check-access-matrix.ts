@@ -95,7 +95,7 @@ async function main() {
     'm-sin-plan': false, 'm-suscriptor': false, 'm-junta': true,
   });
   await check('curso gratuito', (id) => canReadCourse(id, { id: 'm-curso-gratis', price_cents: 0, teacher_id: '', plan_level: 0 }), {
-    '': true, 'no-existe': true, 'm-inactivo': true, 'm-pausado': false,
+    '': false, 'no-existe': true, 'm-inactivo': true, 'm-pausado': false,
   });
   console.log('OK Orden de la regla de cursos: pausa, gratuidad, persona, rol, matrícula y nivel');
 

@@ -94,6 +94,7 @@ export function mapPersonDto(person: ValuxPerson & { phone?: string }, xp = 0, r
     consentEmail: person.consent_email,
     consentWhatsapp: person.consent_whatsapp,
     reminders: !person.reminders_off,
+    photoUrl: person.photo_url || '',
     xp,
     role,
   };

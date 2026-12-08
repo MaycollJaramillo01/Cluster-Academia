@@ -34,7 +34,7 @@ export async function POST(request: Request, context: { params: Promise<{ slug: 
     description: `${course.upsell.title} (oferta)`,
     method: body.method,
     cancelPath: `/academia/${encodeURIComponent(course.slug)}`,
-    app: body.client === 'app',
+    returnTo: body.client === 'web' ? 'web' : body.client === 'app' ? 'app' : undefined,
   });
   if (!result.ok) return jsonResponse(request, { error: result.error }, result.status);
   return jsonResponse(request, result.body, result.status);

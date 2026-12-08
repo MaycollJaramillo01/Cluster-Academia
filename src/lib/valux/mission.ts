@@ -69,13 +69,32 @@ export function publicMission(mission: Mission) {
   return { kind: 'quiz' as const, questions: mission.questions.map(({ prompt, options }) => ({ prompt, options })) };
 }
 
-export function gradeMission(mission: Exclude<Mission, { kind: 'assignment' }>, read: (key: string) => string) {
+export function gradeMission(
+  mission: Exclude<Mission, { kind: 'assignment' }>,
+  read: (key: string) => string,
+  passPercent = 80,
+) {
+  const need = Math.min(100, Math.max(1, Math.round(passPercent) || 80));
+  const score = (correct: number, total: number) => ({
+    correct,
+    total,
+    passed: total > 0 && correct * 100 >= total * need,
+  });
   if (mission.kind === 'checklist') {
     const correct = mission.items.filter((_, index) => read(`item${index}`) === '1').length;
-    return { correct, total: mission.items.length, passed: correct === mission.items.length };
+    return score(correct, mission.items.length);
   }
   const correct = mission.questions.filter((question, index) => read(`q${index}`) === String(question.answer)).length;
-  return { correct, total: mission.questions.length, passed: correct === mission.questions.length };
+  return score(correct, mission.questions.length);
+}
+
+export async function coursePassPercent(courseId: string) {
+  const { crm } = await import('@/lib/crm/db');
+  const sql = await crm();
+  const rows = await sql`SELECT pass_percent FROM lms_courses WHERE id = ${courseId}`;
+  const value = Number((rows[0] as { pass_percent?: unknown } | undefined)?.pass_percent);
+  if (!Number.isFinite(value) || value < 1 || value > 100) return 80;
+  return Math.round(value);
 }
 
 export function levelFor(xp: number) {

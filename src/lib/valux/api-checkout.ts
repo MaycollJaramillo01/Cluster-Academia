@@ -26,7 +26,7 @@ export async function startApiCheckout(input: {
   couponCode?: string | null;
   bump?: { itemId: string; cents: number; title: string } | null;
   cancelPath: string;
-  app?: boolean;
+  returnTo?: 'app' | 'web';
   enrolledBody?: Record<string, unknown>;
 }): Promise<ApiCheckoutResult> {
   const email = input.email.trim().toLowerCase();
@@ -36,7 +36,7 @@ export async function startApiCheckout(input: {
   const bump = input.bump && input.bump.cents > 0 && input.kind !== 'suscripcion' ? input.bump : null;
   const total = input.amountCents + (bump?.cents || 0);
   const base = academiaBase();
-  const appQuery = input.app ? '&app=1' : '';
+  const appQuery = input.returnTo === 'web' ? '&web=1' : input.returnTo === 'app' ? '&app=1' : '';
 
   await trackEvent('checkout_started', {
     email,
@@ -109,7 +109,7 @@ export async function startApiCheckout(input: {
         monthly_cents: String(input.monthlyCents || 0),
       },
       successUrl: `${base}/academia/stripe/retorno?session_id={CHECKOUT_SESSION_ID}${appQuery}`,
-      cancelUrl: `${base}${input.cancelPath}${appQuery ? `${input.cancelPath.includes('?') ? '&' : '?'}app=1` : ''}`,
+      cancelUrl: `${base}${input.cancelPath}${appQuery ? `${input.cancelPath.includes('?') ? '&' : '?'}${input.returnTo === 'web' ? 'web=1' : 'app=1'}` : ''}`,
     });
     const sql = await crm();
     await sql`

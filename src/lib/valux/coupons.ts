@@ -59,11 +59,15 @@ export async function applyCoupon(rawCode: string, courseId: string, priceCents:
   return { ok: true as const, code, cents: Math.max(0, priceCents - Math.max(0, off)) };
 }
 
-// Se cuenta un uso cuando la venta queda entregada (pago confirmado o curso gratis con cupón).
-// ponytail: dos pagos simultáneos con el último uso pueden pasar ambos; el tope es orientativo, no contable.
+// Se cuenta un uso al entregar. El tope es estricto: si no queda cupo, no incrementa.
 export async function countCouponUse(code: string | null | undefined) {
   const clean = cleanCode(code || '');
-  if (!clean) return;
+  if (!clean) return false;
   const sql = await crm();
-  await sql`UPDATE valux_coupons SET uses = uses + 1 WHERE code = ${clean}`;
+  const rows = await sql`
+    UPDATE valux_coupons SET uses = uses + 1
+    WHERE code = ${clean} AND (max_uses IS NULL OR uses < max_uses)
+    RETURNING code
+  `;
+  return rows.length > 0;
 }

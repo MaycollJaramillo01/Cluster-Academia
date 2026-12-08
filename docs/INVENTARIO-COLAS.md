@@ -68,4 +68,4 @@ Comportamiento vigente que no se cambia sin decisión:
 5. Los reintentos de pagos, transferencias y sincronizaciones no tienen límite ni estado de revisión; solo los pagos con tarjeta alertan, a través de la conciliación nocturna.
 6. Las alertas se agrupan por tema durante una hora; un fallo repetido en distintas rutas genera un correo por ruta (N14, AC-307).
 
-**Estado:** inventario completo de colas, ejecutores y variables (AC-305). AC-306 separó el rechazo en los seguimientos y fijó con pruebas el comportamiento de las demás colas; las opciones para la cola de correo y las del CRM están en su [registro](PLAN-PRUEBAS-Y-DECISIONES.md#30-de-noviembre-de-2026--ac-306) y esperan N14, igual que AC-307.
+**Estado:** inventario completo de colas, ejecutores y variables (AC-305). AC-306 separó el rechazo en los seguimientos y fijó con pruebas el comportamiento de las demás colas. N14 propone, sin confirmar, la opción C para el correo y la B para CRM y postulaciones ([registro de AC-306](PLAN-PRUEBAS-Y-DECISIONES.md#30-de-noviembre-de-2026--ac-306) y [v1.0](PLAN-PRUEBAS-Y-DECISIONES.md#1-decisiones-que-determinan-la-implementación)). AC-307 sigue igual.

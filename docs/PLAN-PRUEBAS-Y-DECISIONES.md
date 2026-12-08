@@ -1,6 +1,6 @@
 # Registro de decisiones y pruebas de Cluster Academia
 
-Complemento del [plan maestro](PLAN-MAESTRO-ACADEMIA.md). Estado inicial: **propuesto**, sin decisiones adicionales asumidas ni pruebas nuevas ejecutadas al crear este archivo.
+Complemento del [plan maestro](PLAN-MAESTRO-ACADEMIA.md). Estado inicial: **propuesto**, sin decisiones adicionales asumidas ni pruebas nuevas ejecutadas al crear este archivo. El 2 de diciembre de 2026, Dirección de producto cerró N01–N15 en la versión 1.0. Esa política todavía no está implementada ni probada.
 
 ## 1. Decisiones que determinan la implementación
 
@@ -26,11 +26,43 @@ No son preguntas que deban bloquear toda la ejecución: inventario, pruebas de i
 
 | ID | Decisión adoptada | Responsable | Fecha | Enlace/evidencia |
 |---|---|---|---|---|
-| — | Pendiente de completar | — | — | — |
+| N01 | Modelo mixto: cursos y talleres sueltos, membresías por niveles, programas de certificación, productos digitales y donaciones. Un curso puede venderse solo, entrar en niveles elegidos o ambas cosas. Las fuentes de acceso siguen siendo independientes, incluidas las concesiones manuales. | Dirección de producto | 2 de diciembre de 2026 | v1.0. Sin pruebas de software nuevas. |
+| N02 | La compra individual da acceso 12 meses desde la compra. El progreso y el historial se conservan al vencer. | Dirección de producto | 2 de diciembre de 2026 | v1.0. La migración de compras previas sin vencimiento no está aprobada. |
+| N03 | La cancelación voluntaria mantiene el acceso hasta el fin del periodo pagado. | Dirección de producto | 2 de diciembre de 2026 | v1.0. La gracia de tres días es una propuesta, no una confirmación. |
+| N04 | Devolución total: se retira el derecho asociado. Parcial: se conserva. Disputa: se suspende ese derecho y se restituye si procede. Los derechos independientes se conservan. No se revocan constancias por una devolución; aplica N10. | Dirección de producto | 2 de diciembre de 2026 | v1.0. La ventana, las excepciones y las condiciones legales no están definidas. |
+| N05 | Lanzamiento en Honduras, precios en HNL, con arquitectura lista para USD y otras monedas. No se alteran ventas ni suscripciones históricas. Se elimina la dependencia del tipo fijo 27. | Dirección de producto | 2 de diciembre de 2026 | v1.0. Impuestos, liquidación bancaria y moneda de pago a docentes quedan por validar. |
+| N06 | Límite estricto de usos del cupón. El cupo se reserva al iniciar el pago, se confirma al cobrar y se libera si expira o se cancela. El alcance sigue siendo solo cursos. | Dirección de producto | 2 de diciembre de 2026 | v1.0. Faltan la duración de la reserva y el pago tardío sin cupo. |
+| N07 | Varios instructores por curso. Comisión general del 30 %, configurable incluso a 0 %; honorario fijo, porcentaje o ambos; reparto configurable. Liquidación mensual hasta el día 10 del mes siguiente. Las membresías no se reparten solas. | Dirección de producto | 2 de diciembre de 2026 | v1.0. Faltan la base de la comisión y quién paga. |
+| N08 | Las actualizaciones son gratuitas mientras el acceso esté vigente. El progreso completado se conserva; las lecciones nuevas quedan pendientes. Un cambio significativo pide aprobación administrativa. Las constancias ya emitidas siguen válidas. No se exige una versión fija por alumno. | Dirección de producto | 2 de diciembre de 2026 | v1.0. Falta definir qué es un cambio significativo y cómo se retira una lección. |
+| N09 | Nota mínima del 80 % por defecto, configurable por curso. Intentos ilimitados por defecto, con posibilidad de limitar. Cuestionarios automáticos, tareas con revisión manual, historial de intentos y cursos sin evaluación obligatoria. | Dirección de producto | 2 de diciembre de 2026 | v1.0. Faltan la retención de respuestas y quién puede ver el historial. |
+| N10 | Constancias de finalización y certificados especializados son cosas distintas. Se emiten al cumplir requisitos, con QR e identificador público, PDF y opción de LinkedIn. Se pueden reemitir por corrección y revocar por fraude, con motivo. Siguen válidas aunque venza el acceso. La certificación puede ir incluida o con pago aparte. | Dirección de producto | 2 de diciembre de 2026 | v1.0. Falta qué datos se publican y si un enlace reemplazado se conserva. |
+| N11 | Una persona, un identificador. El correo es la búsqueda principal y el teléfono, la secundaria. Cambiar datos exige verificación previa. Los duplicados ambiguos van a revisión; no se fusionan solos. | Dirección de producto | 2 de diciembre de 2026 | v1.0. Antes de migrar hay que comprobar si `lms_contact_identity_v1` corrió en producción. |
+| N12 | Una organización, Cluster Aprende, preparada para una expansión futura. No se construye un SaaS multiempresa ahora. | Dirección de producto | 2 de diciembre de 2026 | v1.0. El diseño multiempresa queda fuera de alcance. |
+| N13 | Agente de IA continuo, escalamiento humano, WhatsApp, correo y plataforma. El historial vive en el CRM. Una persona responde en un máximo de 24 horas hábiles. Hay moderación, apelaciones y avisos de estado. El compromiso es de respuesta, no de resolución. | Dirección de producto | 2 de diciembre de 2026 | v1.0. Faltan el horario hábil, las categorías y los responsables. |
+| N14 | Monitoreo continuo, alertas críticas inmediatas, respaldo diario y recuperación a un punto anterior cuando se pueda. Objetivos: RTO de 4 horas y RPO de 15 minutos. No se reenvían solos los resultados inciertos. | Dirección de producto | 2 de diciembre de 2026 | v1.0. RTO y RPO no están verificados. Las opciones de cola no están confirmadas. |
+| N15 | Lanzamiento en español, con arquitectura lista para otros idiomas. Subtítulos editables, transcripciones, móvil, redes lentas y avance hacia WCAG 2.2 AA. Otros idiomas no retrasan el lanzamiento. | Dirección de producto | 2 de diciembre de 2026 | v1.0. Faltan las fases y el mínimo de accesibilidad antes de publicar. |
+
+Los criterios marcados abajo como propuesta o pendiente no son una aprobación más. No se cambian derechos históricos hasta que exista una política de migración aprobada.
+
+| ID | Sigue sin aprobar |
+|---|---|
+| N02 | Cómo migrar las compras que hoy no vencen. Propuesta, no confirmada: ocultar del catálogo un curso retirado sin cortar el acceso ya pagado, salvo causa justificada. |
+| N03 | Gracia de tres días y recordatorios por correo y WhatsApp o SMS. Se dio por aceptada al seguir la conversación; hace falta confirmarla. También la cadencia, el consentimiento y el canal alternativo. |
+| N04 | Ventana de devolución, excepciones y condiciones legales o comerciales. Propuesta: aprobación administrativa con motivo y evidencia, para cobros duplicados, acceso no entregado o errores verificables. |
+| N05 | Capacidades reales de Stripe, liquidación bancaria, impuestos y comisiones. Propuesta: liquidar a docentes en HNL o USD según el contrato. |
+| N06 | Cuánto dura la reserva del cupo y qué pasa con un pago tardío cuando el cupo ya no existe. |
+| N07 | Base de la comisión (impuestos, descuentos y costos), reparto de acuerdos especiales y responsable de los pagos. |
+| N08 | Reglas para retirar lecciones y qué cuenta como cambio significativo. |
+| N09 | Cuánto se guardan las respuestas y quién puede ver el historial. |
+| N10 | Si una constancia reemplazada conserva el enlace anterior y qué datos muestra la verificación pública. |
+| N11 | Comprobar en producción si corrió `lms_contact_identity_v1` antes de migrar. |
+| N13 | Horario hábil, responsables, categorías y plazo de resolución. |
+| N14 | Confirmar las colas: correo, opción C (espera creciente y tope); CRM y postulaciones, opción B (rechazo confirmado a fallido, incierto a revisión). También límites de reintento, responsables, guardias, costo y viabilidad del RTO y el RPO. |
+| N15 | Fases y criterio mínimo de accesibilidad antes de publicar. |
 
 ### Comportamiento vigente en el código (AC-005)
 
-Lectura de la revisión `3c8d7ab` del 30 de noviembre de 2026. Describe lo que hace el código hoy, no una política aprobada: las quince decisiones siguen **pendientes, con responsable por asignar**. Que una ruta aplique estas reglas no prueba que todas lo hagan; eso corresponde a AC-201.
+Lectura de la revisión `3c8d7ab` del 30 de noviembre de 2026. Describe lo que hace el código hoy. La política aprobada es la tabla de arriba (v1.0, 2 de diciembre de 2026) y todavía no está implementada. Que una ruta aplique estas reglas no prueba que todas lo hagan; eso corresponde a AC-201.
 
 | ID | Comportamiento vigente | Evidencia | Avanza sin la decisión |
 |---|---|---|---|
@@ -52,7 +84,7 @@ Lectura de la revisión `3c8d7ab` del 30 de noviembre de 2026. Describe lo que h
 
 ### Efecto de cada respuesta en el backlog
 
-Revisión del 1 de diciembre de 2026 sobre `a24b731`. Para cada decisión, qué trabajo queda si se aprueba el comportamiento vigente y qué implica otra regla. No es una recomendación: la regla la elige quien sea responsable de producto. AC-202 y AC-210 necesitan resueltas N01 a N04.
+Revisión del 1 de diciembre de 2026 sobre `a24b731`, anterior a la respuesta de producto. Compara aprobar el código de entonces con adoptar otra regla. La regla ya elegida está en la tabla de decisiones y en el apartado siguiente.
 
 | ID | Si se aprueba lo vigente | Si se adopta otra regla |
 |---|---|---|
@@ -71,6 +103,28 @@ Revisión del 1 de diciembre de 2026 sobre `a24b731`. Para cada decisión, qué 
 | N13 | AC-409 se limita a documentar la moderación existente. | Casos de soporte o apelaciones requieren flujo, permisos e historial en AC-409. |
 | N14 | AC-307 usa el aviso por correo actual, sin guardia ni objetivos de recuperación. | Responsable, guardia u objetivos de recuperación fijan umbrales y procedimientos en AC-307 y AC-308. |
 | N15 | AC-406 se limita a inventario, ciclo de vida y pruebas por proveedor, sin subtítulos. | Subtítulos, otros idiomas o un estándar de accesibilidad amplían AC-406. |
+
+### Consecuencia de la v1.0 para el backlog
+
+Registrada el 7 de diciembre de 2026 sobre `2c52da4`. No implementa nada ni ejecuta pruebas. Separa lo que ya se puede estimar de lo que sigue cerrado.
+
+| ID | Ya se puede estimar | Sigue cerrado |
+|---|---|---|
+| N01 | Fuentes independientes, catálogo, niveles y elegibilidad. Stripe y transferencia se conservan; PayPal solo para operaciones anteriores. AC-202 y AC-210 parten de esta regla. | Nada de esta decisión. |
+| N02 | Vigencia de 12 meses por concesión, en todas las rutas, sin borrar progreso ni historial. | Migrar compras que hoy no vencen. No se tocan derechos históricos hasta esa política. |
+| N03 | Cancelación voluntaria hasta el fin del periodo pagado. Estados de cancelación, mora, gracia y vencimiento, sin reactivar por un evento viejo. | Confirmar la gracia de tres días, la cadencia y el canal de los avisos. |
+| N04 | Devolución total, parcial y disputa sobre el derecho asociado; ajuste proporcional de comisión; no revocar constancias. | Ventana, excepciones y condiciones legales. |
+| N05 | Precios por mercado, importe y moneda originales, y dejar el tipo fijo 27. | Validar Stripe, banco, impuestos y la moneda de liquidación docente. |
+| N06 | AC-208: reserva atómica, confirmación al pagar y liberación al expirar o cancelar. Solo cursos. | Duración de la reserva y pago tardío sin cupo. |
+| N07 | AC-408: varios instructores, reparto guardado al vender y panel docente. El cierre de las 23:59 de Honduras sigue como referencia. | Base de la comisión y responsable de los pagos. |
+| N08 | Actualización gratuita, progreso conservado y lecciones nuevas pendientes. AC-403 no hace falta: no hay versión fija por alumno. | Qué es un cambio significativo y cómo se retira una lección. |
+| N09 | AC-404: umbral del 80 %, intentos, historial y cursos sin evaluación, calculados en el servidor. | Retención de respuestas y permisos del historial. |
+| N10 | Emisión automática, QR, PDF, LinkedIn, reemisión y revocación con motivo. La validez no depende del acceso. | Datos públicos y enlace de una constancia reemplazada. |
+| N11 | AC-106: identificador canónico, correo y teléfono, y cola de duplicados ambiguos. | Comprobar `lms_contact_identity_v1` en producción antes de migrar. |
+| N12 | Seguir con una organización y permisos actuales. No hay trabajo de multiempresa. | El diseño multiempresa, que queda fuera. |
+| N13 | AC-409: casos, moderación, apelaciones y respuesta humana en 24 horas hábiles. | Horario hábil, categorías y responsables. |
+| N14 | Monitoreo, alertas críticas, respaldo diario y no reenviar resultados inciertos. El respaldo diario no alcanza un RPO de 15 minutos. | Confirmar las opciones de cola, los reintentos, la guardia y si el RTO y el RPO son viables. |
+| N15 | AC-406 en español, con textos separables, móvil y avance hacia WCAG 2.2 AA. | Fases y mínimo de accesibilidad antes de publicar. Otros idiomas no bloquean el lanzamiento. |
 
 ## 2. Catálogo de pruebas por riesgo
 
@@ -553,4 +607,22 @@ Riesgos, recuperación y responsable:
 - Se puede volver al despliegue anterior o revertir la fusión, porque no cambia el esquema. Lo que se escriba entretanto en la base no se deshace.
 - Responsable: por asignar.
 Estado: las correcciones están verificadas en CI y publicadas en Producción. AC-101 queda verificado en las pruebas 1 a 6, y AC-102, en la instalación vacía; el resto depende de AC-004. No se ha hecho el corte.
+```
+
+### 7 de diciembre de 2026 · Registro de las decisiones N01–N15
+
+```text
+ID y alcance: asentar la versión 1.0 de Dirección de producto (2 de diciembre de 2026) en este registro y en el backlog. Solo documentación. No implementa comportamiento ni ejecuta pruebas.
+Revisión inicial: 2c52da4. Final: el commit que añada esta entrada, si se crea.
+Archivos y entidades afectadas: este registro y BACKLOG-IMPLEMENTACION-ACADEMIA.md. Ninguna tabla ni ruta.
+Comportamiento anterior y nuevo: sin cambios de software. Las decisiones describen el comportamiento deseado. El código sigue como lo describe AC-005.
+Migración y compatibilidad: no aplica. No se modifican derechos históricos.
+Entorno y tipo de datos, sin secretos: estación local, sin conexión a bases ni a proveedores.
+Comandos, suites y resultado: no se ejecutaron suites. El documento de origen dice que el CI 46709681237 del 1 de diciembre aprobó 29 de 29 suites aisladas, y que AC-304, AC-210 y AC-402 solo se verificaron en la parte independiente de las decisiones.
+Casos no probados y motivo: todo el comportamiento nuevo. No hay pruebas de software para este documento.
+Riesgos, recuperación y responsable:
+- Tratar una propuesta como si estuviera aprobada cambiaría acceso, cobros o avisos sin decisión. La tabla «Sigue sin aprobar» marca esas propuestas.
+- La gracia de tres días, las opciones de cola y el RTO/RPO no están confirmados.
+- Responsable de las decisiones: Dirección de producto. Responsables técnicos: por asignar.
+Estado: N01–N15 registradas en v1.0. La implementación y la estimación siguen pendientes. Los criterios de la tabla «Sigue sin aprobar» no desbloquean trabajo.
 ```

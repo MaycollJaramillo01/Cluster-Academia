@@ -8,7 +8,7 @@ import { crm } from '@/lib/crm/db';
 import { requireDashboard } from '@/lib/crm/session';
 import { site } from '@/lib/site';
 import { getPersonByEmail, getPerson, getPlan, ownsCourse, publishedCourse, getProduct, canReadCourse } from './data';
-import { gradeMission } from './mission';
+import { coursePassPercent, gradeMission } from './mission';
 import { lessonContext } from './lesson-progress';
 import { courseAccessPaused } from '@/lib/crm/course-access-requests';
 import { challengeProgress, getChallenge } from './challenges';
@@ -689,17 +689,13 @@ export async function saveContract(formData: FormData) {
   refresh();
 }
 
-export async function markPayout(formData: FormData) {
-  await requireDashboard('finanzas');
-  const id = field(formData, 'id');
-  if (!id) return;
+export async function settlePayout(id: string, notes = '') {
   const sql = await crm();
   if (!paypalConfigured()) {
     await sql`
-      UPDATE valux_payouts SET status = 'transferida', transferred_at = now(), notes = ${field(formData, 'notes') || null}
+      UPDATE valux_payouts SET status = 'transferida', transferred_at = now(), notes = ${notes || null}
       WHERE id = ${id} AND status = 'pendiente' AND amount_cents > 0
     `;
-    refresh();
     return;
   }
 
@@ -724,10 +720,16 @@ export async function markPayout(formData: FormData) {
     await sql`UPDATE valux_payouts y SET notes = 'Falta el correo de PayPal del vendedor.' FROM valux_people p
       WHERE y.id = ${id} AND y.seller_id = p.id AND y.status = 'pendiente'
         AND NULLIF(TRIM(p.paypal_email), '') IS NULL`;
-    refresh();
     return;
   }
   await resolvePaypalPayout(id, token, entry);
+}
+
+export async function markPayout(formData: FormData) {
+  await requireDashboard('finanzas');
+  const id = field(formData, 'id');
+  if (!id) return;
+  await settlePayout(id, field(formData, 'notes'));
   refresh();
 }
 
@@ -770,10 +772,7 @@ export async function recoverPaypalPayout(formData: FormData) {
   refresh();
 }
 
-export async function reconcilePayout(formData: FormData) {
-  await requireDashboard('finanzas');
-  const id = field(formData, 'id');
-  const batchId = field(formData, 'batch_id');
+export async function confirmPayoutBatch(id: string, batchId: string) {
   if (!id || !/^[A-Za-z0-9-]{1,100}$/.test(batchId) || !paypalConfigured()) return;
   const sql = await crm();
   try {
@@ -789,6 +788,14 @@ export async function reconcilePayout(formData: FormData) {
     await sql`UPDATE valux_payouts SET notes = 'No se pudo verificar el lote de PayPal o no corresponde a esta liquidación.'
       WHERE id = ${id} AND status = 'en revisión'`;
   }
+}
+
+export async function reconcilePayout(formData: FormData) {
+  await requireDashboard('finanzas');
+  const id = field(formData, 'id');
+  const batchId = field(formData, 'batch_id');
+  if (!id || !batchId) return;
+  await confirmPayoutBatch(id, batchId);
   refresh();
 }
 

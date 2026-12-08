@@ -1,6 +1,6 @@
 # Inventario de autorización (AC-201)
 
-Lectura del código de `3c8d7ab` del 30 de noviembre de 2026. Describe qué comprobación aplica hoy cada página, ruta y acción de servidor; no cambia permisos ni adopta políticas, y las decisiones N01–N04 siguen pendientes ([comportamiento vigente](PLAN-PRUEBAS-Y-DECISIONES.md#comportamiento-vigente-en-el-código-ac-005)). Completa con el comportamiento actual la [matriz mínima de acceso](PLAN-MIGRACIONES-IDENTIDAD.md#matriz-mínima-de-acceso).
+Lectura del código de `3c8d7ab` del 30 de noviembre de 2026. Describe qué comprobación aplica hoy cada página, ruta y acción de servidor; no cambia permisos. La política posterior está en la [v1.0 del 2 de diciembre](PLAN-PRUEBAS-Y-DECISIONES.md#1-decisiones-que-determinan-la-implementación) y este inventario no la implementa. Completa con el comportamiento de entonces la [matriz mínima de acceso](PLAN-MIGRACIONES-IDENTIDAD.md#matriz-mínima-de-acceso).
 
 Método: se revisaron todos los `page.tsx`, `route.ts` y archivos `'use server'` de la academia y del panel, y se anotó qué funciones de acceso invoca cada punto de entrada, directamente o mediante una función auxiliar del mismo archivo. Ninguna acción exportada del panel carece de comprobación: las que no la llaman directamente delegan en otra que sí lo hace. Las rutas del CRM y de Postulaciones se resumen en el apartado 5.
 
@@ -146,4 +146,4 @@ No se encontraron dos rutas que decidan distinto sobre el mismo recurso. Estas d
 7. La protección del proveedor no se puede comprobar desde el código: la firma de Bunny exige activar la autenticación por token en la biblioteca, y los enlaces externos y archivos antiguos con URL pública se entregan por redirección, así que cualquiera con la URL los abre ([upload.ts:89](../src/lib/valux/upload.ts#L89)). Los archivos nuevos de recursos y productos van al almacenamiento privado. Corresponde a AC-203.
 8. `canReadProduct` no tenía prueba. [check-access-matrix.ts](../scripts/check-access-matrix.ts) fija su regla vigente, el orden de `canReadCourse` y la descarga de productos, incluida la de un producto gratuito sin sesión; pasa en el CI 46674246704.
 
-**Estado:** inventario completo para la academia y el panel, sin cambios de permisos ni pruebas ejecutadas. AC-202 y AC-210 dependen de N01–N04; AC-203 necesita un entorno aislado y acceso a la configuración de los proveedores.
+**Estado:** inventario completo para la academia y el panel, sin cambios de permisos ni pruebas ejecutadas. N01–N04 ya están decididas en la v1.0; AC-202 y el resto de AC-210 pueden estimarse sobre esa regla, sin tocar derechos históricos. AC-203 necesita un entorno aislado y acceso a la configuración de los proveedores.

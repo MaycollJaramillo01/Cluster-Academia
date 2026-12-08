@@ -33,6 +33,7 @@ export type ValuxPerson = {
   consent_email: boolean;
   consent_whatsapp: boolean;
   reminders_off: boolean;
+  photo_url: string;
 };
 
 export type ValuxSettings = { commission_percent: number; subscription_cents: number; bank_details: string };
@@ -56,6 +57,7 @@ function mapPerson(row: Record<string, unknown>): ValuxPerson {
     consent_email: bool(row.consent_email),
     consent_whatsapp: bool(row.consent_whatsapp),
     reminders_off: bool(row.reminders_off),
+    photo_url: text(row.photo_url),
   };
 }
 
@@ -86,7 +88,12 @@ export async function getPerson(id: string) {
   const sql = await crm();
   const rows = await sql`
     SELECT id, name, email, phone, role, paypal_email, is_active, bio, niche, instagram_url, portfolio_url,
-      source, utm, stage, consent_email, consent_whatsapp, reminders_off
+      source, utm, stage, consent_email, consent_whatsapp, reminders_off,
+      COALESCE(NULLIF(photo_url, ''), (
+        SELECT a.photo_url FROM valux_applications a
+        WHERE lower(a.email) = lower(valux_people.email) AND a.photo_url <> ''
+        ORDER BY a.created_at DESC LIMIT 1
+      ), '') AS photo_url
     FROM valux_people WHERE id = ${id}
   `;
   return rows[0] ? mapPerson(rows[0] as Record<string, unknown>) : null;
@@ -96,7 +103,12 @@ export async function getPersonByEmail(email: string) {
   const sql = await crm();
   const rows = await sql`
     SELECT id, name, email, phone, role, paypal_email, is_active, bio, niche, instagram_url, portfolio_url,
-      source, utm, stage, consent_email, consent_whatsapp, reminders_off
+      source, utm, stage, consent_email, consent_whatsapp, reminders_off,
+      COALESCE(NULLIF(photo_url, ''), (
+        SELECT a.photo_url FROM valux_applications a
+        WHERE lower(a.email) = lower(valux_people.email) AND a.photo_url <> ''
+        ORDER BY a.created_at DESC LIMIT 1
+      ), '') AS photo_url
     FROM valux_people WHERE email = ${email.trim().toLowerCase()}
   `;
   return rows[0] ? mapPerson(rows[0] as Record<string, unknown>) : null;
@@ -536,12 +548,18 @@ async function planLevel(personId: string, role: string) {
 export async function ownsCourse(personId: string, courseId: string) {
   if (!personId || !courseId) return false;
   const sql = await crm();
-  const rows = await sql`SELECT id FROM lms_enrollments WHERE course_id = ${courseId} AND person_id = ${personId}`;
+  // NULL es una compra anterior a la vigencia de 12 meses: no se corta hasta una migración aprobada.
+  const rows = await sql`
+    SELECT id FROM lms_enrollments
+    WHERE course_id = ${courseId} AND person_id = ${personId}
+      AND (manual_access OR access_until IS NULL OR access_until > now())
+  `;
   return rows.length > 0;
 }
 
-// Lo comprado queda para siempre; la membresía solo abre los cursos de su nivel mientras esté vigente.
+// La compra individual vence a los 12 meses. La membresía abre los cursos de su nivel mientras esté vigente.
 export async function canReadCourse(personId: string, course: { id: string; price_cents: number; teacher_id: string; plan_level?: number }) {
+  if (!personId) return false;
   if (await courseAccessPaused(personId, course.id)) return false;
   if (course.price_cents <= 0) return true;
   const person = await getPerson(personId);

@@ -3,6 +3,8 @@ import type { Sql } from '../db';
 import { statements as lineaBase } from './0000-linea-base';
 import { statements as monedaHnl } from './0001-moneda-hnl';
 import { statements as matriculasCrm } from './0002-matriculas-crm';
+import { statements as fotoPerfil } from './0003-foto-perfil';
+import { statements as accesoYNota } from './0004-acceso-y-nota';
 
 export type Migration = { id: string; statements: readonly string[] };
 
@@ -11,6 +13,8 @@ export const MIGRATIONS: readonly Migration[] = [
   { id: '0000-linea-base', statements: lineaBase },
   { id: '0001-moneda-hnl', statements: monedaHnl },
   { id: '0002-matriculas-crm', statements: matriculasCrm },
+  { id: '0003-foto-perfil', statements: fotoPerfil },
+  { id: '0004-acceso-y-nota', statements: accesoYNota },
 ];
 
 const ALREADY_APPLIED = 'MG001';

@@ -124,6 +124,17 @@ export async function verifyLoginCode(id: string, code: string) {
   return claimed.length ? finish(row) : '';
 }
 
+export async function issueLoginLink(email: string, name: string) {
+  const id = crypto.randomUUID();
+  const token = randomBytes(32).toString('base64url');
+  const sql = await crm();
+  await sql`
+    INSERT INTO academia_logins (id, email, name, code_hash, token_hash, expires_at)
+    VALUES (${id}, ${email}, ${name || null}, ${hash(`${id}:sso`)}, ${hash(token)}, now() + interval '10 minutes')
+  `;
+  return token;
+}
+
 export async function verifyLoginLink(token: string) {
   if (!token) return '';
   const sql = await crm();
