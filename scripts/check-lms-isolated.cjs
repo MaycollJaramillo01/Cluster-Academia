@@ -30,9 +30,13 @@ if (process.env.LMS_TEST_SCHEMA) {
 } else {
   (async () => {
     const raw = neon(process.env.DATABASE_URL);
-    const source = fs.readFileSync('src/lib/crm/migrations/0000-linea-base.ts', 'utf8');
-    const start = source.indexOf('export const statements = ') + 'export const statements = '.length;
-    const statements = new Function('return ' + source.slice(start, source.indexOf('\n];', start) + 2))();
+    const read = (file) => {
+      const source = fs.readFileSync(`src/lib/crm/migrations/${file}`, 'utf8');
+      const start = source.indexOf('export const statements = ') + 'export const statements = '.length;
+      return new Function('return ' + source.slice(start, source.indexOf('\n];', start) + 2))();
+    };
+    // El mismo esquema que crea migrate() en db.ts al arrancar: línea base y columnas de 0003 y 0004.
+    const statements = ['0000-linea-base.ts', '0003-foto-perfil.ts', '0004-acceso-y-nota.ts'].flatMap(read);
     const selected = process.argv.slice(2);
     const tests = selected.length ? selected : [
       'check-academia.ts', 'check-lms-cierre.ts', 'check-seguimiento.ts', 'check-misiones-equipo.ts',

@@ -76,7 +76,10 @@ export function jsonResponse(request: Request, body: unknown, status = 200) {
 
 export function withCors(request: Request, response: Response) {
   const headers = new Headers(response.headers);
-  for (const [key, value] of Object.entries(corsHeaders(request))) headers.set(key, value);
+  // Respeta el Cache-Control de la respuesta: las descargas privadas van con «private, no-store».
+  for (const [key, value] of Object.entries(corsHeaders(request))) {
+    if (key !== 'Cache-Control' || !headers.has(key)) headers.set(key, value);
+  }
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
