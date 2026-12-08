@@ -13,7 +13,7 @@ Deja `CRM_OPERATIONS_ENABLED=false` en Preview. Carga exclusivamente credenciale
 
 ## Despliegues
 
-Este repositorio es el backend de todo el proyecto. El front (web, iOS y Android) vive en [Academia-Cluster-App](https://github.com/MaycollJaramillo01/Academia-Cluster-App) y solo habla con este servidor por `/api/academia/v1`.
+Este repositorio es el backend de todo el proyecto y trabaja junto con [Academia-Cluster-App](https://github.com/MaycollJaramillo01/Academia-Cluster-App), el repositorio desde el que se despliega el front (web, iOS y Android). La app Expo también está en `Native/` dentro de este repositorio. El front habla con este servidor por `/api/academia/v1`.
 
 | Pieza | Repositorio | Vercel / EAS | URL de producción |
 | --- | --- | --- | --- |
