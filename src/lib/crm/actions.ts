@@ -4,12 +4,13 @@ import { processCampaignSends, queueCampaign } from './campaigns';
 import { headers } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { processDue, queueAutomations, startAutomations } from './automations';
+import { operationsEnabled, queueAutomations, startAutomations } from './automations';
 import { crm } from './db';
 import { requireDashboard } from './session';
 import { deliverEmail, deliverSms, deliverWhatsapp } from './deliver';
 import { domainHasAuth, domainHasMail } from './dns';
-import { STAGES, type SiteBlock } from './types';
+import type { SiteBlock } from './types';
+import { saveFollowUp, validFollowUp } from './pipeline';
 import { createPaypalOrder, paypalConfigured } from '@/lib/valux/paypal';
 import { createStripeCheckout, paymentReady, stripeConfigured } from '@/lib/valux/stripe';
 
@@ -207,10 +208,9 @@ export async function importContacts(formData: FormData) {
         ON CONFLICT DO NOTHING
       `;
     }
-    await queueAutomations(String((inserted[0] as { id: string }).id));
+    if (operationsEnabled()) await queueAutomations(String((inserted[0] as { id: string }).id));
   }
   refresh();
-  await processDue(20);
   const tope = pending.length > limited.length ? '&tope=1' : '';
   redirect(`/dashboard/contactos?importados=${imported}${tope}`);
 }
@@ -966,29 +966,41 @@ export async function createOrder(formData: FormData) {
   }
 }
 
+function followUp(data: FormData) {
+  return { stage: field(data, 'stage'), owner: field(data, 'owner').toLowerCase(),
+    date: field(data, 'follow_up'), step: field(data, 'next_step') };
+}
+
 export async function createOpportunity(formData: FormData) {
   await requireDashboard();
   const contactId = field(formData, 'contact_id');
   const title = field(formData, 'title');
-  const stage = field(formData, 'stage');
-  if (!contactId || !title) return;
-  const safeStage = STAGES.some((item) => item.id === stage) ? stage : 'nuevo';
+  const id = field(formData, 'opportunity_id');
+  if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id)) return 'datos' as const;
+  const changes = followUp(formData);
+  const value = cents(formData, 'value');
+  if (!contactId || !title || !validFollowUp(changes) || value > 2147483647) return 'datos' as const;
   const sql = await crm();
-  await sql`
-    INSERT INTO opportunities (id, contact_id, title, stage, value_cents, source)
-    VALUES (${crypto.randomUUID()}, ${contactId}, ${title}, ${safeStage}, ${cents(formData, 'value')}, ${field(formData, 'source') || 'Manual'})
+  const rows = await sql`
+    INSERT INTO opportunities (id, contact_id, title, stage, value_cents, source, owner_email, follow_up, next_step)
+    SELECT ${id}, id, ${title}, ${changes.stage}, ${value}, 'Manual',
+      ${changes.owner || null}, ${changes.date || null}::date, ${changes.step || null}
+    FROM contacts WHERE id = ${contactId}
+      AND (${changes.owner} = '' OR EXISTS (SELECT 1 FROM crm_staff WHERE role = 'comercial' AND email = ${changes.owner}))
+    ON CONFLICT (id) DO NOTHING
+    RETURNING id
   `;
-  refresh();
+  if (!rows.length && !(await sql`SELECT id FROM opportunities WHERE id = ${id} AND contact_id = ${contactId}`).length) {
+    return 'datos' as const;
+  }
+  return 'guardado' as const;
 }
 
 export async function moveOpportunity(formData: FormData) {
-  await requireDashboard();
-  const id = field(formData, 'id');
-  const stage = field(formData, 'stage');
-  if (!id || !STAGES.some((item) => item.id === stage)) return;
-  const sql = await crm();
-  await sql`UPDATE opportunities SET stage = ${stage} WHERE id = ${id}`;
-  refresh();
+  const viewer = await requireDashboard('comercial');
+  const revision = field(formData, 'revision');
+  const saved = revision && await saveFollowUp(viewer, field(formData, 'id'), Number(revision), followUp(formData));
+  return saved ? 'guardado' as const : 'revision' as const;
 }
 
 async function origin() {

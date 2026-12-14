@@ -5,6 +5,8 @@ import { migrateCrmEnrollments } from './lms-enrollment';
 import { selectDatabaseUrl } from './database-config';
 import { statements as STATEMENTS } from './migrations/0000-linea-base';
 
+import { statements as seguimiento } from './migrations/0005-seguimiento-comercial';
+
 export type Sql = NeonQueryFunction<false, false>;
 
 let client: Sql | null = null;
@@ -49,7 +51,7 @@ export async function crm() {
 }
 
 async function migrate(sql: Sql) {
-  for (const statement of STATEMENTS) {
+  for (const statement of [...STATEMENTS, ...seguimiento]) {
     await sql.query(statement);
   }
   await sql.query(`ALTER TABLE valux_people ADD COLUMN IF NOT EXISTS photo_url TEXT NOT NULL DEFAULT ''`);

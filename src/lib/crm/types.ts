@@ -226,6 +226,12 @@ export type Order = {
 };
 
 export type Opportunity = {
+  owner_email: string | null;
+  follow_up: string | null;
+  next_step: string | null;
+  revision: number;
+  email: string;
+  phone: string | null;
   id: string;
   contact_id: string;
   contact_name: string;

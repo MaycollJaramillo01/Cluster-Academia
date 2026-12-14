@@ -53,9 +53,12 @@ async function applyTag(contactId: string, name: string) {
   await sql`INSERT INTO contact_tags (contact_id, tag_id) VALUES (${contactId}, ${tagId}) ON CONFLICT DO NOTHING`;
 }
 
+export function operationsEnabled() {
+  return ['true', 'crm-only'].includes(process.env.CRM_OPERATIONS_ENABLED || '');
+}
+
 export async function startAutomations(contactId: string) {
-  await queueAutomations(contactId);
-  await processDue(20);
+  if (operationsEnabled()) await queueAutomations(contactId);
 }
 
 export async function queueAutomations(contactId: string) {

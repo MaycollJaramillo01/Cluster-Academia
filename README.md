@@ -9,7 +9,7 @@ Aplicación independiente para Academia, CRM interno, sitios publicados desde el
 3. Abre `/academia` para alumnos, `/dashboard` para el equipo y `/postulaciones` para reclutamiento.
 4. Ejecuta `npx tsc --noEmit`, `npm run build` y `npm run test:lms`. En GitHub Actions, configura el secreto `LMS_TEST_DATABASE_URL` con la base de pruebas. Las pruebas usan un esquema temporal.
 
-Deja `CRM_OPERATIONS_ENABLED=false` en Preview. Carga exclusivamente credenciales de prueba para pagos, correos, mensajes y almacenamiento. En Vercel define `ACADEMIA_BASE_URL` con el origen público en producción. El cliente de base usa únicamente `DATABASE_URL`.
+Deja `CRM_OPERATIONS_ENABLED=false` en Preview. Carga exclusivamente credenciales de prueba para pagos, correos, mensajes y almacenamiento. En Vercel define `ACADEMIA_BASE_URL` con el origen público en producción. En Preview se usa `QA_DATABASE_URL`, aislada de `DATABASE_URL`.
 
 ## Despliegues
 
@@ -61,6 +61,6 @@ Envía `lead_submitted` después de validar el formulario y el consentimiento pe
 - Conecta los llamadores de `captureLead` en el sitio comercial al receptor: contacto, podcast, Ruta Local, acuerdo de proveedores y postulaciones. Activa el origen y verifica un envío por formulario antes de retirar la escritura anterior. Para visitas y otros eventos de navegación, instala el emisor del sitio con el consentimiento pertinente.
 - Revisa Blob privado, Bunny y los archivos de Postulaciones. Si cambian de almacén, valida sus referencias y permisos antes de retirar el anterior. Comprueba fotos o videos históricos de cursos con enlaces relativos.
 - Actualiza Google OAuth, Stripe, PayPal, Resend, WhatsApp y Twilio. Conserva los enlaces antiguos de cursos, constancias, sitios publicados y bajas con redirecciones o compatibilidad temporal. Para webhooks configura el destino en el proveedor con su firma correspondiente.
-- Después de verificar colas, compras, reembolsos, permisos y archivos, detén el cron anterior y activa `CRM_OPERATIONS_ENABLED=true` en el destino. Conserva un respaldo y un plan de reversión antes del cambio.
+- Sigue el [procedimiento de corte de CRM](docs/CORTE-CRM.md). El modo `crm-only` mantiene separadas las tareas del LMS. Reserva `true` para el corte completo de pagos, correo académico, seguimientos y Postulaciones.
 
 Consulta [CRM](README-CRM.md) y [LMS](README-LMS.md) para los flujos operativos.

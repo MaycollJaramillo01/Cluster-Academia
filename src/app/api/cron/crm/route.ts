@@ -25,7 +25,8 @@ function authorized(request: Request) {
 }
 
 export async function GET(request: Request) {
-  if (process.env.CRM_OPERATIONS_ENABLED !== 'true') return new Response(null, { status: 204 });
+  const crmOnly = process.env.CRM_OPERATIONS_ENABLED === 'crm-only';
+  if (!crmOnly && process.env.CRM_OPERATIONS_ENABLED !== 'true') return new Response(null, { status: 204 });
   if (!authorized(request)) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   const started = Date.now();
   const result: Record<string, unknown> & { automations: number; sent: number; failed: number; expired: number } = { automations: 0, sent: 0, failed: 0, expired: 0 };
@@ -39,19 +40,21 @@ export async function GET(request: Request) {
   };
   try {
     result.automations = await run('automatizaciones', () => processDue(200)) ?? 0;
-    result.expired = await run('vencimiento de transferencias', expireTransfers) ?? 0;
-    result.stripeAccess = await run('entrega de pagos con tarjeta', retryPendingStripePayments) ?? 'failed';
-    result.transferAccess = await run('entrega de transferencias', retryApprovedTransfers) ?? 'failed';
-    result.subscriptionSync = await run('sincronización de suscripciones', retryPendingSubscriptionSync) ?? 'failed';
-    result.careersNotifications = await run('avisos de postulaciones', processApplicationNotifications) ?? 'failed';
-    result.mailQueue = await run('cola de correo de academia', retryAcademiaMail) ?? 'failed';
-    // La conciliación falla sola: no detiene las campañas.
-    const reconcile = await run('conciliación nocturna', nightlyReconcile);
-    result.reconcile = reconcile === undefined ? 'failed' : reconcile;
-    if (reconcile && (reconcile.failed > 0 || reconcile.eventErrors > 0)) {
-      await run('alerta de conciliación', () => alertTeam('conciliación con pendientes', `Pagos de Stripe sin entregar: ${reconcile.failed}. Eventos de Stripe sin procesar (2 días): ${reconcile.eventErrors}. Revisa stripe_events y los logs.`));
+    if (!crmOnly) {
+      result.expired = await run('vencimiento de transferencias', expireTransfers) ?? 0;
+      result.stripeAccess = await run('entrega de pagos con tarjeta', retryPendingStripePayments) ?? 'failed';
+      result.transferAccess = await run('entrega de transferencias', retryApprovedTransfers) ?? 'failed';
+      result.subscriptionSync = await run('sincronización de suscripciones', retryPendingSubscriptionSync) ?? 'failed';
+      result.careersNotifications = await run('avisos de postulaciones', processApplicationNotifications) ?? 'failed';
+      result.mailQueue = await run('cola de correo de academia', retryAcademiaMail) ?? 'failed';
+      // La conciliación falla sola: no detiene las campañas.
+      const reconcile = await run('conciliación nocturna', nightlyReconcile);
+      result.reconcile = reconcile === undefined ? 'failed' : reconcile;
+      if (reconcile && (reconcile.failed > 0 || reconcile.eventErrors > 0)) {
+        await run('alerta de conciliación', () => alertTeam('conciliación con pendientes', `Pagos de Stripe sin entregar: ${reconcile.failed}. Eventos de Stripe sin procesar (2 días): ${reconcile.eventErrors}. Revisa stripe_events y los logs.`));
+      }
+      result.followups = await run('correos de seguimiento', runFollowups) ?? 'failed';
     }
-    result.followups = await run('correos de seguimiento', runFollowups) ?? 'failed';
     // Lotes de campañas hasta acercarse al límite de la función.
     while (Date.now() - started < 240_000) {
       const batch = await run('campañas', () => processCampaignSends(80));

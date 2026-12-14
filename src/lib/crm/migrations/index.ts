@@ -6,6 +6,8 @@ import { statements as matriculasCrm } from './0002-matriculas-crm';
 import { statements as fotoPerfil } from './0003-foto-perfil';
 import { statements as accesoYNota } from './0004-acceso-y-nota';
 
+import { statements as seguimiento } from './0005-seguimiento-comercial';
+
 export type Migration = { id: string; statements: readonly string[] };
 
 // Una migración registrada en una base real no se edita, renombra ni elimina: se añade otra al final.
@@ -15,6 +17,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { id: '0002-matriculas-crm', statements: matriculasCrm },
   { id: '0003-foto-perfil', statements: fotoPerfil },
   { id: '0004-acceso-y-nota', statements: accesoYNota },
+  { id: '0005-seguimiento-comercial', statements: seguimiento },
 ];
 
 const ALREADY_APPLIED = 'MG001';

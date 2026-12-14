@@ -15,6 +15,7 @@ La sesión es la cookie `cluster_dashboard`: HttpOnly, path `/dashboard`, 14 dí
 | Rol | Ve |
 | --- | --- |
 | Superadmin | Todo, incluido **Equipo** (`/dashboard/equipo`) |
+| Comercial | Solo sus oportunidades asignadas en el embudo, con el contacto, etapa, fecha y siguiente paso |
 | Admin de contenido | Academia: cursos, lecciones, misiones, retos, marketplace, blog, revisiones, fichas, personas |
 | Finanzas | Academia: ventas, cupones, transferencias, comprobantes, clientes, membresías, liquidaciones y contratos, donaciones, comisión, analítica |
 | Profesor | `/dashboard/profesor` (sus cursos, alumnos, ventas y liquidaciones) y el temario de sus propios cursos, con «Pedir revisión» |
@@ -43,11 +44,11 @@ La sesión es la cookie `cluster_dashboard`: HttpOnly, path `/dashboard`, 14 dí
 
 `scripts/check-misiones-equipo.ts` prueba los roles, el TOTP, las misiones y el XP.
 
-Cada vez que se abre el panel se corren las automatizaciones vencidas. Si la base no responde, se muestra la pantalla de configuración.
+El cron procesa las automatizaciones vencidas. Si la base no responde, se muestra la pantalla de configuración.
 
 ## La base
 
-`src/lib/crm/db.ts` crea las tablas la primera vez que algo llama a `crm()`. No hay un paso de migración aparte.
+`src/lib/crm/db.ts` crea las tablas la primera vez que algo llama a `crm()`. El arranque aplica también el seguimiento comercial de la migración 0005. El ejecutor de migraciones registra las versiones por separado.
 
 El proyecto independiente toma la conexión de `DATABASE_URL`. La inicialización conserva los datos existentes.
 
@@ -70,7 +71,7 @@ La navegación está en `src/components/dashboard/nav.ts`. Leer es `src/lib/crm/
 
 **Contactos** (`/dashboard/contactos`). Búsqueda, creados en 7 o 30 días, y filtro por membresía. La ficha tiene notas y etiquetas. También hay importación, propiedades custom, envíos de formularios y ajustes de membresías y tags. Borrar un contacto borra sus notas, etiquetas, oportunidades y mensajes.
 
-**Embudo** (`/dashboard/embudo`). Una oportunidad pertenece a un contacto y tiene título, valor y etapa. Las etapas son fijas: nuevo, calificado, propuesta, ganado, perdido.
+**Embudo** (`/dashboard/embudo`). Una oportunidad pertenece a un contacto y tiene título, valor y etapa. Las etapas son nuevo, calificado, propuesta, ganado y perdido. Un superadministrador crea y asigna oportunidades al equipo comercial. Cada agente solo ve y actualiza sus propias oportunidades. Las revisiones impiden sobrescribir cambios simultáneos. El tablero suma el valor abierto en USD y destaca los contactos vencidos o del día en horario de Honduras.
 
 **Citas** (`/dashboard/citas`).
 
@@ -82,7 +83,7 @@ La navegación está en `src/components/dashboard/nav.ts`. Leer es `src/lib/crm/
 **Mensajes** (`/dashboard/mensajes`).
 
 - Campañas. Por correo van a suscriptores con estado `subscribed`. Por WhatsApp o SMS van a contactos que tengan teléfono. Cada disparo recorre como máximo 200 destinatarios.
-- Automatizaciones. Solo corren las que están en `activa`. Los pasos son `email`, `espera`, `etiqueta` y `whatsapp`. Una espera (“2 días”, “3 horas”, o un número suelto en minutos) corta el flujo y deja un trabajo en `automation_jobs` para más adelante. El panel, al cargar, ejecuta los trabajos vencidos. `automation_runs` impide que el mismo contacto entre dos veces a la misma automatización.
+- Automatizaciones. Solo corren las que están en `activa`. Los pasos son `email`, `espera`, `etiqueta` y `whatsapp`. Una espera (“2 días”, “3 horas”, o un número suelto en minutos) corta el flujo y deja un trabajo en `automation_jobs` para más adelante. El cron ejecuta los trabajos vencidos. `automation_runs` impide que el mismo contacto entre dos veces a la misma automatización.
 - Bandeja. Hilos en `messages`: contacto, canal, dirección y cuerpo.
 - Plantillas, correos de sistema (se pueden apagar), dominio de envío y marca (empresa, dirección, remitente, reply-to).
 
@@ -104,7 +105,7 @@ Si el canal no está listo, la acción no envía y deja el motivo. El código de
 
 ## Tarea programada
 
-`/api/cron/crm` corre cada 5 minutos (`vercel.json`). Necesita `CRON_SECRET`: Vercel lo manda como `Authorization: Bearer …` y sin él la ruta responde 401. Ejecuta los pasos de automatización vencidos, vence transferencias, corre una vez al día la conciliación de la academia (ver README-LMS) y manda campañas en lotes. Abrir el panel también ejecuta los pasos vencidos; cada paso se toma una sola vez.
+`/api/cron/crm` se programa cada 5 minutos. Si está apagado devuelve 204. Una vez habilitado requiere `CRON_SECRET`. El modo `crm-only` procesa automatizaciones y campañas. El modo `true` incorpora las tareas de cobros, transferencias, membresías, Postulaciones, correo académico y conciliación. Las acciones manuales de envío se controlan aparte. El receptor de formularios externos solo solicita automatizaciones con `lead.automate` explícitamente en `true`.
 
 **Campañas.** Al enviar, toda la audiencia entra a `campaign_sends` (`pendiente` → `enviado` o `fallido`) y el panel manda el primer lote. El resto sale con la tarea programada. Si el primer lote falla completo, la campaña vuelve con `?error=envio` y no queda encolada. Cada correo lleva un enlace de baja firmado y las cabeceras `List-Unsubscribe` / `List-Unsubscribe-Post`. La baja es `/api/crm/baja`: el enlace muestra un botón y el POST da de baja.
 
@@ -150,6 +151,7 @@ src/lib/crm/types.ts         Etapas del embudo y tipos del panel
 | `RESEND_API_KEY`, `CONTACT_FROM_EMAIL` | Correo |
 | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID` | WhatsApp |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` | SMS |
+| `CRM_OPERATIONS_ENABLED` | `false`, `crm-only` o `true` según el [procedimiento de corte](docs/CORTE-CRM.md) |
 | `CRON_SECRET` | Tarea programada |
 | `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET` | WhatsApp entrante |
 | `RESEND_INBOUND_WEBHOOK_SECRET` | Correo entrante |

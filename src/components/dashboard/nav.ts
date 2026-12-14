@@ -97,6 +97,7 @@ export function allowedHref(role: StaffRole, href: string) {
 
 // Secciones que el rol puede ver; cada una apunta a su primera página permitida.
 export function sectionsFor(role: StaffRole, counts: SidebarCounts) {
+  if (role === 'comercial') return sections.filter((section) => section.id === 'embudo');
   return sections.flatMap((section) => {
     if (section.id === 'profesor' && role !== 'profesor') return [];
     if (allowedHref(role, section.href)) return [section];

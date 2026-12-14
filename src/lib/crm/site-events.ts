@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { crm } from './db';
-import { queueAutomations } from './automations';
+import { operationsEnabled, queueAutomations } from './automations';
 
 type Event = { source: string; id: string; name: string; path: string; campaign: string };
 type Lead = { name: string; email: string; phone: string; country: string; city: string; state: string; form: string; details: Record<string, string>; automate: boolean };
@@ -34,7 +34,7 @@ export async function ingestSiteEvent(event: Event, lead?: Lead) {
     SELECT COALESCE((SELECT id FROM contact), (SELECT contact_id FROM form_submits WHERE id = ${submissionId})) AS contact_id,
       EXISTS (SELECT FROM event) AS accepted
   `;
-  if (result?.contact_id && lead?.automate && process.env.CRM_OPERATIONS_ENABLED === 'true') {
+  if (result?.contact_id && lead?.automate && operationsEnabled()) {
     await queueAutomations(String(result.contact_id));
   }
   return result?.accepted === true;

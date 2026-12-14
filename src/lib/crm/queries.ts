@@ -720,15 +720,19 @@ export async function paidOrdersTotal() {
   return num(row?.total);
 }
 
-export async function listOpportunities(stage?: string) {
+export async function listOpportunities(viewer: import('./session').DashboardSession, stage?: string) {
+  const owner = viewer.role === 'superadmin' ? null : viewer.email;
+  if (viewer.role !== 'superadmin' && viewer.role !== 'comercial') return [];
   const sql = await crm();
   const filter = stage?.trim() || '';
   const rows = await sql`
-    SELECT o.id, o.contact_id, c.name AS contact_name, o.title, o.stage, o.value_cents, o.source, o.created_at
+    SELECT o.id, o.contact_id, c.name AS contact_name, o.title, o.stage, o.value_cents, o.source, o.created_at,
+      o.owner_email, o.follow_up::text AS follow_up, o.next_step, o.revision, c.phone, c.email
     FROM opportunities o
     JOIN contacts c ON c.id = o.contact_id
-    WHERE ${filter} = '' OR o.stage = ${filter}
-    ORDER BY o.created_at DESC
+    WHERE (${filter} = '' OR o.stage = ${filter})
+      AND (${owner}::text IS NULL OR o.owner_email = ${owner})
+    ORDER BY o.follow_up NULLS LAST, o.created_at DESC
   `;
   return rows.map((row) => {
     const entry = row as Record<string, unknown>;
@@ -741,6 +745,12 @@ export async function listOpportunities(stage?: string) {
       value_cents: num(entry.value_cents),
       source: text(entry.source),
       created_at: stamp(entry.created_at),
+      owner_email: text(entry.owner_email),
+      follow_up: text(entry.follow_up),
+      next_step: text(entry.next_step),
+      revision: num(entry.revision),
+      email: String(entry.email),
+      phone: text(entry.phone),
     } satisfies Opportunity;
   });
 }

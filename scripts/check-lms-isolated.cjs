@@ -35,14 +35,14 @@ if (process.env.LMS_TEST_SCHEMA) {
       const start = source.indexOf('export const statements = ') + 'export const statements = '.length;
       return new Function('return ' + source.slice(start, source.indexOf('\n];', start) + 2))();
     };
-    // El mismo esquema que crea migrate() en db.ts al arrancar: línea base y columnas de 0003 y 0004.
-    const statements = ['0000-linea-base.ts', '0003-foto-perfil.ts', '0004-acceso-y-nota.ts'].flatMap(read);
+    // El mismo esquema que crea migrate() en db.ts al arrancar: línea base y columnas de 0003 a 0005.
+    const statements = ['0000-linea-base.ts', '0003-foto-perfil.ts', '0004-acceso-y-nota.ts', '0005-seguimiento-comercial.ts'].flatMap(read);
     const selected = process.argv.slice(2);
     const tests = selected.length ? selected : [
       'check-academia.ts', 'check-lms-cierre.ts', 'check-seguimiento.ts', 'check-misiones-equipo.ts',
       'check-lms-security.ts', 'check-academia-catalog.ts', 'check-academia-currency.ts',
       'check-lms-access-delivery.ts', 'check-lms-authoring.ts', 'check-lms-student.ts',
-      'check-lms-certificates.ts', 'check-lms-published-course.ts', 'check-crm-ingest.ts',
+      'check-lms-certificates.ts', 'check-lms-published-course.ts', 'check-crm-ingest.ts', 'check-seguimiento-comercial.ts',
       'check-finance-regressions.ts', 'check-security-regressions.ts', 'check-careers-security.ts',
       'check-careers-persistence.ts', 'check-delivery-queues.ts', 'check-phase4-regressions.ts',
       'check-subscription-sync.ts', 'check-cron-isolation.ts', 'check-payment-recovery.ts',

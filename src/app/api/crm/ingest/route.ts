@@ -66,7 +66,7 @@ export async function POST(request: Request) {
     city: field(input, 'city', 120), state: field(input, 'state', 120),
     form: field(input, 'form', 120) || source,
     details: object(input.details) ? leadDetails(input.details) : {},
-    automate: input.automate !== false,
+    automate: input.automate === true,
   } : undefined;
   const accepted = await ingestSiteEvent({ source, id, name, path, campaign }, lead);
   return Response.json({ accepted }, { status: accepted ? 201 : 200 });

@@ -29,6 +29,11 @@ async function main() {
   assert.deepEqual(result.errors, ['automatizaciones', 'sincronización de suscripciones']);
   assert.equal(result.reconcile, null);
   assert.ok(['transfers', 'careers', 'mail', 'followups', 'campaigns'].every((name) => calls.includes(name)));
+  calls.length = 0;
+  process.env.CRM_OPERATIONS_ENABLED = 'crm-only';
+  const crm = await GET(new Request('https://example.test/api/cron/crm', { headers: { authorization: 'Bearer cron-test-only' } }));
+  assert.deepEqual((await crm.json()).errors, ['automatizaciones']);
+  assert.deepEqual(calls, ['automations', 'campaigns']);
   console.log('OK el cron continúa con las demás colas y comunica los fallos');
 }
 main().catch((error) => { console.error(error); process.exitCode = 1; });
