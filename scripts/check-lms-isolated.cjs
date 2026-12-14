@@ -42,7 +42,7 @@ if (process.env.LMS_TEST_SCHEMA) {
       'check-academia.ts', 'check-lms-cierre.ts', 'check-seguimiento.ts', 'check-misiones-equipo.ts',
       'check-lms-security.ts', 'check-academia-catalog.ts', 'check-academia-currency.ts',
       'check-lms-access-delivery.ts', 'check-lms-authoring.ts', 'check-lms-student.ts',
-      'check-lms-certificates.ts', 'check-lms-published-course.ts', 'check-crm-ingest.ts', 'check-seguimiento-comercial.ts',
+      'check-lms-certificates.ts', 'check-lms-published-course.ts', 'check-crm-ingest.ts', 'check-seguimiento-comercial.ts', 'check-crm-insights.ts',
       'check-finance-regressions.ts', 'check-security-regressions.ts', 'check-careers-security.ts',
       'check-careers-persistence.ts', 'check-delivery-queues.ts', 'check-phase4-regressions.ts',
       'check-subscription-sync.ts', 'check-cron-isolation.ts', 'check-payment-recovery.ts',

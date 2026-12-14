@@ -1,9 +1,11 @@
 'use client';
 
 import Image from 'next/image';
-import Link from 'next/link';
+import Link from '@/components/dashboard/CrmLink';
 import { usePathname, useSearchParams } from 'next/navigation';
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
+import { HStack } from '@astryxdesign/core/HStack';
+import { LayoutDashboard, Users, Columns3, CalendarDays, MessagesSquare, Store, GraduationCap, PanelsTopLeft, PencilRuler, UsersRound, Settings2, LogOut, Menu, X, Search, ArrowUpRight, type LucideIcon } from 'lucide-react';
 import { logout } from '@/lib/crm/access';
 import type { SidebarCounts } from '@/lib/crm/types';
 import { allowedHref, itemsFor, sectionFor, sectionsFor, type NavItem } from './nav';
@@ -45,6 +47,17 @@ function itemActive(item: NavItem, pathname: string, params: URLSearchParams) {
   return noExtra;
 }
 
+const icons: Record<string, LucideIcon> = {
+  inicio: LayoutDashboard, contactos: Users, embudo: Columns3, citas: CalendarDays,
+  mensajes: MessagesSquare, tienda: Store, cursos: GraduationCap, sitios: PanelsTopLeft,
+  editor: PencilRuler, comunidad: UsersRound, equipo: Settings2,
+};
+const groups = [
+  { label: 'Ventas', ids: ['inicio', 'contactos', 'embudo', 'citas', 'mensajes'] },
+  { label: 'Negocio', ids: ['cursos', 'tienda', 'comunidad', 'sitios', 'editor'] },
+  { label: 'Administración', ids: ['equipo'] },
+];
+
 export function Shell({
   children,
   counts,
@@ -56,6 +69,7 @@ export function Shell({
   openAccess: boolean;
   role: StaffRole;
 }) {
+  const drawer = useRef<HTMLDialogElement>(null);
   const pathname = usePathname();
   const params = useSearchParams();
   const section = sectionFor(pathname);
@@ -68,68 +82,67 @@ export function Shell({
     return <AcademyStaffShell teacher={role === 'profesor'} openAccess={openAccess} path={pathname} items={items} active={active} sections={visible}>{children}</AcademyStaffShell>;
   }
 
-  return (
-    <div className="min-h-screen bg-paper text-ink">
-      <header className="sticky top-0 z-20 flex h-14 items-center gap-2 bg-ink px-3 text-white">
-        <Link href="/dashboard" className="flex shrink-0 items-center gap-2 px-1">
-          <Image src="/assets/logo-white.webp" alt="" width={112} height={62} className="h-7 w-auto" />
-          <span className="hidden leading-none sm:flex sm:flex-col">
-            <span className="font-brand text-[13px] font-extrabold uppercase tracking-[0.18em]">Cluster</span>
-            <span className="mt-0.5 font-brand text-[10px] font-light uppercase tracking-[0.32em] text-white/60">Media</span>
-          </span>
+  const navigation = (
+    <aside className="flex h-full flex-col overflow-y-auto bg-brand-600 px-4 py-5 text-white">
+      <header className="mb-7 flex items-center gap-2 px-2">
+        <Link href={role === 'comercial' ? '/dashboard/embudo' : '/dashboard'} className="flex items-center gap-2" onClick={() => drawer.current?.close()}>
+          <Image src="/assets/logo-white.webp" alt="" width={112} height={62} className="h-6 w-auto" />
+          <strong className="font-brand text-lg tracking-tight">Cluster <small className="text-xs font-semibold tracking-wide text-brand">CRM</small></strong>
         </Link>
-        <nav className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto" aria-label="Secciones">
-          {visible.map((item) => {
-            const active = item.id === section.id;
-            return (
-              <Link
-                key={item.id}
-                href={item.href}
-                aria-current={active ? 'page' : undefined}
-                className={`shrink-0 px-3 py-1.5 text-[13px] ${active ? 'bg-brand font-medium text-ink' : 'text-white/70 hover:text-white'}`}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
-        <Link href="/" className="hidden shrink-0 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-white/60 hover:text-white sm:inline">
-          Ver sitio
-        </Link>
-        {openAccess ? null : (
-          <form action={logout}>
-            <button className="shrink-0 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-white/60 hover:text-white" type="submit">
-              Salir
-            </button>
-          </form>
-        )}
+        <button aria-label="Cerrar menú" onClick={() => drawer.current?.close()} className="ml-auto p-2 lg:hidden"><X size={19}/></button>
       </header>
-      <div className="flex min-h-[calc(100vh-3.5rem)] flex-col md:flex-row">
-        <aside className="border-b border-black/10 bg-white md:w-72 md:shrink-0 md:border-b-0 md:border-r">
-          <div className="px-5 py-6 md:px-6 md:py-8">
-            <h2 className="font-display text-4xl tracking-wide">{section.title}</h2>
-          </div>
-          <nav className="flex gap-1 overflow-x-auto px-3 pb-4 md:flex-col md:px-3 md:pb-8" aria-label={section.title}>
-            {items.map((item) => {
-              const active = itemActive(item, pathname, params);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  aria-current={active ? 'page' : undefined}
-                  className={`flex shrink-0 items-center justify-between gap-3 border-l-2 px-3 py-2 text-sm md:w-full ${
-                    active ? 'border-brand bg-brand/10 font-medium text-ink' : 'border-transparent text-black/70 hover:bg-black/[0.03] hover:text-ink'
-                  }`}
-                >
-                  <span className="truncate">{item.label}</span>
-                  {item.count != null ? <span className="font-mono text-xs text-black/40">{item.count}</span> : null}
-                </Link>
-              );
+      <nav aria-label="Secciones" className="space-y-6">
+        {groups.map(group => {
+          const entries = group.ids.map(id => visible.find(item => item.id === id)).filter(item => !!item);
+          return entries.length ? <section key={group.label} className="space-y-1">
+            <p className="mb-2 px-3 text-xs font-medium uppercase tracking-widest text-white/55">{group.label}</p>
+            {entries.map(item => {
+              const Icon = icons[item.id];
+              const active = item.id === section.id;
+              return <Link key={item.id} href={item.href} aria-current={active ? 'page' : undefined} onClick={() => drawer.current?.close()}
+                className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${active ? 'bg-brand/15 text-brand' : 'text-white/80 hover:bg-white/10 hover:text-white'}`}>
+                <Icon size={18} aria-hidden />{item.id === 'inicio' ? 'Resumen' : item.label}
+              </Link>;
             })}
-          </nav>
-        </aside>
-        <main className="min-w-0 flex-1 px-4 py-6 md:px-8 md:py-8 lg:px-10">{children}</main>
-      </div>
-    </div>
+          </section> : null;
+        })}
+      </nav>
+      <footer className="mt-auto pt-8 text-sm text-white/75">
+        <Link href="/academia" className="flex items-center gap-3 border-t border-white/15 px-3 py-3 hover:text-white"><ArrowUpRight size={17}/> Ver academia</Link>
+        {!openAccess && <form action={logout}><button className="flex items-center gap-3 px-3 py-2 hover:text-white" type="submit"><LogOut size={17}/> Cerrar sesión</button></form>}
+      </footer>
+    </aside>
+  );
+
+  return (
+    <section className="theme-light min-h-screen bg-slate-50 text-ink lg:flex">
+      <section className="sticky top-0 hidden h-dvh w-56 shrink-0 lg:block">{navigation}</section>
+      <dialog ref={drawer} className="m-0 h-dvh max-h-full w-72 max-w-full bg-brand-600 p-0 backdrop:bg-black/40" aria-label="Menú de navegación"
+        onClick={event => { if (event.target === event.currentTarget) drawer.current?.close(); }}>{navigation}</dialog>
+      <section className="min-w-0 flex-1">
+        <header className="flex h-16 items-center gap-3 border-b border-slate-200 bg-white px-4 sm:px-7">
+          <button type="button" className="p-2 lg:hidden" aria-label="Abrir menú" onClick={() => drawer.current?.showModal()}><Menu size={20}/></button>
+          <p className="hidden text-sm text-slate-500 sm:block">Cluster CRM　/　<strong className="font-medium text-ink">{section.label}</strong></p>
+          {role === 'superadmin' && <form method="get" action="/dashboard/contactos" className="ml-auto flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 sm:max-w-xs">
+            <Search size={17} className="shrink-0 text-slate-500" aria-hidden />
+            <input className="min-w-0 flex-1 bg-transparent py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-brand" aria-label="Buscar contactos" placeholder="Buscar contactos" type="search" name="q" required />
+          </form>}
+          <p className={`flex items-center gap-2 text-sm font-medium ${role === 'superadmin' ? '' : 'ml-auto'}`}>
+            <strong aria-hidden className="grid size-9 place-items-center rounded-full bg-emerald-100 text-sm text-emerald-900">{role === 'superadmin' ? 'AD' : 'CO'}</strong>
+            <small className="hidden text-sm lg:inline">{role === 'superadmin' ? 'Administrador' : 'Comercial'}</small>
+          </p>
+        </header>
+        {section.id !== 'inicio' && items.length > 1 && <HStack as="nav" gap={1} aria-label={section.title} className="overflow-x-auto border-b border-slate-200 bg-white px-4 sm:px-7">
+          {items.map(item => {
+            const active = itemActive(item, pathname, params);
+            return <Link key={item.href} href={item.href} aria-current={active ? 'page' : undefined}
+              className={`shrink-0 border-b-2 px-3 py-3 text-sm font-medium ${active ? 'border-brand text-emerald-800' : 'border-transparent text-slate-600 hover:text-ink'}`}>
+              {item.label}{item.count != null && <small className="ml-2 text-xs tabular-nums">{item.count}</small>}
+            </Link>;
+          })}
+        </HStack>}
+        <main className="mx-auto min-w-0 max-w-screen-2xl px-4 py-6 sm:px-7 lg:py-8">{children}</main>
+      </section>
+    </section>
   );
 }

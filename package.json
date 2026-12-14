@@ -20,6 +20,7 @@
     "@vercel/connect": "^2.4.1",
     "animejs": "^4.2.2",
     "libphonenumber-js": "^1.13.17",
+    "lucide-react": "1.77.0",
     "next": "15.5.29",
     "next-intl": "^4.13.7",
     "qrcode": "^1.5.4",

@@ -79,7 +79,7 @@ export async function createContact(formData: FormData) {
   await requireDashboard();
   const name = field(formData, 'name');
   const email = field(formData, 'email').toLowerCase();
-  if (!name || !email.includes('@')) redirect('/dashboard/contactos?error=datos');
+  if (!name || !email.includes('@')) return { error: 'Indica el nombre y un correo válido.' };
   const sql = await crm();
   const id = crypto.randomUUID();
   try {
@@ -91,7 +91,7 @@ export async function createContact(formData: FormData) {
       )
     `;
   } catch (error) {
-    if (unique(error)) redirect('/dashboard/contactos?error=correo');
+    if (unique(error)) return { error: 'Ese correo ya pertenece a otro contacto.' };
     throw error;
   }
   const tag = field(formData, 'tag');
@@ -100,8 +100,7 @@ export async function createContact(formData: FormData) {
     await sql`INSERT INTO contact_tags (contact_id, tag_id) VALUES (${id}, ${idTag}) ON CONFLICT DO NOTHING`;
   }
   await startAutomations(id);
-  refresh();
-  redirect(`/dashboard/contactos/${id}`);
+  return { path: `/dashboard/contactos/${encodeURIComponent(id)}` };
 }
 
 export async function updateContact(formData: FormData) {
@@ -109,7 +108,7 @@ export async function updateContact(formData: FormData) {
   const id = field(formData, 'id');
   const name = field(formData, 'name');
   const email = field(formData, 'email').toLowerCase();
-  if (!id || !name || !email.includes('@')) return;
+  if (!id || !name || !email.includes('@')) return { error: 'Completa los campos obligatorios.' };
   const sql = await crm();
   try {
     await sql`
@@ -127,58 +126,57 @@ export async function updateContact(formData: FormData) {
       WHERE id = ${id}
     `;
   } catch (error) {
-    if (unique(error)) redirect(`/dashboard/contactos/${id}?error=correo`);
+    if (unique(error)) return { error: 'Ese correo ya pertenece a otro contacto.' };
     throw error;
   }
-  refresh();
+  return { path: '' };
 }
 
 export async function deleteContact(formData: FormData) {
   await requireDashboard();
   const id = field(formData, 'id');
-  if (!id) return;
+  if (!id) return { error: 'Completa los campos obligatorios.' };
   const sql = await crm();
   await sql`DELETE FROM contacts WHERE id = ${id}`;
-  refresh();
-  redirect('/dashboard/contactos');
+  return { path: '/dashboard/contactos' };
 }
 
 export async function addNote(formData: FormData) {
   await requireDashboard();
   const contactId = field(formData, 'contact_id');
   const body = field(formData, 'body');
-  if (!contactId || !body) return;
+  if (!contactId || !body) return { error: 'Completa los campos obligatorios.' };
   const sql = await crm();
   await sql`INSERT INTO notes (id, contact_id, body) VALUES (${crypto.randomUUID()}, ${contactId}, ${body})`;
-  refresh();
+  return { path: '' };
 }
 
 export async function deleteNote(formData: FormData) {
   await requireDashboard();
   const id = field(formData, 'id');
-  if (!id) return;
+  if (!id) return { error: 'Completa los campos obligatorios.' };
   const sql = await crm();
   await sql`DELETE FROM notes WHERE id = ${id}`;
-  refresh();
+  return { path: '' };
 }
 
 export async function tagContacts(formData: FormData) {
   await requireDashboard();
   const ids = field(formData, 'ids').split(',').map((item) => item.trim()).filter(Boolean);
   const tag = field(formData, 'tag');
-  if (!ids.length || !tag) return;
+  if (!ids.length || !tag) return { error: 'Completa los campos obligatorios.' };
   const sql = await crm();
   const idTag = await tagIdFor(tag);
   for (const contactId of ids) {
     await sql`INSERT INTO contact_tags (contact_id, tag_id) VALUES (${contactId}, ${idTag}) ON CONFLICT DO NOTHING`;
   }
-  refresh();
+  return { path: '' };
 }
 
 export async function importContacts(formData: FormData) {
   await requireDashboard();
   const rows = parseCsv(await csvText(formData));
-  if (!rows.length) redirect('/dashboard/contactos?error=csv');
+  if (!rows.length) return { error: 'El archivo no contiene contactos.' };
   const named = columnMap(rows[0]);
   const start = named ? 1 : 0;
   const pending = rows.slice(start);
@@ -210,9 +208,8 @@ export async function importContacts(formData: FormData) {
     }
     if (operationsEnabled()) await queueAutomations(String((inserted[0] as { id: string }).id));
   }
-  refresh();
   const tope = pending.length > limited.length ? '&tope=1' : '';
-  redirect(`/dashboard/contactos?importados=${imported}${tope}`);
+  return { path: `/dashboard/contactos?importados=${imported}${tope}` };
 }
 
 async function csvText(formData: FormData) {

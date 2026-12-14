@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { btn } from '@/components/dashboard/ui';
+import { primary as btn } from '@/components/dashboard/CrmKit';
 
 type Props = {
   action: (data: FormData) => Promise<'datos' | 'revision' | 'guardado'>;

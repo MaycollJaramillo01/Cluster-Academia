@@ -1,5 +1,7 @@
 # CRM de Cluster
 
+Consulta la [guía del panel comercial](docs/CRM-PANEL.md) para el resumen, la ficha de contacto, el seguimiento y el embudo.
+
 El CRM es el panel en `/dashboard`. Vive en este mismo repo de Next.js y usa la base Postgres de Neon que también usa la academia. La academia está documentada en [README-LMS.md](README-LMS.md).
 
 Un **contacto** (`contacts`) es una persona del negocio: escribió un formulario, compró, agendó o se cargó a mano. No es lo mismo que un alumno de la academia (`valux_people`). Una inscripción a un curso puede apuntar a cualquiera de los dos.

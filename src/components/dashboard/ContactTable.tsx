@@ -1,9 +1,11 @@
 'use client';
 
-import Link from 'next/link';
+import Link from '@/components/dashboard/CrmLink';
+import { ContactForm } from '@/components/dashboard/ContactForm';
 import { useState } from 'react';
 import { tagContacts } from '@/lib/crm/actions';
-import { Mark, btn, fieldClass } from './ui';
+import { input, primary, surface } from './CrmKit';
+import { initials } from '@/lib/crm/format';
 
 type Row = {
   id: string;
@@ -22,62 +24,24 @@ export function ContactTable({ rows }: { rows: Row[] }) {
     setSelected((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]));
   }
 
-  return (
-    <div className="border border-black/10 bg-white">
-      <form action={tagContacts} className="flex flex-wrap items-center gap-2 border-b border-black/10 px-4 py-3">
-        <input type="hidden" name="ids" value={selected.join(',')} />
-        <input className={`${fieldClass} max-w-xs`} name="tag" placeholder="Etiqueta" aria-label="Etiqueta" />
-        <button className={btn} type="submit" disabled={selected.length === 0}>
-          Etiquetar {selected.length > 0 ? selected.length : ''}
-        </button>
-      </form>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[720px] text-left text-sm">
-          <thead>
-            <tr className="border-b border-black/10">
-              <th className="w-10 px-4 py-3">
-                <input
-                  type="checkbox"
-                  checked={all}
-                  aria-label="Seleccionar todos"
-                  onChange={() => setSelected(all ? [] : rows.map((row) => row.id))}
-                />
-              </th>
-              {['Nombre', 'E-mail', 'Teléfono', 'Etiquetas'].map((item) => (
-                <th key={item} className="px-4 py-3 font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-black/45">
-                  {item}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.id} className="border-b border-black/5 last:border-0">
-                <td className="px-4 py-3">
-                  <input
-                    type="checkbox"
-                    checked={selected.includes(row.id)}
-                    aria-label={`Seleccionar ${row.name}`}
-                    onChange={() => toggle(row.id)}
-                  />
-                </td>
-                <td className="px-4 py-3">
-                  <Link href={`/dashboard/contactos/${row.id}`} className="flex items-center gap-3 font-medium hover:text-brand">
-                    <Mark name={row.name} />
-                    <span>
-                      {row.name}
-                      <span className="mt-0.5 block font-normal text-xs text-black/40">{row.when}</span>
-                    </span>
-                  </Link>
-                </td>
-                <td className="px-4 py-3 text-black/70">{row.email}</td>
-                <td className="px-4 py-3 font-mono text-xs">{row.phone || '—'}</td>
-                <td className="px-4 py-3 text-black/60">{row.tags || '—'}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
+  return <section className={surface + ' overflow-hidden'}>
+    <ContactForm action={tagContacts} className="flex flex-wrap items-center gap-3 border-b border-slate-200 px-4 py-3">
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={all} onChange={() => setSelected(all ? [] : rows.map(row => row.id))} />Seleccionar todos</label>
+      <input type="hidden" name="ids" value={selected.join(',')} />
+      <input className={input + ' max-w-xs sm:ml-auto'} name="tag" placeholder="Etiqueta" aria-label="Etiqueta" required />
+      <button className={primary} type="submit" disabled={!selected.length}>Etiquetar {selected.length || ''}</button>
+    </ContactForm>
+    <ul className="divide-y divide-slate-100">
+      {rows.map(row => <li key={row.id} className="flex items-center gap-3 px-4 hover:bg-slate-50">
+        <input type="checkbox" checked={selected.includes(row.id)} aria-label={`Seleccionar ${row.name}`} onChange={() => toggle(row.id)} />
+        <Link href={`/dashboard/contactos/${row.id}`} className="grid min-w-0 flex-1 items-center gap-2 py-4 text-sm sm:grid-cols-2 xl:grid-cols-4">
+          <p className="flex min-w-0 items-center gap-2"><strong className="grid size-9 shrink-0 place-items-center rounded-full bg-emerald-50 text-xs text-emerald-900">{initials(row.name)}</strong>
+            <b className="min-w-0 break-words font-semibold">{row.name}<small className="block font-normal text-slate-500">{row.when}</small></b></p>
+          <p className="break-all text-slate-600">{row.email}</p>
+          <p className="break-words text-slate-600">{row.phone || 'Sin teléfono'}</p>
+          <p className="break-words text-xs font-medium text-emerald-800">{row.tags || 'Sin etiquetas'}</p>
+        </Link>
+      </li>)}
+    </ul>
+  </section>;
 }
