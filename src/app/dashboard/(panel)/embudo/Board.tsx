@@ -13,7 +13,7 @@ import { OpportunityForm } from './SaveOpportunity';
 
 type Team = Awaited<ReturnType<typeof salesTeam>>;
 
-export function FollowUpFields({ team, item }: { team: Team | null; item?: Opportunity }) {
+export function FollowUpFields({ team, item }: { team: Team | null; item?: Pick<Opportunity,'stage' | 'owner_email' | 'follow_up' | 'next_step'> }) {
   const missing = item?.owner_email && !team?.some(person => person.email === item.owner_email);
   return (
     <>

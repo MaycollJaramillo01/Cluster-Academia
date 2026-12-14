@@ -24,6 +24,17 @@ Comercial ve únicamente sus oportunidades, tareas y métricas. Al reasignar una
 
 La migración `0006-operacion-crm` añade tareas, segmentos, el cuerpo de las plantillas y las versiones de edición. Las columnas se añaden sin modificar las migraciones anteriores. Los contactos importados quedan fuera de los flujos por defecto. Inscribirlos requiere marcar la casilla y tener las operaciones habilitadas. Activar un flujo exige confirmación. Pausar impide reservar nuevos trabajos, aunque un envío ya iniciado puede terminar. Al reanudar, los trabajos anteriores conservan la secuencia guardada al inscribirse. No se habilita WhatsApp ni SMS desde este editor.
 
+## Prioridades y proyección
+
+En **Embudo → Prioridades** cada oportunidad abierta aparece una vez. Se compara el próximo contacto con la primera tarea pendiente. Si coinciden, se muestra la tarea. Los grupos se ordenan por actividades vencidas, para hoy, sin fecha y próximas. Dentro del grupo se muestra primero la fecha más antigua y, en caso de empate, el mayor valor. La fecha de referencia corresponde a Honduras.
+
+- El buscador cruza nombre del contacto y título de la oportunidad. Se puede filtrar por etapa. Superadministración también puede seleccionar un vendedor o ver las oportunidades sin asignar.
+- **Editar seguimiento** permite actualizar la etapa, la fecha de contacto y el siguiente paso. Solo superadministración puede reasignar una oportunidad. Al guardar se actualizan las prioridades. Las tareas se reprograman en la agenda.
+- **Crear tarea** y **Ver tareas** abren la agenda de la oportunidad. Para volver a todas se usa **Ver agenda completa**.
+- **Proyección** conserva los filtros y usa únicamente las oportunidades abiertas. Los ejemplos iniciales son 10 % en Nuevo, 35 % en Calificado y 65 % en Propuesta. Son supuestos ajustables para comparar escenarios. No se han estimado a partir de las ventas históricas de Cluster.
+- Se multiplica el importe de cada oportunidad por la probabilidad de su etapa, se redondea a centavos y se suma por etapa. Si se introduce una meta en USD, se muestra cuánto faltaría para cubrirla. El resultado no predice una fecha de cierre ni un ingreso mensual.
+- Al alternar entre las dos vistas se conservan los ajustes. Al recargar se restablecen. Superadministración puede descargar el detalle filtrado en CSV con los porcentajes aplicados. El archivo no incluye teléfonos ni correos de los contactos. Debe tratarse como información comercial interna.
+
 ## Referencias de producto
 
 | Producto y página consultada | Decisión |
@@ -38,12 +49,16 @@ La migración `0006-operacion-crm` añade tareas, segmentos, el cuerpo de las pl
 | [HubSpot, Create workflows](https://knowledge.hubspot.com/workflows/create-workflows) | Separar la inscripción, las acciones y la activación. |
 | [Pipedrive, Deal performance](https://support.pipedrive.com/en/article/insights-reports-deal-performance) | Comparar cantidades y valores agrupados por responsable. |
 | [Mailchimp, Import contacts](https://mailchimp.com/help/import-contacts-mailchimp/) | Revisar el resumen antes de confirmar las altas. |
+| [Pipedrive, Deal order](https://support.pipedrive.com/en/article/how-are-deals-ordered-in-the-pipeline-view) | Priorizar la actividad vencida y mostrar la fecha junto a cada oportunidad. |
+| [Pipedrive, Probability](https://support.pipedrive.com/en/article/probability-in-pipedrive) | Mostrar el valor abierto y el ponderado por separado con probabilidades por etapa. |
 
 Se consultaron páginas públicas de ayuda. La versión móvil se comprobó en la implementación local con datos ficticios.
 
 ## Verificación
 
-Ejecutar con una base aislada y los proveedores simulados.
+La lógica de prioridades, proyección y CSV se verifica sin conexión mediante `node --import tsx scripts/check-crm-planning.ts`.
+
+Ejecutar el resto con una base aislada y los proveedores simulados.
 
 ```sh
 npm run test:lms -- check-operacion-crm.ts check-phase4-regressions.ts check-migrations.ts check-queue-recovery.ts check-crm-insights.ts check-seguimiento-comercial.ts check-listados-avisos.ts check-crm-ingest.ts check-security-regressions.ts

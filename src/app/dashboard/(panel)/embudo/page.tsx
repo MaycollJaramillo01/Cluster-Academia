@@ -1,5 +1,7 @@
 import Link from '@/components/dashboard/CrmLink';
 import { OpportunityForm } from './SaveOpportunity';
+import { Plan } from './Plan';
+import { openStage } from '@/lib/crm/planning';
 import { Report } from './Report';
 import { Agenda } from './Agenda';
 import { salesTasks } from '@/lib/crm/sales';
@@ -14,15 +16,22 @@ import { Field } from '@/components/dashboard/ui';
 import { Title, input as fieldClass, primary, secondary, surface } from '@/components/dashboard/CrmKit';
 
 export default async function PipelinePage({ searchParams }: {
-  searchParams: Promise<{ vista?: string; filtro?: string; creada?: string; dias?: string; stage?: string; guardado?: string; crear?: string; contacto?: string; pendientes?: string; ver?: string }>;
+  searchParams: Promise<{ vista?: string; oportunidad?: string; filtro?: string; creada?: string; dias?: string; stage?: string; guardado?: string; crear?: string; contacto?: string; pendientes?: string; ver?: string }>;
 }) {
   const viewer = await requireDashboard('comercial');
   const admin = viewer.role === 'superadmin';
   const params = await searchParams;
   const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Tegucigalpa' }).format(new Date());
+  if (params.vista === 'prioridades') {
+    const [items, tasks, team] = await Promise.all([listOpportunities(viewer), salesTasks(viewer), admin ? salesTeam() : null]);
+    const deals = items.filter(o => openStage(o.stage)).map(({ id, title, contact_name, stage, value_cents, owner_email, follow_up, next_step, revision }) =>
+      ({ id, title, contact_name, stage, value_cents, owner_email, follow_up, next_step, revision }));
+    const ids = new Set(deals.map(deal => deal.id));
+    return <Plan deals={deals} tasks={tasks.filter(t => ids.has(t.opportunity) && !t.done)} team={team} today={today}/>;
+  }
   if (params.vista === 'tareas') {
     const [items, tasks] = await Promise.all([listOpportunities(viewer), salesTasks(viewer)]);
-    return <Agenda items={items} tasks={tasks} today={today} filter={params.filtro} created={params.creada === '1'}/>;
+    return <Agenda selected={params.oportunidad} items={items} tasks={tasks} today={today} filter={params.filtro} created={params.creada === '1'}/>;
   }
   if (params.vista === 'reporte') {
     const [items, team] = await Promise.all([listOpportunities(viewer), admin ? salesTeam() : []]);
@@ -37,7 +46,10 @@ export default async function PipelinePage({ searchParams }: {
   const filtered = opportunities.filter(item => !params.ver || item.id === params.ver);
   return <VStack gap={4}>
     <Title subtitle="Arrastra una oportunidad a otra etapa o usa Editar seguimiento." actions={
-      <Link href="/dashboard/embudo?pendientes=1" className={secondary}>Por contactar hoy</Link>
+      <nav className="flex flex-wrap gap-2">
+        <Link href="/dashboard/embudo?pendientes=1" className={secondary}>Por contactar hoy</Link>
+        <Link href="/dashboard/embudo?vista=prioridades" className={primary}>Prioridades y proyección</Link>
+      </nav>
     }>{admin ? 'Oportunidades' : 'Mis oportunidades'}</Title>
     {params.guardado && <p role="status" className="text-sm text-emerald-800">Oportunidad guardada.</p>}
     {admin && (contacts.length ? <details className={surface + ' p-4'} open={params.crear === '1'}>

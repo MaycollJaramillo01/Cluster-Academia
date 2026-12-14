@@ -1,6 +1,6 @@
 # CRM de Cluster
 
-Consulta la [guía del panel comercial](docs/CRM-PANEL.md) para el resumen, la ficha de contacto, el seguimiento y el embudo.
+Consulta la [guía del panel comercial](docs/CRM-PANEL.md) para el resumen, la ficha de contacto, la agenda, las prioridades, la proyección y el embudo.
 
 El CRM es el panel en `/dashboard`. Vive en este mismo repo de Next.js y usa la base Postgres de Neon que también usa la academia. La academia está documentada en [README-LMS.md](README-LMS.md).
 
@@ -50,7 +50,7 @@ El cron procesa las automatizaciones vencidas. Si la base no responde, se muestr
 
 ## La base
 
-`src/lib/crm/db.ts` crea las tablas la primera vez que algo llama a `crm()`. El arranque aplica también el seguimiento comercial de la migración 0005. El ejecutor de migraciones registra las versiones por separado.
+`src/lib/crm/db.ts` crea las tablas la primera vez que algo llama a `crm()`. El arranque también aplica el seguimiento comercial de la migración 0005 y las tareas, segmentos y plantillas de la 0006. El ejecutor de migraciones registra las versiones por separado.
 
 El proyecto independiente toma la conexión de `DATABASE_URL`. La inicialización conserva los datos existentes.
 

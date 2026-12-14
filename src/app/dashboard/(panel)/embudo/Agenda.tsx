@@ -31,15 +31,17 @@ function TaskControls({ task }: { task: Task }) {
   </footer>;
 }
 
-export function Agenda({ items, tasks, today, filter, created }: {
-  items: Opportunity[]; tasks: Task[]; today: string; filter?: string; created: boolean;
+export function Agenda({ items, tasks, today, filter, created, selected }: {
+  items: Opportunity[]; tasks: Task[]; today: string; filter?: string; created: boolean; selected?: string;
 }) {
   const byId = new Map(items.map(item => [item.id, item]));
+  const selectedItem = selected ? byId.get(selected) : null;
+  const query = selectedItem ? '&oportunidad=' + encodeURIComponent(selectedItem.id) : '';
   const dates = [
     ...tasks.map(task => ({ task, item: byId.get(task.opportunity), due: task.due })),
     ...items.filter(item => item.follow_up && !['ganado','perdido'].includes(item.stage))
       .map(item => ({ task: null, item, due: item.follow_up! })),
-  ].filter(entry => entry.item).sort((a,b) => a.due.localeCompare(b.due));
+  ].filter(entry => entry.item && (!selectedItem || entry.item.id === selectedItem.id)).sort((a,b) => a.due.localeCompare(b.due));
   const current = filter && Object.hasOwn(tabs, filter) ? filter : 'pendientes';
   const matching = (key: string) => dates.filter(({ task, due }) => {
     if (task?.done) return key === 'hechas';
@@ -48,11 +50,15 @@ export function Agenda({ items, tasks, today, filter, created }: {
   const visible = matching(current);
   return <VStack gap={4}>
     <Title subtitle="Las tareas y los próximos contactos siguen al responsable de cada oportunidad.">Tareas y agenda</Title>
+    {selected && <header className="flex flex-wrap items-center justify-between gap-2 text-sm">
+      <strong>{selectedItem ? selectedItem.title + ' · ' + selectedItem.contact_name : 'Esta oportunidad ya no está disponible.'}</strong>
+      <Link className={secondary} href={base}>Ver agenda completa</Link>
+    </header>}
     {created && <p role="status" className="text-sm text-emerald-800">Tarea creada.</p>}
     {items.length > 0 ? <ContactForm action={saveTask} className={surface + ' grid items-end gap-3 p-4 md:grid-cols-2 xl:grid-cols-4'}>
       <input type="hidden" name="id" value={crypto.randomUUID()}/><input type="hidden" name="operation" value="create"/>
       <Field label="Tarea"><input className={input} name="title" maxLength={240} required placeholder="Enviar cotización"/></Field>
-      <Field label="Oportunidad"><select className={input} required name="opportunity" defaultValue="">
+      <Field label="Oportunidad"><select className={input} required name="opportunity" defaultValue={selectedItem?.id || ""}>
         <option value="" disabled>Elegir oportunidad</option>
         {items.map(o => <option value={o.id} key={o.id}>{o.title} · {o.contact_name}</option>)}
       </select></Field>
@@ -60,7 +66,7 @@ export function Agenda({ items, tasks, today, filter, created }: {
       <button className={primary}>Crear tarea</button>
     </ContactForm> : <Quiet>Necesitas una oportunidad para crear tareas.</Quiet>}
     <nav className="flex flex-wrap gap-2" aria-label="Filtrar agenda">
-      {Object.entries(tabs).map(([key,label]) => <Link key={key} href={base + '&filtro=' + key}
+      {Object.entries(tabs).map(([key,label]) => <Link key={key} href={base + query + '&filtro=' + key}
         aria-current={current === key ? 'page' : undefined} className={current === key ? primary : secondary}>{label} · {matching(key).length}</Link>)}
     </nav>
     {visible.length ? <ol className={surface + ' divide-y divide-slate-100'}>

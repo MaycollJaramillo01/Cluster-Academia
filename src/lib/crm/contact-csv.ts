@@ -1,10 +1,7 @@
 import { parse } from 'csv-parse/sync';
 import { crm } from './db';
 
-export function csvCell(value: string) {
-  const safe = /^[\t\r\n]|^\s*[=+@-]/.test(value) ? "'" + value : value;
-  return '"' + safe.replaceAll('"', '""') + '"';
-}
+export { csvCell } from './csv-cell';
 
 function columns(header: string[]) {
   const labels = header.map(v => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim());

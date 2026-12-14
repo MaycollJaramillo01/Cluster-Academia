@@ -201,6 +201,7 @@ export function itemsFor(id: string, counts: SidebarCounts): NavItem[] {
   }
   return [
     { href: '/dashboard/embudo', label: 'Tablero', match: 'exact' },
+    { href: '/dashboard/embudo?vista=prioridades', label: 'Prioridades', match: 'exact' },
     { href: '/dashboard/embudo?vista=tareas', label: 'Tareas y agenda', match: 'exact' },
     { href: '/dashboard/embudo?vista=reporte', label: 'Rendimiento', match: 'exact' },
     { href: '/dashboard/embudo?stage=nuevo', label: 'Nuevos', match: 'exact' },

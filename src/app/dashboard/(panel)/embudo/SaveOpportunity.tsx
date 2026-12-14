@@ -6,11 +6,12 @@ import { primary as btn } from '@/components/dashboard/CrmKit';
 type Props = {
   action: (data: FormData) => Promise<'datos' | 'revision' | 'guardado'>;
   label: string;
+  onSaved?: (data: FormData) => void;
   className: string;
   children: ReactNode;
 };
 
-export function OpportunityForm({ action, label, className, children }: Props) {
+export function OpportunityForm({ action, label, className, children, onSaved }: Props) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   return (
@@ -20,9 +21,13 @@ export function OpportunityForm({ action, label, className, children }: Props) {
       setPending(true);
       setError('');
       try {
-        const result = await action(new FormData(event.currentTarget));
+        const data = new FormData(event.currentTarget);
+        const result = await action(data);
         if (result === 'guardado') {
-          window.location.replace('/dashboard/embudo?guardado=1');
+          if (onSaved) {
+            onSaved(data);
+            setPending(false);
+          } else window.location.replace('/dashboard/embudo?guardado=1');
           return;
         }
         setError(result === 'revision'
