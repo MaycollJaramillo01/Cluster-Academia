@@ -23,7 +23,7 @@ async function main() {
   const { GET } = await import('@/app/dashboard/(panel)/contactos/exportar/route');
   const session = issueSession(PRIMARY_ADMIN, 'Admin', 'superadmin');
   headers.cookies = async () => ({ get: (name: string) => name === 'cluster_dashboard' ? { value: session } : undefined });
-  let response = await GET();
+  let response = await GET(new Request('https://example.test/dashboard/contactos/exportar'));
   assert.equal(response.status, 200);
   const csv = await response.text();
   assert.match(csv, /"'=1\+1"/);
@@ -31,7 +31,7 @@ async function main() {
   await sql`INSERT INTO crm_staff (email, name, role) VALUES ('teacher@example.test', 'Docente', 'profesor')`;
   const teacher = issueSession('teacher@example.test', 'Docente', 'profesor');
   headers.cookies = async () => ({ get: (name: string) => name === 'cluster_dashboard' ? { value: teacher } : undefined });
-  response = await GET();
+  response = await GET(new Request('https://example.test/dashboard/contactos/exportar'));
   assert.equal(response.status, 403);
   const { captureLead } = await import('@/lib/crm/leads');
   await Promise.all(Array.from({ length: 10 }, () => captureLead({ name: 'Lead', email: 'race@example.test', automate: false })));

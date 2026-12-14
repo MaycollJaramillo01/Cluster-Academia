@@ -150,18 +150,24 @@ export async function sidebarCounts(): Promise<SidebarCounts> {
   };
 }
 
-export async function listContacts(filter: { q?: string; segment?: string; membership?: string; all?: boolean }) {
+export async function listContacts(filter: import('./segments').ContactFilters & { all?: boolean; offset?: number }) {
   const sql = await crm();
   const like = filter.q?.trim() ? `%${filter.q.trim()}%` : '';
   const segment = filter.segment === '7' || filter.segment === '30' ? filter.segment : '';
+  const { tag = '', exclude = '', source = '', country = '', opportunity = '' } = filter;
   const membership = filter.membership?.trim() || '';
   const rows = await sql`
     SELECT c.*,
-      COALESCE(array_agg(t.name) FILTER (WHERE t.name IS NOT NULL), '{}') AS tags
+      COALESCE(array_agg(t.name ORDER BY t.name) FILTER (WHERE t.name IS NOT NULL), '{}') AS tags
     FROM contacts c
     LEFT JOIN contact_tags ct ON ct.contact_id = c.id
     LEFT JOIN tags t ON t.id = ct.tag_id
     WHERE (${like} = '' OR c.name ILIKE ${like} OR c.email ILIKE ${like} OR COALESCE(c.phone, '') ILIKE ${like})
+      AND (${country} = '' OR c.country = ${country})
+      AND (${source} = '' OR c.source = ${source})
+      AND (${tag} = '' OR EXISTS (SELECT 1 FROM contact_tags x JOIN tags y ON x.tag_id = y.id WHERE x.contact_id = c.id AND y.name = ${tag}))
+      AND (${exclude} = '' OR NOT EXISTS (SELECT 1 FROM contact_tags x JOIN tags y ON x.tag_id = y.id WHERE x.contact_id = c.id AND y.name = ${exclude}))
+      AND (${opportunity} = '' OR EXISTS (SELECT 1 FROM opportunities o WHERE o.contact_id = c.id AND o.stage = ${opportunity}))
       AND (${segment} = '' OR (${segment} = '7' AND c.created_at > now() - interval '7 days') OR (${segment} = '30' AND c.created_at > now() - interval '30 days'))
       AND (
         ${membership} = ''
@@ -169,8 +175,8 @@ export async function listContacts(filter: { q?: string; segment?: string; membe
         OR c.membership = ${membership}
       )
     GROUP BY c.id
-    ORDER BY c.created_at DESC
-    LIMIT ${filter.all ? null : 200}
+    ORDER BY c.created_at DESC, c.id
+    LIMIT ${filter.all ? null : filter.offset == null ? 200 : 201} OFFSET ${filter.offset || 0}
   `;
   return rows.map((row) => mapContact(row as Record<string, unknown>));
 }
@@ -179,7 +185,7 @@ export async function getContact(id: string) {
   const sql = await crm();
   const rows = await sql`
     SELECT c.*,
-      COALESCE(array_agg(t.name) FILTER (WHERE t.name IS NOT NULL), '{}') AS tags
+      COALESCE(array_agg(t.name ORDER BY t.name) FILTER (WHERE t.name IS NOT NULL), '{}') AS tags
     FROM contacts c
     LEFT JOIN contact_tags ct ON ct.contact_id = c.id
     LEFT JOIN tags t ON t.id = ct.tag_id
@@ -405,7 +411,7 @@ function mapCampaign(row: Record<string, unknown>): Campaign {
 export async function listAutomations() {
   const sql = await crm();
   const rows = await sql`
-    SELECT id, name, status, audience, opened_rate, clicked_rate, goal, steps, created_at
+    SELECT id, name, status, audience, opened_rate, clicked_rate, goal, steps, revision, created_at
     FROM automations ORDER BY created_at DESC
   `;
   return rows.map(mapAutomation);
@@ -414,7 +420,7 @@ export async function listAutomations() {
 export async function getAutomation(id: string) {
   const sql = await crm();
   const rows = await sql`
-    SELECT id, name, status, audience, opened_rate, clicked_rate, goal, steps, created_at
+    SELECT id, name, status, audience, opened_rate, clicked_rate, goal, steps, revision, created_at
     FROM automations WHERE id = ${id}
   `;
   const row = rows[0] as Record<string, unknown> | undefined;
@@ -430,6 +436,7 @@ function mapAutomation(row: Record<string, unknown>): Automation {
     opened_rate: num(row.opened_rate),
     clicked_rate: num(row.clicked_rate),
     goal: text(row.goal),
+    revision: num(row.revision),
     steps: jsonOf<AutomationStep[]>(row.steps, []),
     created_at: stamp(row.created_at),
   };
@@ -472,7 +479,7 @@ export async function listTemplates(kind?: string) {
   const sql = await crm();
   const filter = kind === 'mine' || kind === 'library' ? kind : '';
   const rows = await sql`
-    SELECT id, name, subject, preview, kind
+    SELECT id, name, subject, preview, body, revision, kind
     FROM email_templates
     WHERE ${filter} = '' OR kind = ${filter}
     ORDER BY name
@@ -484,6 +491,8 @@ export async function listTemplates(kind?: string) {
       name: String(entry.name),
       subject: text(entry.subject),
       preview: text(entry.preview),
+      body: String(entry.body || ''),
+      revision: num(entry.revision),
       kind: String(entry.kind),
     } satisfies EmailTemplate;
   });

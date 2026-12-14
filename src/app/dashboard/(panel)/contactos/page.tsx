@@ -1,7 +1,12 @@
 import { ContactForm } from '@/components/dashboard/ContactForm';
-import { createContact, importContacts } from '@/lib/crm/actions';
+import { Filters } from './Filters';
+import { CsvImport } from './CsvImport';
+import { operationsEnabled } from '@/lib/crm/automations';
+import { contactFilters, contactOptions, type ContactFilters } from '@/lib/crm/segments';
+import Link from '@/components/dashboard/CrmLink';
+import { createContact } from '@/lib/crm/actions';
 import { formatDate } from '@/lib/crm/format';
-import { listContacts, listMembershipNames } from '@/lib/crm/queries';
+import { listContacts } from '@/lib/crm/queries';
 import { ContactTable } from '@/components/dashboard/ContactTable';
 import { Empty, Field, Notice } from '@/components/dashboard/ui';
 import { Title, primary as btn, secondary as btnGhost, input as fieldClass, surface } from '@/components/dashboard/CrmKit';
@@ -17,34 +22,30 @@ const errors: Record<string, string> = {
 export default async function ContactsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; segment?: string; membership?: string; error?: string; importados?: string; tope?: string }>;
+  searchParams: Promise<ContactFilters & { error?: string; importados?: string; omitidos?: string; pagina?: string }>;
 }) {
   await requireDashboard();
   const params = await searchParams;
-  const [contacts, memberships] = await Promise.all([
-    listContacts({ q: params.q, segment: params.segment, membership: params.membership }),
-    listMembershipNames(),
-  ]);
+  const filters = contactFilters(params);
+  const query = new URLSearchParams(filters).toString();
+  const page = Math.max(1,Math.min(100000, Number.parseInt(params.pagina || '1',10) || 1));
+  const [results, options] = await Promise.all([listContacts({ ...filters, offset: (page-1)*200 }), contactOptions()]);
+  const memberships = options.membership;
+  const contacts = results.slice(0,200);
+  const link = '/dashboard/contactos?' + query + '&pagina=';
 
   return (
     <VStack gap={4}>
-      <Title subtitle={contacts.length === 200 ? 'Primeros 200 resultados' : contacts.length === 1 ? '1 resultado' : `${contacts.length} resultados`} actions={
-        // eslint-disable-next-line @next/next/no-html-link-for-pages
-        <a className={btnGhost} href="/dashboard/contactos/exportar">Exportar CSV</a>
+      <Title subtitle={results.length > 200 || page > 1 ? 'Página ' + page + ' · ' + contacts.length + ' resultados en esta página' : contacts.length === 1 ? '1 resultado' : `${contacts.length} resultados`} actions={
+        <Link className={btnGhost} href={'/dashboard/contactos/exportar?' + query}>{query ? 'Exportar segmento CSV' : 'Exportar CSV'}</Link>
       }>Contactos</Title>
       {params.error ? <Notice>{errors[params.error] || 'No se pudo guardar.'}</Notice> : null}
       {params.importados ? (
         <Notice>
-          Entraron {params.importados} contactos nuevos. Los correos repetidos se saltaron.
-          {params.tope ? ' El archivo traía más de 5000 filas; el resto quedó afuera.' : ''}
+          Importados {params.importados} · Omitidos {params.omitidos || 0}
         </Notice>
       ) : null}
-      <form className="flex flex-wrap gap-2" action="/dashboard/contactos">
-        {params.segment ? <input type="hidden" name="segment" value={params.segment} /> : null}
-        {params.membership ? <input type="hidden" name="membership" value={params.membership} /> : null}
-        <input className={`${fieldClass} max-w-sm flex-1`} name="q" defaultValue={params.q || ''} aria-label="Buscar en esta lista" placeholder="Buscar nombre, correo o teléfono" />
-        <button className={btnGhost} type="submit">Buscar</button>
-      </form>
+      <Filters options={options} filters={filters} query={query}/>
 
       <section className="grid items-start gap-3 sm:grid-cols-2">
         <details open={params.error === 'datos' || params.error === 'correo'} className={surface + ' p-4'}>
@@ -66,15 +67,7 @@ export default async function ContactsPage({
           </details>
         <details className={surface + ' p-4'} open={params.error === 'csv'}>
           <summary className="cursor-pointer text-sm font-semibold">Importar contactos</summary>
-          <ContactForm action={importContacts} className="mt-4 grid gap-3 sm:grid-cols-2">
-            <Field label="Importar CSV">
-              <input className={fieldClass} type="file" name="file" accept=".csv,text/csv" />
-            </Field>
-            <p className="text-xs leading-relaxed text-black/50">
-              La primera fila puede ser el encabezado: nombre, email, telefono, pais, etiqueta.
-            </p>
-            <button className={btnGhost} type="submit">Importar CSV</button>
-          </ContactForm>
+          <CsvImport enabled={operationsEnabled()}/>
 
         </details>
       </section>
@@ -91,6 +84,10 @@ export default async function ContactsPage({
           />
         )}
 
+      {(page > 1 || results.length > 200) && <nav className="flex gap-2" aria-label="Páginas de contactos">
+        {page > 1 && <Link href={link+(page-1)} className={btnGhost}>Anterior</Link>}
+        {results.length > 200 && <Link href={link+(page+1)} className={btnGhost}>Siguiente</Link>}
+      </nav>}
     </VStack>
   );
 }

@@ -1,5 +1,8 @@
 import Link from '@/components/dashboard/CrmLink';
 import { OpportunityForm } from './SaveOpportunity';
+import { Report } from './Report';
+import { Agenda } from './Agenda';
+import { salesTasks } from '@/lib/crm/sales';
 import { Board, FollowUpFields } from './Board';
 import { VStack } from '@astryxdesign/core/VStack';
 import { createOpportunity } from '@/lib/crm/actions';
@@ -11,18 +14,26 @@ import { Field } from '@/components/dashboard/ui';
 import { Title, input as fieldClass, primary, secondary, surface } from '@/components/dashboard/CrmKit';
 
 export default async function PipelinePage({ searchParams }: {
-  searchParams: Promise<{ stage?: string; guardado?: string; crear?: string; contacto?: string; pendientes?: string; ver?: string }>;
+  searchParams: Promise<{ vista?: string; filtro?: string; creada?: string; dias?: string; stage?: string; guardado?: string; crear?: string; contacto?: string; pendientes?: string; ver?: string }>;
 }) {
   const viewer = await requireDashboard('comercial');
   const admin = viewer.role === 'superadmin';
   const params = await searchParams;
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Tegucigalpa' }).format(new Date());
+  if (params.vista === 'tareas') {
+    const [items, tasks] = await Promise.all([listOpportunities(viewer), salesTasks(viewer)]);
+    return <Agenda items={items} tasks={tasks} today={today} filter={params.filtro} created={params.creada === '1'}/>;
+  }
+  if (params.vista === 'reporte') {
+    const [items, team] = await Promise.all([listOpportunities(viewer), admin ? salesTeam() : []]);
+    return <Report items={items} team={team} today={today} period={params.dias}/>;
+  }
   const stage = STAGES.find(s => s.id === params.stage)?.id;
   const [opportunities, contacts, team] = await Promise.all([
     listOpportunities(viewer, stage),
     admin ? listContacts({ all: true }) : [],
     admin ? salesTeam() : null,
   ]);
-  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Tegucigalpa' }).format(new Date());
   const filtered = opportunities.filter(item => !params.ver || item.id === params.ver);
   return <VStack gap={4}>
     <Title subtitle="Arrastra una oportunidad a otra etapa o usa Editar seguimiento." actions={

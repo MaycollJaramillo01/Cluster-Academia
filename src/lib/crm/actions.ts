@@ -4,7 +4,7 @@ import { processCampaignSends, queueCampaign } from './campaigns';
 import { headers } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { operationsEnabled, queueAutomations, startAutomations } from './automations';
+import { startAutomations } from './automations';
 import { crm } from './db';
 import { requireDashboard } from './session';
 import { deliverEmail, deliverSms, deliverWhatsapp } from './deliver';
@@ -41,27 +41,6 @@ function slugify(value: string) {
     .replace(/^-|-$/g, '')
     .slice(0, 60);
   return slug || 'circulo';
-}
-
-function parseCsv(text: string) {
-  return text
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map((line) => {
-      const cells: string[] = [];
-      let current = '';
-      let quoted = false;
-      for (const char of line) {
-        if (char === '"') quoted = !quoted;
-        else if (char === ',' && !quoted) {
-          cells.push(current.trim());
-          current = '';
-        } else current += char;
-      }
-      cells.push(current.trim());
-      return cells;
-    });
 }
 
 async function tagIdFor(name: string) {
@@ -166,85 +145,16 @@ export async function tagContacts(formData: FormData) {
   const tag = field(formData, 'tag');
   if (!ids.length || !tag) return { error: 'Completa los campos obligatorios.' };
   const sql = await crm();
-  const idTag = await tagIdFor(tag);
-  for (const contactId of ids) {
-    await sql`INSERT INTO contact_tags (contact_id, tag_id) VALUES (${contactId}, ${idTag}) ON CONFLICT DO NOTHING`;
+  if (field(formData, 'operation') === 'remove') {
+    const removed = await sql`DELETE FROM contact_tags ct USING tags t WHERE ct.tag_id = t.id AND t.name = ${tag}
+      AND ct.contact_id = ANY(${ids}::text[]) RETURNING ct.contact_id`;
+    if (!removed.length) return { error: 'Ningún contacto seleccionado tiene esa etiqueta.' };
+  } else {
+    const idTag = await tagIdFor(tag);
+    await sql`INSERT INTO contact_tags (contact_id, tag_id) SELECT id, ${idTag} FROM contacts
+      WHERE id = ANY(${ids}::text[]) ON CONFLICT DO NOTHING`;
   }
   return { path: '' };
-}
-
-export async function importContacts(formData: FormData) {
-  await requireDashboard();
-  const rows = parseCsv(await csvText(formData));
-  if (!rows.length) return { error: 'El archivo no contiene contactos.' };
-  const named = columnMap(rows[0]);
-  const start = named ? 1 : 0;
-  const pending = rows.slice(start);
-  const limited = pending.slice(0, 5000);
-  const sql = await crm();
-  let imported = 0;
-  for (const cells of limited) {
-    const name = cellAt(cells, named ? named.name : 0);
-    const email = cellAt(cells, named ? named.email : 1).toLowerCase();
-    if (!name || !email.includes('@')) continue;
-    const phone = cellAt(cells, named ? named.phone : 2);
-    const country = cellAt(cells, named ? named.country : 3);
-    const tag = cellAt(cells, named ? named.tag : 4);
-    const inserted = await sql`
-      INSERT INTO contacts (id, name, email, phone, country, source)
-      VALUES (${crypto.randomUUID()}, ${name}, ${email}, ${phone || null}, ${country || null}, 'importacion')
-      ON CONFLICT (email) DO NOTHING
-      RETURNING id
-    `;
-    if (!inserted.length) continue;
-    imported += 1;
-    if (tag) {
-      const idTag = await tagIdFor(tag);
-      await sql`
-        INSERT INTO contact_tags (contact_id, tag_id)
-        VALUES (${String((inserted[0] as { id: string }).id)}, ${idTag})
-        ON CONFLICT DO NOTHING
-      `;
-    }
-    if (operationsEnabled()) await queueAutomations(String((inserted[0] as { id: string }).id));
-  }
-  const tope = pending.length > limited.length ? '&tope=1' : '';
-  return { path: `/dashboard/contactos?importados=${imported}${tope}` };
-}
-
-async function csvText(formData: FormData) {
-  const file = formData.get('file');
-  if (file instanceof File && file.size > 0 && file.size <= 2_000_000) {
-    return (await file.text()).replace(/^\uFEFF/, '');
-  }
-  return field(formData, 'csv');
-}
-
-function columnMap(header: string[]) {
-  const cells = header.map(normalizeHeader);
-  const name = cells.findIndex((cell) => cell === 'nombre' || cell === 'name');
-  const email = cells.findIndex((cell) => cell === 'email' || cell === 'correo' || cell === 'e-mail');
-  if (name < 0 || email < 0) return null;
-  return {
-    name,
-    email,
-    phone: cells.findIndex((cell) => cell === 'telefono' || cell === 'phone'),
-    country: cells.findIndex((cell) => cell === 'pais' || cell === 'country'),
-    tag: cells.findIndex((cell) => cell === 'etiqueta' || cell === 'tag' || cell === 'tags'),
-  };
-}
-
-function normalizeHeader(value: string) {
-  return value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .trim();
-}
-
-function cellAt(cells: string[], index: number) {
-  if (index < 0) return '';
-  return cells[index]?.trim() || '';
 }
 
 export async function createProperty(formData: FormData) {
@@ -531,12 +441,11 @@ export async function deleteCampaign(formData: FormData) {
 export async function createAutomation(formData: FormData) {
   await requireDashboard();
   const name = field(formData, 'name');
-  if (!name) return;
+  if (!name || name.length > 120) return { error: 'Elige un nombre de hasta 120 caracteres.' };
   const id = crypto.randomUUID();
   const sql = await crm();
   await sql`INSERT INTO automations (id, name, status, goal) VALUES (${id}, ${name}, 'borrador', ${field(formData, 'goal') || null})`;
-  refresh();
-  redirect(`/dashboard/mensajes/automatizaciones/${id}`);
+  return { path: `/dashboard/mensajes/automatizaciones/${id}` };
 }
 
 export async function addAutomationStep(formData: FormData) {
@@ -548,7 +457,7 @@ export async function addAutomationStep(formData: FormData) {
   if (!id || !detail || !allowed.includes(kind as (typeof allowed)[number])) return;
   const step = { id: crypto.randomUUID(), kind: kind as (typeof allowed)[number], detail };
   const sql = await crm();
-  await sql`UPDATE automations SET steps = (steps::jsonb || ${JSON.stringify([step])}::jsonb)::text, status = 'activa' WHERE id = ${id}`;
+  await sql`UPDATE automations SET steps = (steps::jsonb || ${JSON.stringify([step])}::jsonb)::text, revision = revision + 1 WHERE id = ${id} AND status <> 'activa'`;
   refresh();
 }
 
@@ -561,18 +470,17 @@ export async function deleteAutomationStep(formData: FormData) {
   await sql`UPDATE automations SET steps = COALESCE((
     SELECT jsonb_agg(item.value ORDER BY item.ord) FROM jsonb_array_elements(automations.steps::jsonb)
       WITH ORDINALITY AS item(value, ord) WHERE item.value->>'id' IS DISTINCT FROM ${stepId}
-  ), '[]'::jsonb)::text WHERE id = ${id}`;
+  ), '[]'::jsonb)::text, revision = revision + 1 WHERE id = ${id} AND status <> 'activa'`;
   refresh();
 }
 
 export async function deleteAutomation(formData: FormData) {
   await requireDashboard();
   const id = field(formData, 'id');
-  if (!id) return;
   const sql = await crm();
-  await sql`DELETE FROM automations WHERE id = ${id}`;
-  refresh();
-  redirect('/dashboard/mensajes/automatizaciones');
+  const rows = await sql`DELETE FROM automations WHERE id = ${id} AND status <> 'activa'
+    AND NOT EXISTS (SELECT 1 FROM automation_jobs WHERE automation_id = ${id} AND done_at IS NULL) RETURNING id`;
+  return rows.length ? { path: '' } : { error: 'No se pueden eliminar flujos activos o con trabajos pendientes.' };
 }
 
 export async function createSubscriber(formData: FormData) {
@@ -595,18 +503,6 @@ export async function unsubscribe(formData: FormData) {
   if (!id) return;
   const sql = await crm();
   await sql`UPDATE subscribers SET status = 'unsubscribed' WHERE id = ${id}`;
-  refresh();
-}
-
-export async function createTemplate(formData: FormData) {
-  await requireDashboard();
-  const name = field(formData, 'name');
-  if (!name) return;
-  const sql = await crm();
-  await sql`
-    INSERT INTO email_templates (id, name, subject, preview, kind)
-    VALUES (${crypto.randomUUID()}, ${name}, ${field(formData, 'subject') || null}, ${field(formData, 'preview') || null}, 'mine')
-  `;
   refresh();
 }
 

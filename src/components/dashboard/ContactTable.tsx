@@ -26,10 +26,11 @@ export function ContactTable({ rows }: { rows: Row[] }) {
 
   return <section className={surface + ' overflow-hidden'}>
     <ContactForm action={tagContacts} className="flex flex-wrap items-center gap-3 border-b border-slate-200 px-4 py-3">
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={all} onChange={() => setSelected(all ? [] : rows.map(row => row.id))} />Seleccionar todos</label>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={all} onChange={() => setSelected(all ? [] : rows.map(row => row.id))} />Seleccionar página</label>
       <input type="hidden" name="ids" value={selected.join(',')} />
-      <input className={input + ' max-w-xs sm:ml-auto'} name="tag" placeholder="Etiqueta" aria-label="Etiqueta" required />
-      <button className={primary} type="submit" disabled={!selected.length}>Etiquetar {selected.length || ''}</button>
+      <select name="operation" className={input + ' max-w-40 sm:ml-auto'} aria-label="Acción de etiquetas"><option value="add">Añadir etiqueta</option><option value="remove">Quitar etiqueta</option></select>
+      <input className={input + ' max-w-xs'} list="crm-tags" name="tag" placeholder="Etiqueta" aria-label="Etiqueta" required />
+      <button className={primary} type="submit" disabled={!selected.length}>Aplicar {selected.length || ''}</button>
     </ContactForm>
     <ul className="divide-y divide-slate-100">
       {rows.map(row => <li key={row.id} className="flex items-center gap-3 px-4 hover:bg-slate-50">

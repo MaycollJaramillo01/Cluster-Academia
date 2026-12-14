@@ -6,6 +6,7 @@ import { statements as matriculasCrm } from './0002-matriculas-crm';
 import { statements as fotoPerfil } from './0003-foto-perfil';
 import { statements as accesoYNota } from './0004-acceso-y-nota';
 
+import { statements as operacion } from './0006-operacion-crm';
 import { statements as seguimiento } from './0005-seguimiento-comercial';
 
 export type Migration = { id: string; statements: readonly string[] };
@@ -18,6 +19,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { id: '0003-foto-perfil', statements: fotoPerfil },
   { id: '0004-acceso-y-nota', statements: accesoYNota },
   { id: '0005-seguimiento-comercial', statements: seguimiento },
+  { id: '0006-operacion-crm', statements: operacion },
 ];
 
 const ALREADY_APPLIED = 'MG001';

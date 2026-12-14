@@ -102,11 +102,13 @@ export type Campaign = {
 
 export type AutomationStep = {
   id: string;
+  subject?: string;
   kind: 'email' | 'espera' | 'etiqueta' | 'whatsapp';
   detail: string;
 };
 
 export type Automation = {
+  revision: number;
   id: string;
   name: string;
   status: string;
@@ -129,6 +131,8 @@ export type Subscriber = {
 };
 
 export type EmailTemplate = {
+  revision: number;
+  body: string;
   id: string;
   name: string;
   subject: string | null;

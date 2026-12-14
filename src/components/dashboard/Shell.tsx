@@ -19,7 +19,7 @@ function itemActive(item: NavItem, pathname: string, params: URLSearchParams) {
   const sameQuery = expectedKeys.every((key) => params.get(key) === expected.get(key));
   const noExtra =
     expectedKeys.length > 0 ||
-    (!params.get('segment') && !params.get('membership') && !params.get('kind') && !params.get('stage'));
+    (!params.get('segment') && !params.get('membership') && !params.get('kind') && !params.get('stage') && !params.get('vista'));
 
   if (item.match === 'contacts-root') {
     return (

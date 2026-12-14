@@ -98,7 +98,8 @@ export async function processDue(limit = 20) {
     const token = crypto.randomUUID();
     const jobs = await sql`
       UPDATE automation_jobs SET claim_token = ${token}, locked_until = now() + interval '15 minutes'
-      WHERE id = (SELECT id FROM automation_jobs WHERE done_at IS NULL AND delivery_state = 'pendiente'
+      WHERE id = (SELECT id FROM automation_jobs j WHERE done_at IS NULL AND delivery_state = 'pendiente'
+        AND EXISTS (SELECT 1 FROM automations a WHERE a.id = j.automation_id AND a.status = 'activa')
         AND run_at <= now() AND (locked_until IS NULL OR locked_until < now())
         ORDER BY run_at, id LIMIT 1 FOR UPDATE SKIP LOCKED)
       RETURNING id, automation_id, contact_id, step_index
@@ -147,7 +148,7 @@ export async function processDue(limit = 20) {
           `;
           if (!armed.length) break;
           const ok = step.kind === 'email'
-            ? await deliverEmail(contact.email, flow.name, `Hola ${contact.name},\n\n${step.detail}\n`)
+            ? await deliverEmail(contact.email, step.subject || flow.name, `Hola ${contact.name},\n\n${step.detail}\n`)
             : Boolean(contact.phone && await deliverWhatsapp(contact.phone, step.detail));
           if (!ok) {
             await sql`
