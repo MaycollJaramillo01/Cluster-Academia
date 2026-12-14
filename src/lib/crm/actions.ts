@@ -7,7 +7,7 @@ import { redirect } from 'next/navigation';
 import { startAutomations } from './automations';
 import { crm } from './db';
 import { requireDashboard } from './session';
-import { deliverEmail, deliverSms, deliverWhatsapp } from './deliver';
+import { deliverEmail } from './deliver';
 import { domainHasAuth, domainHasMail } from './dns';
 import type { SiteBlock } from './types';
 import { saveFollowUp, validFollowUp } from './pipeline';
@@ -121,12 +121,13 @@ export async function deleteContact(formData: FormData) {
 }
 
 export async function addNote(formData: FormData) {
-  await requireDashboard();
+  const viewer = await requireDashboard();
   const contactId = field(formData, 'contact_id');
   const body = field(formData, 'body');
   if (!contactId || !body) return { error: 'Completa los campos obligatorios.' };
   const sql = await crm();
-  await sql`INSERT INTO notes (id, contact_id, body) VALUES (${crypto.randomUUID()}, ${contactId}, ${body})`;
+  await sql`WITH added AS (INSERT INTO notes (id, contact_id, body) VALUES (${crypto.randomUUID()}, ${contactId}, ${body}) RETURNING contact_id)
+    INSERT INTO sales_events(actor,kind,label) SELECT ${viewer.email},'nota',c.name FROM added JOIN contacts c ON c.id=added.contact_id`;
   return { path: '' };
 }
 
@@ -572,33 +573,6 @@ export async function saveBrand(formData: FormData) {
   refresh();
 }
 
-export async function sendMessage(formData: FormData) {
-  await requireDashboard();
-  const contactId = field(formData, 'contact_id');
-  const body = field(formData, 'body');
-  const channel = field(formData, 'channel');
-  const allowed = ['whatsapp', 'email', 'sms'];
-  if (!contactId || !body) return;
-  const sql = await crm();
-  const channelName = allowed.includes(channel) ? channel : 'whatsapp';
-  const people = await sql`SELECT email, phone FROM contacts WHERE id = ${contactId}`;
-  const person = people[0] as { email?: string; phone?: string | null } | undefined;
-  let delivered = false;
-  if (channelName === 'email') delivered = await deliverEmail(person?.email || '', 'Mensaje de Cluster', body);
-  if (channelName === 'sms') delivered = await deliverSms(person?.phone || '', body);
-  if (channelName === 'whatsapp') delivered = await deliverWhatsapp(person?.phone || '', body);
-  const flag = delivered ? 'si' : 'no';
-  await sql`
-    INSERT INTO messages (id, contact_id, channel, direction, body, delivered)
-    VALUES (
-      ${crypto.randomUUID()}, ${contactId}, ${channelName}, 'out', ${body},
-      CASE WHEN ${flag} = 'si' THEN true ELSE false END
-    )
-  `;
-  refresh();
-  if (!delivered) redirect(`/dashboard/mensajes/bandeja?contacto=${contactId}&error=envio`);
-}
-
 export async function createCircle(formData: FormData) {
   await requireDashboard();
   const name = field(formData, 'name');
@@ -865,7 +839,7 @@ function followUp(data: FormData) {
 }
 
 export async function createOpportunity(formData: FormData) {
-  await requireDashboard();
+  const viewer = await requireDashboard();
   const contactId = field(formData, 'contact_id');
   const title = field(formData, 'title');
   const id = field(formData, 'opportunity_id');
@@ -875,13 +849,15 @@ export async function createOpportunity(formData: FormData) {
   if (!contactId || !title || !validFollowUp(changes) || value > 2147483647) return 'datos' as const;
   const sql = await crm();
   const rows = await sql`
-    INSERT INTO opportunities (id, contact_id, title, stage, value_cents, source, owner_email, follow_up, next_step)
+    WITH created AS (INSERT INTO opportunities (id, contact_id, title, stage, value_cents, source, owner_email, follow_up, next_step)
     SELECT ${id}, id, ${title}, ${changes.stage}, ${value}, 'Manual',
       ${changes.owner || null}, ${changes.date || null}::date, ${changes.step || null}
     FROM contacts WHERE id = ${contactId}
       AND (${changes.owner} = '' OR EXISTS (SELECT 1 FROM crm_staff WHERE role = 'comercial' AND email = ${changes.owner}))
     ON CONFLICT (id) DO NOTHING
-    RETURNING id
+    RETURNING id,title)
+    INSERT INTO sales_events(actor,kind,label,opportunity_id)
+    SELECT ${viewer.email},'oportunidad',title,id FROM created RETURNING id
   `;
   if (!rows.length && !(await sql`SELECT id FROM opportunities WHERE id = ${id} AND contact_id = ${contactId}`).length) {
     return 'datos' as const;

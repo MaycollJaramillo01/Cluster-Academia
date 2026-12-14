@@ -91,6 +91,7 @@ export const sections: Section[] = [
 ];
 
 export function allowedHref(role: StaffRole, href: string) {
+  if (role !== 'superadmin' && ['actividad','ajustes'].includes(new URLSearchParams(href.split('?')[1]).get('vista') || '')) return false;
   const area = areaForPath(href.split('?')[0]);
   return !area || canDo(role, area);
 }
@@ -156,6 +157,7 @@ export function itemsFor(id: string, counts: SidebarCounts): NavItem[] {
   if (id === 'contactos') {
     return [
       { href: '/dashboard/contactos', label: 'Todos', count: counts.contacts, match: 'contacts-root' },
+      { href: '/dashboard/contactos?vista=duplicados', label: 'Duplicados', match: 'exact' },
       { href: '/dashboard/contactos?segment=7', label: 'Creados en 7 días', count: counts.last7, match: 'exact' },
       { href: '/dashboard/contactos?segment=30', label: 'Creados en 30 días', count: counts.last30, match: 'exact' },
       { href: '/dashboard/contactos?membership=all', label: 'Todos los miembros', count: counts.members, match: 'exact' },
@@ -204,6 +206,10 @@ export function itemsFor(id: string, counts: SidebarCounts): NavItem[] {
     { href: '/dashboard/embudo?vista=prioridades', label: 'Prioridades', match: 'exact' },
     { href: '/dashboard/embudo?vista=tareas', label: 'Tareas y agenda', match: 'exact' },
     { href: '/dashboard/embudo?vista=reporte', label: 'Rendimiento', match: 'exact' },
+    { href: '/dashboard/embudo?vista=cotizaciones', label: 'Cotizaciones', match: 'exact' },
+    { href: '/dashboard/embudo?vista=avisos', label: 'Avisos', match: 'exact' },
+    { href: '/dashboard/embudo?vista=actividad', label: 'Actividad', match: 'exact' },
+    { href: '/dashboard/embudo?vista=ajustes', label: 'Ajustes', match: 'exact' },
     { href: '/dashboard/embudo?stage=nuevo', label: 'Nuevos', match: 'exact' },
     { href: '/dashboard/embudo?stage=calificado', label: 'Calificados', match: 'exact' },
     { href: '/dashboard/embudo?stage=propuesta', label: 'Propuesta', match: 'exact' },

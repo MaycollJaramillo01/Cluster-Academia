@@ -33,22 +33,26 @@ export async function changeTask(viewer: DashboardSession, change: TaskChange) {
   if (operation === 'create') {
     if (!title.trim() || title.length > 240 || !validDay(date)) return false;
     const rows = await sql`
-      INSERT INTO sales_tasks(id, opportunity_id, title, due_date)
+      WITH changed AS (INSERT INTO sales_tasks(id, opportunity_id, title, due_date)
       SELECT ${id}, o.id, ${title.trim()}, ${date}::date FROM opportunities o
       WHERE o.id = ${opportunity} AND (${admin} OR o.owner_email = ${viewer.email})
-      ON CONFLICT DO NOTHING RETURNING id
+      ON CONFLICT DO NOTHING RETURNING opportunity_id,title)
+      INSERT INTO sales_events(actor,kind,label,opportunity_id)
+      SELECT ${viewer.email},'tarea',title,opportunity_id FROM changed RETURNING id
     `;
     return rows.length === 1;
   }
   if (!['finish', 'reopen', 'move'].includes(operation) || (operation === 'move' && !validDay(date))) return false;
   const rows = await sql`
-    UPDATE sales_tasks t SET revision = t.revision + 1,
+    WITH changed AS (UPDATE sales_tasks t SET revision = t.revision + 1,
       completed_at = CASE WHEN ${operation} = 'finish' THEN now() ELSE NULL END,
       due_date = COALESCE(${operation === 'move' ? date : null}::date, t.due_date)
     FROM opportunities o WHERE t.opportunity_id = o.id AND t.id = ${id} AND t.revision = ${revision}
       AND (${admin} OR o.owner_email = ${viewer.email})
       AND (t.completed_at IS NOT NULL) = ${operation === 'reopen'}
-    RETURNING t.id
+    RETURNING t.opportunity_id,t.title)
+    INSERT INTO sales_events(actor,kind,label,opportunity_id)
+    SELECT ${viewer.email},${operation},title,opportunity_id FROM changed RETURNING id
   `;
   return rows.length === 1;
 }

@@ -1,0 +1,111 @@
+import assert from 'node:assert/strict';
+import { PDFDocument } from 'pdf-lib';
+import { crm } from '@/lib/crm/db';
+import { commercialSettings, quotesFor, history, inboxDraft, readMarks } from '@/lib/crm/commercial-data';
+import { saveCommercialSettings, markItem, reply, toggleThread, quoteStatus, saveQuote } from '@/lib/crm/commercial-actions';
+import { duplicateGroups } from '@/lib/crm/review';
+import { addDays, parseItems, totals } from '@/lib/crm/commercial';
+import { listThreads, listContacts } from '@/lib/crm/queries';
+import { renderQuote } from '@/lib/crm/quote-pdf';
+import { changeTask } from '@/lib/crm/sales';
+import { saveFollowUp } from '@/lib/crm/pipeline';
+import { salesAlerts } from '@/lib/crm/sales-alerts';
+import { dayKey } from '@/lib/crm/format';
+import { issueSession, PRIMARY_ADMIN } from '@/lib/crm/session';
+
+function form(values:Record<string,string>) {
+  const data = new FormData();
+  for (const [key,v] of Object.entries(values)) data.set(key,v);
+  return data;
+}
+
+async function main() {
+  if (!process.env.LMS_TEST_SCHEMA) throw Error('Usa una base aislada');
+  const sql = await crm();
+  const headers = require('next/headers');
+  const admin = { name:'Admin',role:'superadmin',email:PRIMARY_ADMIN } as const;
+  const agent = { name:'Equipo',role:'comercial',email:'agente@example.test' } as const;
+  const other = { ...agent,email:'otro@example.test' };
+  let session = issueSession(admin.email,admin.name,admin.role);
+  headers.cookies = async () => ({ get:() => ({ value:session }) });
+  process.env.CRM_OPERATIONS_ENABLED = 'false';
+  await sql`INSERT INTO crm_staff(email,name,role) VALUES (${agent.email},'Agente','comercial'),(${other.email},'Otro','comercial')`;
+  await sql`INSERT INTO contacts(id,name,email,phone) VALUES
+    ('a','María Castro','a@example.test','+504 1234 5678'),('b','Maria Castro','b@example.test','50412345678'),
+    ('c','Otro Usuario','c@example.test','12345678')`;
+  await sql`INSERT INTO opportunities(id,contact_id,title,stage,owner_email) VALUES('o','a','Prueba','nuevo',${agent.email})`;
+  const groups = duplicateGroups(await listContacts({ all:true }));
+  assert.equal(groups.length,1);
+  assert.equal(groups[0].reasons.length,2);
+  await markItem(form({ marker:groups[0].key }));
+  assert.ok((await readMarks(admin.email)).has(groups[0].key));
+  assert.equal((await readMarks(agent.email)).size,0);
+  assert.equal((await listContacts({})).length,3);
+  const prefs = form({ revision:'0',company:'Grupo',validity:'20',horizon:'2',nuevo:'15',calificado:'30',propuesta:'70' });
+  assert.ok('path' in await saveCommercialSettings(prefs));
+  assert.ok('error' in await saveCommercialSettings(prefs));
+  assert.equal((await commercialSettings()).config.rates.nuevo,15);
+  await sql`INSERT INTO messages(id,contact_id,channel,direction,body,created_at)
+    VALUES('m','a','sms','in','Hola',now()-interval '1 hour')`;
+  assert.equal((await listThreads())[0].status,'pendiente');
+  const draft = form({ contact:'a',subject:'Asunto',body:'Prueba' });
+  assert.ok('path' in await reply(draft));
+  draft.set('send','1');
+  draft.set('confirm','on');
+  assert.ok('error' in await reply(draft));
+  assert.equal((await inboxDraft(admin.email,'a'))?.body,'Prueba');
+  assert.equal((await sql`SELECT id FROM messages`).length,1);
+  const close = form({ contact:'a',message:'m',resolve:'1' });
+  assert.ok('path' in await toggleThread(close));
+  assert.equal((await listThreads())[0].status,'resuelta');
+  await sql`INSERT INTO messages(id,contact_id,channel,direction,body) VALUES('m2','a','email','in','Nueva consulta')`;
+  assert.ok('error' in await toggleThread(close));
+  assert.equal((await listThreads())[0].status,'pendiente');
+  const today = dayKey(new Date());
+  const inbox = await salesAlerts(admin,today);
+  assert.equal(inbox.remaining,1);
+  assert.equal((await salesAlerts(agent,today)).remaining,0);
+  await markItem(form({ marker:inbox.alerts[0].key }));
+  assert.equal((await salesAlerts(admin,today)).remaining,0);
+  const id = crypto.randomUUID();
+  const details = form({ id,opportunity:'o',title:'Campaña',expires:addDays(new Date().toISOString().slice(0,10),10),
+    line:'Sesión',qty:'2',price:'123.45',discount:'15' });
+  const items = parseItems(details)!;
+  assert.equal(totals(items,15).total,20986);
+  assert.ok('path' in await saveQuote(details));
+  assert.ok('error' in await saveQuote(details));
+  assert.equal((await quotesFor(other)).length,0);
+  assert.equal((await quotesFor(agent)).length,1);
+  details.set('revision','0');
+  details.set('price','-1');
+  assert.ok('error' in await saveQuote(details));
+  details.set('price','100');
+  assert.ok('path' in await saveQuote(details));
+  const issue = form({ id,revision:'1',state:'emitida',confirm:'1' });
+  session = issueSession(other.email,other.name,other.role);
+  assert.ok('error' in await quoteStatus(issue));
+  await assert.rejects(saveCommercialSettings(prefs));
+  await assert.rejects(reply(draft));
+  session = issueSession(agent.email,agent.name,agent.role);
+  assert.ok('path' in await quoteStatus(issue));
+  details.set('revision','2');
+  assert.ok('error' in await saveQuote(details));
+  const [quote] = await quotesFor(agent);
+  assert.equal(quote.state,'emitida');
+  assert.equal(quote.document.company,'Grupo');
+  assert.equal((await PDFDocument.load(await renderQuote(quote))).getPageCount(),1);
+  quote.document.items = Array.from({length:30},()=>({ title:'Descripción '.repeat(12),quantity:2,cents:200 }));
+  assert.ok((await PDFDocument.load(await renderQuote(quote))).getPageCount()>1);
+  const task = { operation:'create',id:'t',revision:0,opportunity:'o',title:'Visita',date:'2027-02-03' };
+  assert.ok(await changeTask(agent,task));
+  assert.ok((await salesAlerts(agent,task.date)).alerts.some(a=>a.title.includes('Visita')));
+  assert.equal((await salesAlerts(other,task.date)).remaining,0);
+  assert.ok(await changeTask(agent,{ ...task,operation:'finish' }));
+  assert.ok(!await changeTask(agent,{ ...task,operation:'finish' }));
+  assert.equal((await history(agent.email,'finish','')).rows.length,1);
+  assert.ok(await saveFollowUp(admin,'o',0,{ stage:'propuesta',owner:other.email,date:'',step:'Llamar' }));
+  assert.equal((await quotesFor(agent)).length,0);
+  assert.equal((await history(admin.email,'seguimiento','')).rows.length,1);
+  console.log('OK centro comercial, permisos, deduplicación, avisos, bandeja, historial y PDF');
+}
+main().catch(error => { console.error(error); process.exitCode=1; });

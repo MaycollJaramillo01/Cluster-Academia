@@ -50,7 +50,7 @@ El cron procesa las automatizaciones vencidas. Si la base no responde, se muestr
 
 ## La base
 
-`src/lib/crm/db.ts` crea las tablas la primera vez que algo llama a `crm()`. El arranque también aplica el seguimiento comercial de la migración 0005 y las tareas, segmentos y plantillas de la 0006. El ejecutor de migraciones registra las versiones por separado.
+`src/lib/crm/db.ts` crea las tablas la primera vez que algo llama a `crm()`. El arranque también aplica el seguimiento comercial de la migración 0005 y las tareas, segmentos y plantillas de la 0006. La migración 0007 incorpora cotizaciones, actividad, preferencias, marcas de lectura y borradores de la bandeja. El ejecutor de migraciones registra las versiones por separado.
 
 El proyecto independiente toma la conexión de `DATABASE_URL`. La inicialización conserva los datos existentes.
 
@@ -71,7 +71,7 @@ La navegación está en `src/components/dashboard/nav.ts`. Leer es `src/lib/crm/
 
 **Inicio** (`/dashboard`). Resumen de contactos, citas, campañas y el dinero que se está moviendo.
 
-**Contactos** (`/dashboard/contactos`). Búsqueda, creados en 7 o 30 días, y filtro por membresía. La ficha tiene notas y etiquetas. También hay importación, propiedades custom, envíos de formularios y ajustes de membresías y tags. Borrar un contacto borra sus notas, etiquetas, oportunidades y mensajes.
+**Contactos** (`/dashboard/contactos`). Búsqueda, creados en 7 o 30 días, y filtro por membresía. La ficha tiene notas y etiquetas. También hay importación, propiedades custom, envíos de formularios y ajustes de membresías y tags. Borrar un contacto borra sus notas, etiquetas, oportunidades, tareas, cotizaciones, mensajes y borradores. La revisión de posibles duplicados conserva los registros.
 
 **Embudo** (`/dashboard/embudo`). Una oportunidad pertenece a un contacto y tiene título, valor y etapa. Las etapas son nuevo, calificado, propuesta, ganado y perdido. Un superadministrador crea y asigna oportunidades al equipo comercial. Cada agente solo ve y actualiza sus propias oportunidades. Las revisiones impiden sobrescribir cambios simultáneos. El tablero suma el valor abierto en USD y destaca los contactos vencidos o del día en horario de Honduras.
 
@@ -86,7 +86,7 @@ La navegación está en `src/components/dashboard/nav.ts`. Leer es `src/lib/crm/
 
 - Campañas. Por correo van a suscriptores con estado `subscribed`. Por WhatsApp o SMS van a contactos que tengan teléfono. Cada disparo recorre como máximo 200 destinatarios.
 - Automatizaciones. Solo corren las que están en `activa`. Los pasos son `email`, `espera`, `etiqueta` y `whatsapp`. Una espera (“2 días”, “3 horas”, o un número suelto en minutos) corta el flujo y deja un trabajo en `automation_jobs` para más adelante. El cron ejecuta los trabajos vencidos. `automation_runs` impide que el mismo contacto entre dos veces a la misma automatización.
-- Bandeja. Hilos en `messages`: contacto, canal, dirección y cuerpo.
+- Bandeja unificada. Conversaciones por contacto, estados de atención y borradores por administrador. Las respuestas salen por correo solo cuando las operaciones y el proveedor están habilitados y se confirma el destinatario.
 - Plantillas, correos de sistema (se pueden apagar), dominio de envío y marca (empresa, dirección, remitente, reply-to).
 
 **Comunidad** (`/dashboard/comunidad`). Círculos con slug y precio. Un contacto entra una sola vez a cada círculo. Los posts nacen en `pendiente` hasta moderarlos. El slug público de la comunidad sale de `community_settings`.
@@ -113,7 +113,7 @@ Si el canal no está listo, la acción no envía y deja el motivo. El código de
 
 ## Canales de entrada
 
-Las respuestas llegan a la bandeja como mensajes `in`. El contacto se busca por los últimos 8 dígitos del teléfono o por el correo. Si no existe se crea; por teléfono lleva un correo `<número>@whatsapp.invalid` o `@sms.invalid`, porque `contacts` exige correo.
+Las respuestas llegan a la bandeja como mensajes `in`. El contacto se busca por el número de teléfono completo normalizado o por el correo. Si no existe se crea; por teléfono lleva un correo `<número>@phone.invalid`, porque `contacts` exige correo.
 
 | Canal | URL del webhook | Variables |
 | --- | --- | --- |

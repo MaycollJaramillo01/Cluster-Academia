@@ -768,13 +768,13 @@ export async function listThreads() {
   const sql = await crm();
   const rows = await sql`
     SELECT c.id, c.name, c.email, c.phone,
-      m.body AS last_body, m.created_at AS last_at, m.channel
+      m.body AS last_body, m.created_at AS last_at, m.channel, m.id AS message, m.resolved, m.direction, m.delivered
     FROM contacts c
     JOIN LATERAL (
-      SELECT body, created_at, channel
+      SELECT id, body, created_at, channel, resolved, direction, delivered
       FROM messages
       WHERE contact_id = c.id
-      ORDER BY created_at DESC
+      ORDER BY created_at DESC, id DESC
       LIMIT 1
     ) m ON TRUE
     ORDER BY m.created_at DESC
@@ -786,6 +786,8 @@ export async function listThreads() {
       name: String(entry.name),
       email: String(entry.email),
       phone: text(entry.phone),
+      message:String(entry.message), resolved:bool(entry.resolved),
+      status:bool(entry.resolved) ? 'resuelta' : entry.direction === 'in' ? 'pendiente' : bool(entry.delivered) ? 'respondida' : 'fallido',
       last_body: text(entry.last_body),
       last_at: entry.last_at == null ? null : stamp(entry.last_at),
       channel: text(entry.channel),
@@ -796,10 +798,10 @@ export async function listThreads() {
 export async function listMessages(contactId: string) {
   const sql = await crm();
   const rows = await sql`
-    SELECT id, contact_id, channel, direction, body, delivered, created_at
+    SELECT id, contact_id, channel, direction, subject, body, delivered, created_at
     FROM messages
     WHERE contact_id = ${contactId}
-    ORDER BY created_at
+    ORDER BY created_at,id
   `;
   return rows.map((row) => {
     const entry = row as Record<string, unknown>;
@@ -808,6 +810,7 @@ export async function listMessages(contactId: string) {
       contact_id: String(entry.contact_id),
       channel: String(entry.channel),
       direction: String(entry.direction),
+      subject: text(entry.subject),
       body: String(entry.body),
       delivered: entry.delivered == null ? null : entry.delivered === true || entry.delivered === 't' || entry.delivered === 'true',
       created_at: stamp(entry.created_at),

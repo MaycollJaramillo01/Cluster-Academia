@@ -247,6 +247,9 @@ export type Opportunity = {
 };
 
 export type Thread = {
+  message: string;
+  resolved: boolean;
+  status: 'resuelta' | 'pendiente' | 'fallido' | 'respondida';
   id: string;
   name: string;
   email: string;
@@ -257,6 +260,7 @@ export type Thread = {
 };
 
 export type Message = {
+  subject: string | null;
   id: string;
   contact_id: string;
   channel: string;

@@ -6,7 +6,7 @@ import { ChartNoAxesCombined, ListOrdered, CalendarDays } from 'lucide-react';
 import Link from '@/components/dashboard/CrmLink';
 import { Title, input, primary, secondary, surface, muted } from '@/components/dashboard/CrmKit';
 import { formatDate, money } from '@/lib/crm/format';
-import { priorities, stages, urgency, type Deal, type PendingTask, type Urgency } from '@/lib/crm/planning';
+import { priorities, stages, urgency, type Rates, type Deal, type PendingTask, type Urgency } from '@/lib/crm/planning';
 import { moveOpportunity } from '@/lib/crm/actions';
 import { FollowUpFields } from './Board';
 import { OpportunityForm } from './SaveOpportunity';
@@ -19,8 +19,8 @@ const tones = {
 };
 const pageSize = 30;
 
-export function Plan({ deals, tasks, team, today }: {
-  deals: Deal[]; tasks: PendingTask[]; team: Team | null; today: string;
+export function Plan({ deals, tasks, team, today, rates }: {
+  rates: Rates; deals: Deal[]; tasks: PendingTask[]; team: Team | null; today: string;
 }) {
   const [items,setItems] = useState(deals);
   const [mode,setMode] = useState<'list' | 'scenario'>('list');
@@ -85,7 +85,7 @@ export function Plan({ deals, tasks, team, today }: {
     </section>
     {message && <p role="status" className="text-sm text-emerald-800">{message}</p>}
     {!visible.length && <p className={muted}>{ranked.length ? 'Sin resultados para estos filtros.' : 'No hay oportunidades abiertas.'}</p>}
-    <section hidden={isList}><Projection rows={visible} admin={!!team} today={today}/></section>
+    <section hidden={isList}><Projection initial={rates} rows={visible} admin={!!team} today={today}/></section>
     {isList && !!visible.length && <section className={surface}>
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 p-4">
         <p className="text-sm"><strong className="text-lg font-semibold tabular-nums">{money(total)}</strong> · {visible.length} {visible.length === 1 ? 'oportunidad' : 'oportunidades'}</p>
@@ -122,6 +122,7 @@ export function Plan({ deals, tasks, team, today }: {
                 <input type="hidden" name="id" value={deal.id}/><input type="hidden" name="revision" value={deal.revision}/>
                 <FollowUpFields item={deal} team={team}/>
               </OpportunityForm>
+              <Link className="mt-2 block w-fit font-medium text-emerald-800 underline" href={'/dashboard/embudo?vista=cotizaciones&crear=1&oportunidad='+encodeURIComponent(deal.id)}>Preparar cotización</Link>
               {task && <p className={muted + ' mt-1'}>Para cambiar la fecha de la tarea, abre Ver tareas.</p>}
             </details>
           </li>;

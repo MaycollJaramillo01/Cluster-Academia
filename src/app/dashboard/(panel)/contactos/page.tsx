@@ -1,4 +1,5 @@
 import { ContactForm } from '@/components/dashboard/ContactForm';
+import { Duplicates } from './Duplicates';
 import { Filters } from './Filters';
 import { CsvImport } from './CsvImport';
 import { operationsEnabled } from '@/lib/crm/automations';
@@ -22,10 +23,11 @@ const errors: Record<string, string> = {
 export default async function ContactsPage({
   searchParams,
 }: {
-  searchParams: Promise<ContactFilters & { error?: string; importados?: string; omitidos?: string; pagina?: string }>;
+  searchParams: Promise<ContactFilters & { vista?: string; estado?: string; error?: string; importados?: string; omitidos?: string; pagina?: string }>;
 }) {
-  await requireDashboard();
+  const viewer = await requireDashboard();
   const params = await searchParams;
+  if (params.vista === 'duplicados') return <Duplicates email={viewer.email} reviewed={params.estado === 'revisados'}/>;
   const filters = contactFilters(params);
   const query = new URLSearchParams(filters).toString();
   const page = Math.max(1,Math.min(100000, Number.parseInt(params.pagina || '1',10) || 1));

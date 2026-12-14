@@ -5,6 +5,7 @@ import { migrateCrmEnrollments } from './lms-enrollment';
 import { selectDatabaseUrl } from './database-config';
 import { statements as STATEMENTS } from './migrations/0000-linea-base';
 
+import { statements as centro } from './migrations/0007-centro-comercial';
 import { statements as operacion } from './migrations/0006-operacion-crm';
 import { statements as seguimiento } from './migrations/0005-seguimiento-comercial';
 
@@ -52,7 +53,7 @@ export async function crm() {
 }
 
 async function migrate(sql: Sql) {
-  for (const statement of [...STATEMENTS, ...seguimiento, ...operacion]) {
+  for (const statement of [...STATEMENTS, ...seguimiento, ...operacion, ...centro]) {
     await sql.query(statement);
   }
   await sql.query(`ALTER TABLE valux_people ADD COLUMN IF NOT EXISTS photo_url TEXT NOT NULL DEFAULT ''`);

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Download, RotateCcw } from 'lucide-react';
 import { BlockTitle, heading, input, muted, secondary, surface } from '@/components/dashboard/CrmKit';
 import { money } from '@/lib/crm/format';
-import { planCsv, sampleRates, scenario, type Priority, type Rates } from '@/lib/crm/planning';
+import { planCsv, scenario, type Priority, type Rates } from '@/lib/crm/planning';
 
 function downloadCsv(rows: Priority[], rates: Rates, today: string) {
   const file = new Blob(['\uFEFF', planCsv(rows, rates)], { type: 'text/csv;charset=utf-8' });
@@ -13,8 +13,8 @@ function downloadCsv(rows: Priority[], rates: Rates, today: string) {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
-export function Projection({ rows, admin, today }: { rows: Priority[]; admin: boolean; today: string }) {
-  const [rates, setRates] = useState<Rates>(sampleRates);
+export function Projection({ rows, admin, today, initial }: { initial: Rates; rows: Priority[]; admin: boolean; today: string }) {
+  const [rates, setRates] = useState<Rates>(initial);
   const [target, setTarget] = useState('');
   const goal = Math.round(Number(target) * 100);
   const valid = !target || (/^\d+(\.\d{1,2})?$/.test(target) && Number.isSafeInteger(goal) && goal > 0);
@@ -24,9 +24,9 @@ export function Projection({ rows, admin, today }: { rows: Priority[]; admin: bo
       <section className={surface + ' p-5 lg:col-span-2'}>
         <header className="flex flex-wrap items-center justify-between gap-2">
           <h2 className={heading}>Probabilidad de cierre por etapa</h2>
-          <button className={secondary} onClick={() => {setRates(sampleRates); setTarget('');}}><RotateCcw size={15}/>Restablecer</button>
+          <button className={secondary} onClick={() => {setRates(initial); setTarget('');}}><RotateCcw size={15}/>Restablecer</button>
         </header>
-        <p className={muted + ' mt-2'}>Los porcentajes iniciales son ejemplos. Ajusta cada etapa para simular otro escenario.</p>
+        <p className={muted + ' mt-2'}>Los porcentajes iniciales se definen en Ajustes comerciales. Ajusta cada etapa para simular otro escenario.</p>
         <ul className="mt-3 divide-y divide-slate-100">
           {breakdown.map(({ id, label, count, percent, total, estimate }) =>
             <li key={id} className="grid items-center gap-2 py-4 text-sm sm:grid-cols-3 sm:gap-5">

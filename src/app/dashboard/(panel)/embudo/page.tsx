@@ -1,5 +1,8 @@
 import Link from '@/components/dashboard/CrmLink';
 import { OpportunityForm } from './SaveOpportunity';
+import { Activity, Alerts, Settings } from './Center';
+import { commercialSettings } from '@/lib/crm/commercial-data';
+import { Quotes } from './Quotes';
 import { Plan } from './Plan';
 import { openStage } from '@/lib/crm/planning';
 import { Report } from './Report';
@@ -16,18 +19,22 @@ import { Field } from '@/components/dashboard/ui';
 import { Title, input as fieldClass, primary, secondary, surface } from '@/components/dashboard/CrmKit';
 
 export default async function PipelinePage({ searchParams }: {
-  searchParams: Promise<{ vista?: string; oportunidad?: string; filtro?: string; creada?: string; dias?: string; stage?: string; guardado?: string; crear?: string; contacto?: string; pendientes?: string; ver?: string }>;
+  searchParams: Promise<{ vista?: string; estado?: string; actor?: string; kind?: string; before?: string; listo?: string; editar?: string; copiar?: string; oportunidad?: string; filtro?: string; creada?: string; dias?: string; stage?: string; guardado?: string; crear?: string; contacto?: string; pendientes?: string; ver?: string }>;
 }) {
   const viewer = await requireDashboard('comercial');
   const admin = viewer.role === 'superadmin';
   const params = await searchParams;
   const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Tegucigalpa' }).format(new Date());
+  if (params.vista === 'ajustes') return <Settings saved={params.listo === '1'}/>;
+  if (params.vista === 'actividad') return <Activity actor={params.actor} kind={params.kind} before={params.before}/>;
+  if (params.vista === 'avisos') return <Alerts today={today} read={params.estado === 'leidos'}/>;
+  if (params.vista === 'cotizaciones') return <Quotes today={today} params={params}/>;
   if (params.vista === 'prioridades') {
-    const [items, tasks, team] = await Promise.all([listOpportunities(viewer), salesTasks(viewer), admin ? salesTeam() : null]);
+    const [items, tasks, team, settings] = await Promise.all([listOpportunities(viewer), salesTasks(viewer), admin ? salesTeam() : null, commercialSettings()]);
     const deals = items.filter(o => openStage(o.stage)).map(({ id, title, contact_name, stage, value_cents, owner_email, follow_up, next_step, revision }) =>
       ({ id, title, contact_name, stage, value_cents, owner_email, follow_up, next_step, revision }));
     const ids = new Set(deals.map(deal => deal.id));
-    return <Plan deals={deals} tasks={tasks.filter(t => ids.has(t.opportunity) && !t.done)} team={team} today={today}/>;
+    return <Plan rates={settings.config.rates} deals={deals} tasks={tasks.filter(t => ids.has(t.opportunity) && !t.done)} team={team} today={today}/>;
   }
   if (params.vista === 'tareas') {
     const [items, tasks] = await Promise.all([listOpportunities(viewer), salesTasks(viewer)]);

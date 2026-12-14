@@ -31,9 +31,31 @@ En **Embudo → Prioridades** cada oportunidad abierta aparece una vez. Se compa
 - El buscador cruza nombre del contacto y título de la oportunidad. Se puede filtrar por etapa. Superadministración también puede seleccionar un vendedor o ver las oportunidades sin asignar.
 - **Editar seguimiento** permite actualizar la etapa, la fecha de contacto y el siguiente paso. Solo superadministración puede reasignar una oportunidad. Al guardar se actualizan las prioridades. Las tareas se reprograman en la agenda.
 - **Crear tarea** y **Ver tareas** abren la agenda de la oportunidad. Para volver a todas se usa **Ver agenda completa**.
-- **Proyección** conserva los filtros y usa únicamente las oportunidades abiertas. Los ejemplos iniciales son 10 % en Nuevo, 35 % en Calificado y 65 % en Propuesta. Son supuestos ajustables para comparar escenarios. No se han estimado a partir de las ventas históricas de Cluster.
+- **Proyección** conserva los filtros y usa únicamente las oportunidades abiertas. Las probabilidades iniciales se definen en Ajustes. Los valores de ejemplo son 10 % en Nuevo, 35 % en Calificado y 65 % en Propuesta. Son supuestos ajustables para comparar escenarios. No se han estimado a partir de las ventas históricas de Cluster.
 - Se multiplica el importe de cada oportunidad por la probabilidad de su etapa, se redondea a centavos y se suma por etapa. Si se introduce una meta en USD, se muestra cuánto faltaría para cubrirla. El resultado no predice una fecha de cierre ni un ingreso mensual.
 - Al alternar entre las dos vistas se conservan los ajustes. Al recargar se restablecen. Superadministración puede descargar el detalle filtrado en CSV con los porcentajes aplicados. El archivo no incluye teléfonos ni correos de los contactos. Debe tratarse como información comercial interna.
+
+## Atención y propuestas comerciales
+
+| Ubicación | Uso | Acceso |
+| --- | --- | --- |
+| Mensajes → Bandeja | Busca por persona, teléfono, correo o último mensaje. Filtra por el último canal y estado. Guarda una respuesta en borrador, usa una plantilla o añade la firma comercial. Marca la conversación como resuelta o vuelve a abrirla. Un nuevo mensaje entrante vuelve a generar un pendiente. | Superadministración |
+| Campana o Embudo → Avisos | Muestra tareas, seguimientos, vencimientos de cotizaciones emitidas y, para superadministración, mensajes pendientes o sin entrega confirmada. La lectura es individual y reversible. Una nueva revisión o el cambio a hoy o vencido genera un aviso nuevo. | Superadministración y Comercial, según asignación |
+| Contactos → Duplicados | Revisa grupos de correos normalizados, teléfonos completos con entre 8 y 15 dígitos o nombres compuestos que coinciden al quitar tildes. El nombre puede corresponder a personas distintas. Marcar como revisado es una preferencia individual. Los registros quedan intactos y los cambios de datos vuelven a mostrar el grupo. | Superadministración |
+| Embudo → Cotizaciones | Elige una oportunidad, escribe el alcance y agrega hasta 30 conceptos con cantidades enteras y precios unitarios en USD. El descuento porcentual entero se aplica al subtotal y se redondea a centavos. No se agregan impuestos automáticos. | Superadministración y Comercial, según asignación actual |
+| Embudo → Actividad | Consulta por persona y tipo de acción. Incluye altas y cambios de oportunidad, tareas, notas añadidas, cambios de estado de conversaciones, intentos de respuesta, cotizaciones y ajustes. No guarda el cuerpo de las notas ni del correo en el historial. | Superadministración |
+| Embudo → Ajustes | Personaliza empresa, firma, términos comerciales, vigencia, anticipación de alertas y probabilidades por etapa. La configuración es común para el equipo. | Superadministración |
+
+### Ciclo de una propuesta
+
+1. Guarda el borrador para obtener un número y revisar la copia descargable. Las líneas se expresan en USD, con precios de hasta dos decimales. El formato PDF usa texto latino sin emojis.
+2. Antes de emitir, revisa titular, importe y vencimiento. Al emitir, el documento conserva los datos guardados. Descargar o emitir no envía mensajes, no crea pedidos y no cambia la etapa.
+3. Usa **Crear copia** para preparar una revisión. Una anulación confirmada es definitiva. El PDF identifica el estado del documento.
+4. Los documentos siguen a la oportunidad al reasignarla. El borrado de un contacto elimina sus oportunidades y sus documentos asociados. Descarga los documentos que debas conservar antes de borrar un contacto.
+
+### Alcance de la verificación
+
+La migración `0007-centro-comercial` añade el registro de acciones desde su instalación, sin reconstruir actividad pasada. El contador de avisos se actualiza al cargar el panel. Este bloque no modifica el cron. Los canales WhatsApp y SMS se muestran solo para consultar mensajes en la bandeja. El correo requiere un destinatario válido, configuración del proveedor, operaciones habilitadas y confirmación explícita.
 
 ## Referencias de producto
 
@@ -51,6 +73,11 @@ En **Embudo → Prioridades** cada oportunidad abierta aparece una vez. Se compa
 | [Mailchimp, Import contacts](https://mailchimp.com/help/import-contacts-mailchimp/) | Revisar el resumen antes de confirmar las altas. |
 | [Pipedrive, Deal order](https://support.pipedrive.com/en/article/how-are-deals-ordered-in-the-pipeline-view) | Priorizar la actividad vencida y mostrar la fecha junto a cada oportunidad. |
 | [Pipedrive, Probability](https://support.pipedrive.com/en/article/probability-in-pipedrive) | Mostrar el valor abierto y el ponderado por separado con probabilidades por etapa. |
+| [HubSpot, Conversations inbox](https://knowledge.hubspot.com/inbox/use-the-conversations-inbox) | Mantener la lista de conversaciones y la respuesta en una sola vista. |
+| [GitHub, Managing notifications](https://docs.github.com/en/subscriptions-and-notifications/how-tos/viewing-and-triaging-notifications/managing-notifications-from-your-inbox) | Separar avisos leídos y pendientes y permitir revertir la marca. |
+| [HubSpot, Deduplicate records](https://knowledge.hubspot.com/records/deduplication-of-records) | Comparar identificadores antes de tomar decisiones sobre contactos. |
+| [HubSpot, Create and send quotes](https://knowledge.hubspot.com/quotes/create-and-send-quotes) | Separar conceptos, condiciones y revisión de la cotización. |
+| [HubSpot, Account activity history](https://knowledge.hubspot.com/account-management/view-and-export-account-activity-history) | Filtrar los cambios de operación y configuración por actor y tipo. |
 
 Se consultaron páginas públicas de ayuda. La versión móvil se comprobó en la implementación local con datos ficticios.
 
@@ -61,7 +88,7 @@ La lógica de prioridades, proyección y CSV se verifica sin conexión mediante 
 Ejecutar el resto con una base aislada y los proveedores simulados.
 
 ```sh
-npm run test:lms -- check-operacion-crm.ts check-phase4-regressions.ts check-migrations.ts check-queue-recovery.ts check-crm-insights.ts check-seguimiento-comercial.ts check-listados-avisos.ts check-crm-ingest.ts check-security-regressions.ts
+npm run test:lms -- check-crm-center.ts check-operacion-crm.ts check-phase4-regressions.ts check-migrations.ts check-queue-recovery.ts check-crm-insights.ts check-seguimiento-comercial.ts check-listados-avisos.ts check-crm-ingest.ts check-security-regressions.ts
 npx tsc --noEmit
 npm run lint
 npm run build

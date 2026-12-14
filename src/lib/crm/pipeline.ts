@@ -18,7 +18,7 @@ export async function saveFollowUp(viewer: DashboardSession, id: string, revisio
   if (!admin && viewer.role !== 'comercial') return false;
   const sql = await crm();
   const updated = await sql`
-    UPDATE opportunities SET stage = ${input.stage}, next_step = ${input.step || null},
+    WITH changed AS (UPDATE opportunities SET stage = ${input.stage}, next_step = ${input.step || null},
       follow_up = ${input.date || null}, revision = revision + 1,
       owner_email = CASE WHEN ${admin} THEN ${input.owner || null} ELSE owner_email END
     WHERE id = ${id} AND revision = ${revision}
@@ -26,7 +26,9 @@ export async function saveFollowUp(viewer: DashboardSession, id: string, revisio
       AND (NOT ${admin} OR ${input.owner} = '' OR EXISTS (
         SELECT 1 FROM crm_staff WHERE role = 'comercial' AND email = ${input.owner}
       ))
-    RETURNING id
+    RETURNING id,title,stage)
+    INSERT INTO sales_events(actor,kind,label,opportunity_id)
+    SELECT ${viewer.email},'seguimiento',title || ' · ' || stage,id FROM changed RETURNING id
   `;
   return updated.length === 1;
 }

@@ -137,6 +137,7 @@ export function Board({ initial, team, today, pendingOnly, stage, expanded }: {
                 <summary className="cursor-pointer py-1 text-xs font-medium text-emerald-800">Editar seguimiento</summary>
                 <a href={`mailto:${card.email}`} className="block break-all py-1 text-xs underline">{card.email}</a>
                 {card.phone && <a className="block py-1 text-xs underline" href={`tel:${card.phone}`}>{card.phone}</a>}
+                <Link className="block py-1 text-xs font-medium text-emerald-800 underline" href={'/dashboard/embudo?vista=cotizaciones&crear=1&oportunidad='+encodeURIComponent(card.id)}>Preparar cotización</Link>
                 <OpportunityForm action={moveOpportunity} label="Guardar" className="mt-2 grid min-w-0 grid-cols-1 gap-3">
                   <input type="hidden" name="id" value={card.id} />
                   <input type="hidden" name="revision" value={card.revision} />

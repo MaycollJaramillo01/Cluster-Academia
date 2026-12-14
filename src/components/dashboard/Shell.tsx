@@ -5,7 +5,7 @@ import Link from '@/components/dashboard/CrmLink';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useRef, type ReactNode } from 'react';
 import { HStack } from '@astryxdesign/core/HStack';
-import { LayoutDashboard, Users, Columns3, CalendarDays, MessagesSquare, Store, GraduationCap, PanelsTopLeft, PencilRuler, UsersRound, Settings2, LogOut, Menu, X, Search, ArrowUpRight, type LucideIcon } from 'lucide-react';
+import { Bell, LayoutDashboard, Users, Columns3, CalendarDays, MessagesSquare, Store, GraduationCap, PanelsTopLeft, PencilRuler, UsersRound, Settings2, LogOut, Menu, X, Search, ArrowUpRight, type LucideIcon } from 'lucide-react';
 import { logout } from '@/lib/crm/access';
 import type { SidebarCounts } from '@/lib/crm/types';
 import { allowedHref, itemsFor, sectionFor, sectionsFor, type NavItem } from './nav';
@@ -25,7 +25,7 @@ function itemActive(item: NavItem, pathname: string, params: URLSearchParams) {
     return (
       pathname === '/dashboard/contactos' ||
       /^\/dashboard\/contactos\/(?!envios$|ajustes$)[^/]+$/.test(pathname)
-    ) && !params.get('segment') && !params.get('membership');
+    ) && !params.get('vista') && !params.get('segment') && !params.get('membership');
   }
 
   if (path === '/dashboard/cursos' && item.match === 'exact') {
@@ -61,11 +61,13 @@ const groups = [
 export function Shell({
   children,
   counts,
+  unread,
   openAccess,
   role,
 }: {
   children: ReactNode;
   counts: SidebarCounts;
+  unread: number;
   openAccess: boolean;
   role: StaffRole;
 }) {
@@ -76,6 +78,8 @@ export function Shell({
   const academy = section.id === 'cursos' || section.id === 'profesor';
   const items = itemsFor(academy && role === 'profesor' ? 'profesor' : section.id, counts).filter((item) => allowedHref(role, item.href));
   const visible = sectionsFor(role, counts);
+  const compact = ['embudo','contactos','mensajes'].includes(section.id);
+  const selected = compact && items.find(item => itemActive(item,pathname,params));
 
   if (academy) {
     const active = role === 'profesor' ? '/dashboard/profesor' : items.find((item) => itemActive(item, pathname, params))?.href;
@@ -127,12 +131,23 @@ export function Shell({
             <Search size={17} className="shrink-0 text-slate-500" aria-hidden />
             <input className="min-w-0 flex-1 bg-transparent py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-brand" aria-label="Buscar contactos" placeholder="Buscar contactos" type="search" name="q" required />
           </form>}
+          {(role === 'superadmin' || role === 'comercial') && <Link href="/dashboard/embudo?vista=avisos" className="relative shrink-0 p-2 text-slate-600 hover:text-emerald-800" aria-label={'Notificaciones · '+unread+' sin leer'}>
+            <Bell size={19}/>{unread > 0 && <small className="absolute -right-1 -top-1 rounded-full bg-emerald-800 px-1.5 text-xs font-semibold text-white">{unread > 99 ? '99+' : unread}</small>}
+          </Link>}
           <p className={`flex items-center gap-2 text-sm font-medium ${role === 'superadmin' ? '' : 'ml-auto'}`}>
             <strong aria-hidden className="grid size-9 place-items-center rounded-full bg-emerald-100 text-sm text-emerald-900">{role === 'superadmin' ? 'AD' : 'CO'}</strong>
             <small className="hidden text-sm lg:inline">{role === 'superadmin' ? 'Administrador' : 'Comercial'}</small>
           </p>
         </header>
-        {section.id !== 'inicio' && items.length > 1 && <HStack as="nav" gap={1} aria-label={section.title} className="overflow-x-auto border-b border-slate-200 bg-white px-4 sm:px-7">
+        {section.id !== 'inicio' && items.length > 1 && <>
+          {compact && <nav className="border-b border-slate-200 bg-white px-4 py-2 lg:hidden">
+            <select className="w-full bg-white py-2 text-sm font-medium text-emerald-800" aria-label={'Navegar en '+section.title}
+              value={selected ? selected.href : ''} onChange={event => window.location.assign(event.target.value)}>
+              {!selected && <option value="" disabled>{section.title}</option>}
+              {items.map(item => <option key={item.href} value={item.href}>{item.label}</option>)}
+            </select>
+          </nav>}
+          <HStack as="nav" gap={1} aria-label={section.title} className={'overflow-x-auto border-b border-slate-200 bg-white px-4 sm:px-7 '+(compact ? 'max-lg:hidden lg:flex-wrap' : '')}>
           {items.map(item => {
             const active = itemActive(item, pathname, params);
             return <Link key={item.href} href={item.href} aria-current={active ? 'page' : undefined}
@@ -140,7 +155,7 @@ export function Shell({
               {item.label}{item.count != null && <small className="ml-2 text-xs tabular-nums">{item.count}</small>}
             </Link>;
           })}
-        </HStack>}
+        </HStack></>}
         <main className="mx-auto min-w-0 max-w-screen-2xl px-4 py-6 sm:px-7 lg:py-8">{children}</main>
       </section>
     </section>
