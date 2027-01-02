@@ -1,3 +1,4 @@
+import { CrmDialog } from '@/components/dashboard/CrmDialog';
 import { VStack } from '@astryxdesign/core/VStack';
 import { CalendarClock, Check, RotateCcw } from 'lucide-react';
 import Link from '@/components/dashboard/CrmLink';
@@ -16,14 +17,13 @@ const tabs = { pendientes: 'Pendientes', vencidas: 'Vencidas', hoy: 'Hoy', proxi
 function TaskControls({ task }: { task: Task }) {
   const fields = <><input type="hidden" name="id" value={task.id}/><input type="hidden" name="revision" value={task.revision}/></>;
   return <footer className="flex flex-wrap items-center gap-2">
-    {!task.done && <details>
-      <summary className="cursor-pointer text-sm font-medium text-slate-600">Reprogramar</summary>
+    {!task.done && <CrmDialog kind="schedule" label="Reprogramar" title={task.title}>
       <ContactForm action={saveTask} className="mt-2 flex flex-wrap gap-2">
         {fields}<input type="hidden" name="operation" value="move"/>
         <input className={input + ' max-w-44'} aria-label="Nueva fecha" type="date" name="date" defaultValue={task.due} required/>
         <button className={secondary}>Guardar</button>
       </ContactForm>
-    </details>}
+    </CrmDialog>}
     <ContactForm action={saveTask}>
       {fields}<input type="hidden" name="operation" value={task.done ? 'reopen' : 'finish'}/>
       <button className={secondary}>{task.done ? <><RotateCcw size={16}/>Reabrir</> : <><Check size={16}/>Completar</>}</button>

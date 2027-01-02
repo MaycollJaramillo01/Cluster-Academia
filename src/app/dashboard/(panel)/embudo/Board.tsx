@@ -1,5 +1,6 @@
 'use client';
 
+import { CrmDialog } from '@/components/dashboard/CrmDialog';
 import { useState } from 'react';
 import Link from '@/components/dashboard/CrmLink';
 import { CalendarDays, GripVertical, UserRound } from 'lucide-react';
@@ -133,8 +134,7 @@ export function Board({ initial, team, today, pendingOnly, stage, expanded }: {
                 <CalendarDays size={14}/>{isDue(card) && (card.follow_up < today ? 'Vencido' : 'Hoy')} {card.follow_up.split('-').reverse().join('/')}
               </p>}
               {team && <p className="flex items-center gap-1 text-xs text-slate-600"><UserRound size={14}/>{team.find(p => p.email === card.owner_email)?.name || 'Sin asignar'}</p>}
-              <details open={expanded} draggable={false} onDragStart={event => event.preventDefault()} className="border-t border-slate-100 pt-2">
-                <summary className="cursor-pointer py-1 text-xs font-medium text-emerald-800">Editar seguimiento</summary>
+              <CrmDialog kind="edit" label="Editar seguimiento" title={card.title} initialOpen={expanded}>
                 <a href={`mailto:${card.email}`} className="block break-all py-1 text-xs underline">{card.email}</a>
                 {card.phone && <a className="block py-1 text-xs underline" href={`tel:${card.phone}`}>{card.phone}</a>}
                 <Link className="block py-1 text-xs font-medium text-emerald-800 underline" href={'/dashboard/embudo?vista=cotizaciones&crear=1&oportunidad='+encodeURIComponent(card.id)}>Preparar cotización</Link>
@@ -143,7 +143,7 @@ export function Board({ initial, team, today, pendingOnly, stage, expanded }: {
                   <input type="hidden" name="revision" value={card.revision} />
                   <FollowUpFields team={team} item={card} />
                 </OpportunityForm>
-              </details>
+              </CrmDialog>
             </li>)}
           </ul>
         </section>;

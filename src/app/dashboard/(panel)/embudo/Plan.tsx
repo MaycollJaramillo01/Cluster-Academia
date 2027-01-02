@@ -1,5 +1,6 @@
 'use client';
 
+import { CrmDialog } from '@/components/dashboard/CrmDialog';
 import { useMemo, useState } from 'react';
 import { VStack } from '@astryxdesign/core/VStack';
 import { ChartNoAxesCombined, ListOrdered, CalendarDays } from 'lucide-react';
@@ -115,16 +116,15 @@ export function Plan({ deals, tasks, team, today, rates }: {
               </section>
               <Link className={secondary + ' w-fit xl:justify-self-end'} href={agenda}>{pendingCount ? 'Ver tareas · '+pendingCount : 'Crear tarea'}</Link>
             </section>
-            <details>
-              <summary className="w-fit cursor-pointer text-sm font-medium text-emerald-800">Editar seguimiento</summary>
+            <CrmDialog kind="edit" label="Editar seguimiento" title={deal.title}>
               <OpportunityForm action={moveOpportunity} label="Guardar seguimiento" onSaved={data => save(deal,data)}
-                className="mt-3 grid min-w-0 items-end gap-3 rounded-xl bg-slate-50 p-3 sm:grid-cols-2 xl:grid-cols-5">
+                className="mt-3 grid min-w-0 items-end gap-3 rounded-xl bg-slate-50 p-3 sm:grid-cols-2">
                 <input type="hidden" name="id" value={deal.id}/><input type="hidden" name="revision" value={deal.revision}/>
                 <FollowUpFields item={deal} team={team}/>
               </OpportunityForm>
               <Link className="mt-2 block w-fit font-medium text-emerald-800 underline" href={'/dashboard/embudo?vista=cotizaciones&crear=1&oportunidad='+encodeURIComponent(deal.id)}>Preparar cotización</Link>
               {task && <p className={muted + ' mt-1'}>Para cambiar la fecha de la tarea, abre Ver tareas.</p>}
-            </details>
+            </CrmDialog>
           </li>;
         })}
       </ol>

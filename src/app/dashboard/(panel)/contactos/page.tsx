@@ -1,3 +1,5 @@
+import { Download } from 'lucide-react';
+import { CrmDialog } from '@/components/dashboard/CrmDialog';
 import { ContactForm } from '@/components/dashboard/ContactForm';
 import { Duplicates } from './Duplicates';
 import { Filters } from './Filters';
@@ -10,7 +12,7 @@ import { formatDate } from '@/lib/crm/format';
 import { listContacts } from '@/lib/crm/queries';
 import { ContactTable } from '@/components/dashboard/ContactTable';
 import { Empty, Field, Notice } from '@/components/dashboard/ui';
-import { Title, primary as btn, secondary as btnGhost, input as fieldClass, surface } from '@/components/dashboard/CrmKit';
+import { Title, primary as btn, secondary as btnGhost, input as fieldClass } from '@/components/dashboard/CrmKit';
 import { requireDashboard } from '@/lib/crm/session';
 import { VStack } from '@astryxdesign/core/VStack';
 
@@ -39,20 +41,9 @@ export default async function ContactsPage({
   return (
     <VStack gap={4}>
       <Title subtitle={results.length > 200 || page > 1 ? 'Página ' + page + ' · ' + contacts.length + ' resultados en esta página' : contacts.length === 1 ? '1 resultado' : `${contacts.length} resultados`} actions={
-        <Link className={btnGhost} href={'/dashboard/contactos/exportar?' + query}>{query ? 'Exportar segmento CSV' : 'Exportar CSV'}</Link>
-      }>Contactos</Title>
-      {params.error ? <Notice>{errors[params.error] || 'No se pudo guardar.'}</Notice> : null}
-      {params.importados ? (
-        <Notice>
-          Importados {params.importados} · Omitidos {params.omitidos || 0}
-        </Notice>
-      ) : null}
-      <Filters options={options} filters={filters} query={query}/>
-
-      <section className="grid items-start gap-3 sm:grid-cols-2">
-        <details open={params.error === 'datos' || params.error === 'correo'} className={surface + ' p-4'}>
-          <summary className="cursor-pointer text-sm font-semibold text-emerald-800">Nuevo contacto</summary>
-          <ContactForm action={createContact} className="mt-4 grid gap-3 sm:grid-cols-2">
+        <nav aria-label="Acciones de contactos" className="flex flex-wrap items-center gap-2">
+          <CrmDialog kind="create" label="Nuevo contacto" initialOpen={params.error === 'datos' || params.error === 'correo'}>
+            <ContactForm action={createContact} className="mt-4 grid gap-3 sm:grid-cols-2">
             <Field label="Nombre"><input className={fieldClass} name="name" required /></Field>
             <Field label="Correo"><input className={fieldClass} name="email" type="email" required /></Field>
             <Field label="Teléfono"><input className={fieldClass} name="phone" /></Field>
@@ -66,13 +57,21 @@ export default async function ContactsPage({
             <Field label="Etiqueta"><input className={fieldClass} name="tag" placeholder="Prospectos de ventas" /></Field>
             <button className={btn} type="submit">Agregar contacto</button>
           </ContactForm>
-          </details>
-        <details className={surface + ' p-4'} open={params.error === 'csv'}>
-          <summary className="cursor-pointer text-sm font-semibold">Importar contactos</summary>
-          <CsvImport enabled={operationsEnabled()}/>
+          </CrmDialog>
+          <CrmDialog kind="import" label="Importar contactos" initialOpen={params.error === 'csv'}>
+            <CsvImport enabled={operationsEnabled()}/>
+          </CrmDialog>
+          <Link className={btnGhost} href={'/dashboard/contactos/exportar?' + query} download><Download size={16} aria-hidden />{query ? 'Exportar segmento CSV' : 'Exportar CSV'}</Link>
+        </nav>
+      }>Contactos</Title>
+      {params.error ? <Notice>{errors[params.error] || 'No se pudo guardar.'}</Notice> : null}
+      {params.importados ? (
+        <Notice>
+          Importados {params.importados} · Omitidos {params.omitidos || 0}
+        </Notice>
+      ) : null}
+      <Filters options={options} filters={filters} query={query}/>
 
-        </details>
-      </section>
       {contacts.length === 0 ? <Empty title="Sin contactos" /> : (
           <ContactTable key={JSON.stringify(params)}
             rows={contacts.map((contact) => ({

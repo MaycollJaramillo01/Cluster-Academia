@@ -1,3 +1,4 @@
+import { CrmDialog } from '@/components/dashboard/CrmDialog';
 import Link from '@/components/dashboard/CrmLink';
 import { ContactForm } from '@/components/dashboard/ContactForm';
 import { notFound } from 'next/navigation';
@@ -46,8 +47,7 @@ export default async function ContactPage({ params, searchParams }: {
             <dt className="text-slate-500">Membresía</dt><dd>{contact.membership || 'Sin membresía'}</dd>
             <dt className="text-slate-500">Etiquetas</dt><dd>{contact.tags.join(', ') || 'Sin etiquetas'}</dd>
           </dl>
-          <details open={!!query.error}>
-            <summary className="cursor-pointer font-semibold text-emerald-800">Editar contacto</summary>
+          <CrmDialog kind="edit" label="Editar contacto" initialOpen={!!query.error}>
             <ContactForm action={updateContact} className="mt-4 grid gap-3">
               <input type="hidden" name="id" value={contact.id} />
               <Field label="Nombre"><input className={fieldClass} name="name" defaultValue={contact.name} required /></Field>
@@ -67,7 +67,7 @@ export default async function ContactPage({ params, searchParams }: {
           <Field label="Experiencia en ventas"><input className={fieldClass} name="sales_experience" defaultValue={contact.sales_experience || ''} /></Field>
               <button className={primary} type="submit">Guardar contacto</button>
             </ContactForm>
-          </details>
+          </CrmDialog>
         </section>
         <section className={box}>
           <BlockTitle>Compras</BlockTitle>
@@ -78,14 +78,13 @@ export default async function ContactPage({ params, searchParams }: {
               <dd className="text-lg font-semibold">{academyMoney(activity.academy.paid)} HNL</dd></>}
           </dl>
         </section>
-        <details className={box}>
-          <summary className="cursor-pointer text-sm font-medium text-rose-800">Eliminar contacto</summary>
+        <CrmDialog kind="remove" label="Eliminar contacto" title={'Eliminar contacto · '+contact.name}>
           <ContactForm action={deleteContact} className="mt-3 space-y-3 text-sm">
             <input type="hidden" name="id" value={contact.id} />
             <label className="block"><input type="checkbox" required /> Entiendo que se eliminarán también sus notas, mensajes y oportunidades.</label>
             <button className={secondary} type="submit">Confirmar eliminación</button>
           </ContactForm>
-        </details>
+        </CrmDialog>
       </aside>
       <section className={box + ' xl:col-start-3 xl:row-start-1'}>
         <BlockTitle href={create} label="Crear">Oportunidades</BlockTitle>
