@@ -46,7 +46,7 @@ export async function startApiCheckout(input: {
   await advanceStage({ email }, 'checkout');
 
   if (total <= 0) {
-    await grantAccess({
+    const granted = await grantAccess({
       kind: input.kind,
       itemId: input.itemId,
       email,
@@ -56,6 +56,7 @@ export async function startApiCheckout(input: {
       monthlyCents: input.monthlyCents,
       couponCode: input.couponCode,
     });
+    if (granted.path.endsWith('?error=cupon-agotado')) return { ok: false, status: 409, error: 'Ese cupón ya no tiene usos.' };
     return { ok: true, status: 200, body: input.enrolledBody || { status: 'enrolled' } };
   }
 

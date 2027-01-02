@@ -218,7 +218,8 @@ Funcionan así:
 - El código queda en el intent, en la transferencia y en la venta (`coupon_code`).
 - Un uso se cuenta cuando la venta queda entregada, también en un curso que queda gratis con el cupón.
 - La comisión y la parte del profesor salen de lo cobrado de verdad.
-- El tope es orientativo: dos pagos simultáneos con el último uso pueden pasar los dos.
+- El tope es orientativo: dos pagos simultáneos con el último uso pueden pasar los dos. Un pago confirmado siempre se entrega, aunque el cupón se agote, venza o se desactive entretanto.
+- Si el cupón deja el curso en cero y no hay cobro, el tope es estricto: sin cupo no hay inscripción.
 
 ## Correos de seguimiento
 
