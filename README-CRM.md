@@ -22,7 +22,7 @@ La sesión es la cookie `cluster_dashboard`: HttpOnly, path `/dashboard`, 14 dí
 | Finanzas | Academia: ventas, cupones, transferencias, comprobantes, clientes, membresías, liquidaciones y contratos, donaciones, comisión, analítica |
 | Profesor | `/dashboard/profesor` (sus cursos, alumnos, ventas y liquidaciones) y el temario de sus propios cursos, con «Pedir revisión» |
 
-- Los correos de la lista del servidor (`PRIMARY_ADMIN` en `session.ts`, `DASHBOARD_ALLOWED_EMAILS`, `CAREERS_ADMIN_EMAILS`) son superadmin fijos.
+- Los correos de la lista del servidor (`DASHBOARD_PRIMARY_ADMIN_EMAIL`, `DASHBOARD_ALLOWED_EMAILS`, `CAREERS_ADMIN_EMAILS`) son superadmin fijos.
 - El resto del equipo vive en `crm_staff`. Un superadmin lo da de alta en Equipo con una clave inicial de 12 caracteres o más.
 - El profesor ve los cursos donde la persona de la academia con su mismo correo es el profesor asignado.
 
@@ -147,6 +147,7 @@ src/lib/crm/types.ts         Etapas del embudo y tipos del panel
 
 | Variable | Para qué |
 | --- | --- |
+| `DASHBOARD_PRIMARY_ADMIN_EMAIL` | Cuenta principal habilitada para el alta inicial con `CAREERS_ADMIN_PASSWORD` |
 | `DASHBOARD_ALLOWED_EMAILS` | Admins extra |
 | `CAREERS_AUTH_SECRET` o `DASHBOARD_AUTH_SECRET` | Firma de la cookie |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Login con Google |
