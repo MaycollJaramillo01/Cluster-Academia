@@ -1,3 +1,4 @@
+import { CrmDialog } from '@/components/dashboard/CrmDialog';
 import { VStack } from '@astryxdesign/core/VStack';
 import Link from '@/components/dashboard/CrmLink';
 import { ContactForm } from '@/components/dashboard/ContactForm';
@@ -14,15 +15,14 @@ const base = '/dashboard/embudo?vista=cotizaciones';
 const date = (value:string) => formatDate(value+'T12:00:00Z');
 
 function Change({ quote, cancel }: { quote:Quote; cancel:boolean }) {
-  return <details className="text-sm">
-    <summary className={'cursor-pointer font-medium '+(cancel ? 'text-rose-800' : 'text-emerald-800')}>{cancel ? 'Anular cotización' : 'Emitir cotización'}</summary>
+  return <CrmDialog kind={cancel ? 'remove' : 'confirm'} label={cancel ? 'Anular cotización' : 'Emitir cotización'}>
     <ContactForm action={quoteStatus} className="mt-3 flex flex-wrap items-center gap-3">
       <input type="hidden" name="id" value={quote.id}/><input type="hidden" name="revision" value={quote.revision}/>
       <input type="hidden" name="state" value={cancel ? 'anulada' : 'emitida'}/>
       <label><input name="confirm" type="checkbox" required/> {cancel ? 'Confirmo la anulación definitiva.' : 'Confirmo los datos. El documento quedará fijo sin enviarse.'}</label>
       <button className={secondary}>{cancel ? 'Confirmar anulación' : 'Confirmar emisión'}</button>
     </ContactForm>
-  </details>;
+  </CrmDialog>;
 }
 
 function Detail({ quote,today }: { quote:Quote; today:string }) {

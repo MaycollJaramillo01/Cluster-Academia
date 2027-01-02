@@ -21,11 +21,13 @@ export function OpportunityForm({ action, label, className, children, onSaved }:
       setPending(true);
       setError('');
       try {
-        const data = new FormData(event.currentTarget);
+        const form = event.currentTarget;
+        const data = new FormData(form);
         const result = await action(data);
         if (result === 'guardado') {
           if (onSaved) {
             onSaved(data);
+            form.closest('dialog')?.close();
             setPending(false);
           } else window.location.replace('/dashboard/embudo?guardado=1');
           return;

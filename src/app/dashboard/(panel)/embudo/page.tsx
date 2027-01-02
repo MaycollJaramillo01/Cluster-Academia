@@ -1,3 +1,4 @@
+import { CrmDialog } from '@/components/dashboard/CrmDialog';
 import Link from '@/components/dashboard/CrmLink';
 import { OpportunityForm } from './SaveOpportunity';
 import { Activity, Alerts, Settings } from './Center';
@@ -16,7 +17,7 @@ import { listContacts, listOpportunities } from '@/lib/crm/queries';
 import { requireDashboard } from '@/lib/crm/session';
 import { STAGES } from '@/lib/crm/types';
 import { Field } from '@/components/dashboard/ui';
-import { Title, input as fieldClass, primary, secondary, surface } from '@/components/dashboard/CrmKit';
+import { Title, input as fieldClass, primary, secondary } from '@/components/dashboard/CrmKit';
 
 export default async function PipelinePage({ searchParams }: {
   searchParams: Promise<{ vista?: string; estado?: string; actor?: string; kind?: string; before?: string; listo?: string; editar?: string; copiar?: string; oportunidad?: string; filtro?: string; creada?: string; dias?: string; stage?: string; guardado?: string; crear?: string; contacto?: string; pendientes?: string; ver?: string }>;
@@ -54,27 +55,27 @@ export default async function PipelinePage({ searchParams }: {
   return <VStack gap={4}>
     <Title subtitle="Arrastra una oportunidad a otra etapa o usa Editar seguimiento." actions={
       <nav className="flex flex-wrap gap-2">
+        {admin && (contacts.length ? <CrmDialog kind="create" label="Nueva oportunidad" initialOpen={params.crear === '1'}>
+            <OpportunityForm action={createOpportunity} label="Crear oportunidad" className="grid items-end gap-3 mt-5 sm:grid-cols-2">
+              <input type="hidden" name="opportunity_id" value={crypto.randomUUID()} />
+              <Field label="Contacto">
+                <select className={fieldClass} name="contact_id" required defaultValue={params.contacto || ""}>
+                  <option value="" disabled>Elegir contacto</option>
+                  {contacts.map(contact => <option key={contact.id} value={contact.id}>{contact.name} · {contact.email}</option>)}
+                </select>
+              </Field>
+              <Field label="Título"><input className={fieldClass} name="title" required /></Field>
+              <Field label="Valor USD"><input className={fieldClass} name="value" type="number" min="0" max="21474836.47" step="0.01" required /></Field>
+              <FollowUpFields team={team} />
+            </OpportunityForm>
+            {team?.length === 0 && <p className="mt-3 text-sm">Añade responsables con el rol Comercial en <Link href="/dashboard/equipo" className="underline">Equipo</Link>.</p>}
+          </CrmDialog> : <Link className={primary + ' w-fit'} href="/dashboard/contactos">Añadir primer contacto</Link>)}
         <Link href="/dashboard/embudo?pendientes=1" className={secondary}>Por contactar hoy</Link>
-        <Link href="/dashboard/embudo?vista=prioridades" className={primary}>Prioridades y proyección</Link>
+        <Link href="/dashboard/embudo?vista=prioridades" className={secondary}>Prioridades y proyección</Link>
       </nav>
     }>{admin ? 'Oportunidades' : 'Mis oportunidades'}</Title>
     {params.guardado && <p role="status" className="text-sm text-emerald-800">Oportunidad guardada.</p>}
-    {admin && (contacts.length ? <details className={surface + ' p-4'} open={params.crear === '1'}>
-        <summary className="cursor-pointer text-sm font-semibold text-emerald-800">Nueva oportunidad</summary>
-        <OpportunityForm action={createOpportunity} label="Crear oportunidad" className="grid items-end gap-3 mt-5 md:grid-cols-2 xl:grid-cols-4">
-          <input type="hidden" name="opportunity_id" value={crypto.randomUUID()} />
-          <Field label="Contacto">
-            <select className={fieldClass} name="contact_id" required defaultValue={params.contacto || ""}>
-              <option value="" disabled>Elegir contacto</option>
-              {contacts.map(contact => <option key={contact.id} value={contact.id}>{contact.name} · {contact.email}</option>)}
-            </select>
-          </Field>
-          <Field label="Título"><input className={fieldClass} name="title" required /></Field>
-          <Field label="Valor USD"><input className={fieldClass} name="value" type="number" min="0" max="21474836.47" step="0.01" required /></Field>
-          <FollowUpFields team={team} />
-        </OpportunityForm>
-        {team?.length === 0 && <p className="mt-3 text-sm">Añade responsables con el rol Comercial en <Link href="/dashboard/equipo" className="underline">Equipo</Link>.</p>}
-      </details> : <Link className={primary + ' w-fit'} href="/dashboard/contactos">Añadir primer contacto</Link>)}
+
     {(params.ver || params.pendientes || stage) && <Link className="text-sm font-medium text-emerald-800 hover:underline" href="/dashboard/embudo">← Ver todo el embudo</Link>}
     <Board key={JSON.stringify([stage,params.ver,params.pendientes,filtered.map(o => [o.id,o.revision])])}
       initial={filtered} team={team} today={today} pendingOnly={params.pendientes === '1'} stage={stage} expanded={!!params.ver} />
