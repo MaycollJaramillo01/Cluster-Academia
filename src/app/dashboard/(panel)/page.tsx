@@ -88,7 +88,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
         {data.submits.map(s => <p key={s.id} className="mt-3 text-sm">{s.name}<small className="block text-slate-500">{s.form_name} · {formatDateTime(s.created_at)}</small></p>)}
       </section>
       <section className={frame}>
-        <BlockTitle>Eventos web · 30 días</BlockTitle>
+        <BlockTitle href="/dashboard/medicion" label="Abrir medición">Eventos web · 30 días</BlockTitle>
         {!events.length && <Quiet>Sin eventos en este período.</Quiet>}
         {events.map(e => <p key={e.source_site + ':' + e.event_name} className="mt-3 break-words text-sm">{e.source_site}<small className="block text-slate-500">{e.event_name} · {e.total}</small></p>)}
       </section>

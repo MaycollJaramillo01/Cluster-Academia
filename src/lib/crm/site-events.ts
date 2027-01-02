@@ -43,6 +43,39 @@ export async function ingestSiteEvent(event: Event, lead?: Lead) {
 export async function recentSiteEvents() {
   const sql = await crm();
   return sql`SELECT source_site, event_name, count(*)::int AS total
-    FROM crm_site_events WHERE received_at >= now() - interval '30 days'
+    FROM crm_site_events WHERE received_at >= now() - interval '30 days' AND campaign NOT LIKE 'crm-qa-%'
     GROUP BY source_site, event_name ORDER BY source_site, total DESC, event_name`;
+}
+
+export async function webMeasurement(days: 7 | 30 | 90) {
+  const sql = await crm();
+  const [events, forms] = await Promise.all([
+    sql`SELECT source_site, event_name, page_path, campaign, count(*)::int AS total
+        FROM crm_site_events
+        WHERE received_at >= now() - ${days}::int * interval '1 day'
+          AND campaign NOT LIKE 'crm-qa-%'
+        GROUP BY source_site, event_name, page_path, campaign
+        ORDER BY total DESC, source_site, event_name, page_path, campaign`,
+    sql`SELECT form_name, count(*)::int AS total
+        FROM form_submits
+        WHERE created_at >= now() - ${days}::int * interval '1 day'
+          AND name NOT LIKE 'crm-qa-%'
+        GROUP BY form_name ORDER BY total DESC, form_name`,
+  ]);
+  const registered = events.map(row => ({
+    site: String(row.source_site),
+    name: String(row.event_name),
+    path: String(row.page_path || ''),
+    campaign: String(row.campaign || ''),
+    total: Number(row.total),
+  }));
+  const leads = registered.filter(row => row.name === 'lead_submitted');
+  const submissions = forms.map(row => ({ name: String(row.form_name), total: Number(row.total) }));
+  return {
+    events: registered.reduce((sum, row) => sum + row.total, 0),
+    submissions: submissions.reduce((sum, row) => sum + row.total, 0),
+    attributed: leads.reduce((sum, row) => sum + (row.campaign ? row.total : 0), 0),
+    detail: registered,
+    byForm: submissions,
+  };
 }

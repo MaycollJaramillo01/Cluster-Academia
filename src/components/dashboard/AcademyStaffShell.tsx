@@ -3,6 +3,11 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import {
+  ArrowLeft, Banknote, ChartNoAxesCombined, CirclePercent, ClipboardCheck, ContactRound,
+  CreditCard, GraduationCap, HandCoins, HandHeart, Menu, Newspaper, Repeat2,
+  ShoppingBag, Tags, Trophy, UserRoundCheck, UsersRound, type LucideIcon,
+} from 'lucide-react';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Button } from '@astryxdesign/core/Button';
 import { HStack } from '@astryxdesign/core/HStack';
@@ -19,6 +24,24 @@ const areas = [
   { name: 'Operación', pages: ['analitica', 'ventas', 'cupones', 'transferencias', 'suscripcion', 'liquidaciones', 'donaciones', 'ajustes'] },
 ];
 
+const pageIcons: Record<string, LucideIcon> = {
+  marketplace: ShoppingBag,
+  blog: Newspaper,
+  retos: Trophy,
+  revisiones: ClipboardCheck,
+  fichas: ContactRound,
+  personas: UsersRound,
+  clientes: UserRoundCheck,
+  analitica: ChartNoAxesCombined,
+  ventas: Banknote,
+  cupones: Tags,
+  transferencias: CreditCard,
+  suscripcion: Repeat2,
+  liquidaciones: HandCoins,
+  donaciones: HandHeart,
+  ajustes: CirclePercent,
+};
+
 function StaffNavigation({ items, active, teacher }: { items: NavItem[]; active: string | undefined; teacher: boolean }) {
   const groups = teacher ? [{ name: 'Cursos', items }] : areas.map((area) => ({
     name: area.name,
@@ -29,12 +52,16 @@ function StaffNavigation({ items, active, teacher }: { items: NavItem[]; active:
       {groups.filter((group) => group.items.length).map((group) => (
         <VStack key={group.name} gap={1}>
           <Text as="p" className="px-3 pb-1 text-xs font-bold text-academy-muted">{group.name}</Text>
-          {group.items.map((item) => (
-            <Link key={item.href} href={item.href} aria-current={item.href === active ? 'page' : undefined} className="academy-nav academy-focus w-full justify-between">
-              {item.label}
+          {group.items.map((item) => {
+            const PageIcon = pageIcons[item.href.split('/').at(3) || ''] ?? GraduationCap;
+            return <Link key={item.href} href={item.href} aria-current={item.href === active ? 'page' : undefined} className="academy-nav academy-focus w-full justify-between">
+              <HStack align="center" gap={2} className="min-w-0">
+                <PageIcon size={17} className="shrink-0" aria-hidden />
+                <Text className="truncate">{item.label}</Text>
+              </HStack>
               {item.count != null ? <Badge label={String(item.count)} /> : null}
-            </Link>
-          ))}
+            </Link>;
+          })}
         </VStack>
       ))}
     </VStack>
@@ -52,6 +79,7 @@ export function AcademyStaffShell({ children, teacher, openAccess, path, items, 
 }) {
   const home = teacher ? '/dashboard/profesor' : '/dashboard/cursos';
   const label = teacher ? 'Panel docente' : 'Administración';
+  const crm = sections.find((section) => section.id === 'inicio');
   return (
     <AcademyTheme className="min-h-screen">
       <a href="#panel-academia" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:bg-academy-surface focus:p-3">Saltar al contenido</a>
@@ -65,8 +93,11 @@ export function AcademyStaffShell({ children, teacher, openAccess, path, items, 
             <Text className="hidden border-l border-academy-line pl-2 text-sm font-medium text-academy-muted sm:inline">{label}</Text>
           </Link>
           <HStack align="center" gap={2}>
+            {crm && <Link href={crm.href} className="academy-nav academy-focus shrink-0 whitespace-nowrap">
+              <ArrowLeft size={16} aria-hidden /> Volver al CRM
+            </Link>}
             {sections.length > 1 ? (
-              <details key={path} className="relative">
+              <details key={path} className={crm ? 'relative hidden md:block' : 'relative'}>
                 <summary className="academy-nav academy-focus cursor-pointer list-none">Secciones <Icon name="chevron-down" size={14} /></summary>
                 <VStack as="nav" aria-label="Secciones de Cluster" gap={1} className="academy-panel absolute right-0 z-40 mt-2 min-w-48 p-2 shadow-lg">
                   {sections.map((section) => <Link key={section.id} href={section.href} className="academy-nav academy-focus">{section.label}</Link>)}
@@ -83,7 +114,10 @@ export function AcademyStaffShell({ children, teacher, openAccess, path, items, 
         <aside className="border-b border-academy-line bg-academy-surface md:w-60 md:shrink-0 md:border-b-0 md:border-r lg:w-64">
           <details key={path} className="md:hidden">
             <summary className="academy-focus flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 text-sm font-semibold">
-              {active ? items.find((item) => item.href === active)?.label || label : label}
+              <HStack align="center" gap={2}>
+                <Menu size={17} aria-hidden />
+                {active ? items.find((item) => item.href === active)?.label || label : label}
+              </HStack>
               <Icon name="chevron-down" size={15} />
             </summary>
             <StaffNavigation items={items} active={active} teacher={teacher} />
