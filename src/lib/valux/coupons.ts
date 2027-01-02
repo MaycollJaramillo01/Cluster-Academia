@@ -58,16 +58,3 @@ export async function applyCoupon(rawCode: string, courseId: string, priceCents:
   const off = coupon.percent > 0 ? Math.round((priceCents * Math.min(100, coupon.percent)) / 100) : coupon.amount_cents;
   return { ok: true as const, code, cents: Math.max(0, priceCents - Math.max(0, off)) };
 }
-
-// Se cuenta un uso al entregar. El tope es estricto: si no queda cupo, no incrementa.
-export async function countCouponUse(code: string | null | undefined) {
-  const clean = cleanCode(code || '');
-  if (!clean) return false;
-  const sql = await crm();
-  const rows = await sql`
-    UPDATE valux_coupons SET uses = uses + 1
-    WHERE code = ${clean} AND (max_uses IS NULL OR uses < max_uses)
-    RETURNING code
-  `;
-  return rows.length > 0;
-}

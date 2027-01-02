@@ -153,6 +153,54 @@ async function main() {
   await assert.rejects(buyCourse(purchase), redirectedTo('/academia/rec-repeat'));
   assert.equal(created.length, 2);
   console.log('OK compra repetida sin sesión documentada; con sesión no se cobra de nuevo');
+
+  // 6. Cupón: un uso por pago aunque lleguen el webhook, el retorno y un reintento, y ningún pago confirmado sin curso.
+  const { grantAccess } = await import('@/lib/valux/fulfill');
+  const { applyCoupon } = await import('@/lib/valux/coupons');
+  await sql`INSERT INTO valux_coupons (code, percent, max_uses) VALUES ('ULTIMO', 20, 1), ('VENCE', 20, 5), ('GRATIS', 100, 1)`;
+  const uses = async (code: string) => Number((await sql`SELECT uses FROM valux_coupons WHERE code = ${code}`)[0].uses);
+  const enrolled = async (email: string) => (await sql`
+    SELECT 1 FROM lms_enrollments e JOIN valux_people p ON p.id = e.person_id WHERE p.email = ${email} AND e.course_id = 'rec-main'`).length;
+  const couponIntent = async (order: string, email: string, code: string) => {
+    await intent(order, 8000, email);
+    await sql`UPDATE valux_intents SET coupon_code = ${code} WHERE paypal_order_id = ${order}`;
+    charged.set(order, 8000);
+  };
+  await couponIntent('cs_cup_first', 'cup-first@example.test', 'ULTIMO');
+  await couponIntent('cs_cup_second', 'cup-second@example.test', 'ULTIMO');
+  const [event, back] = await Promise.all([
+    send('evt_cup_first', 'checkout.session.completed', { id: 'cs_cup_first' }),
+    fulfillStripeSession('cs_cup_first'),
+  ]);
+  assert.equal(event.status, 200);
+  assert.ok(back);
+  assert.ok(await fulfillStripeSession('cs_cup_first'));
+  assert.equal((await sales('cs_cup_first')).length, 1);
+  assert.equal(await uses('ULTIMO'), 1);
+  // La segunda persona inició el pago cuando aún quedaba cupo: se entrega y el uso de más queda a la vista.
+  assert.equal((await send('evt_cup_second', 'checkout.session.completed', { id: 'cs_cup_second' })).status, 200);
+  assert.equal((await sales('cs_cup_second')).length, 1);
+  assert.equal(await enrolled('cup-second@example.test'), 1);
+  assert.equal(await uses('ULTIMO'), 2);
+  const spent = await applyCoupon('ULTIMO', 'rec-main', 10000);
+  assert.ok(!spent.ok && spent.reason === 'agotado');
+  // Vencer o desactivar el cupón después de iniciar el pago tampoco retiene el curso.
+  await couponIntent('cs_cup_late', 'cup-late@example.test', 'VENCE');
+  await sql`UPDATE valux_coupons SET active = false, expires_at = now() - interval '1 hour' WHERE code = 'VENCE'`;
+  assert.ok(await fulfillStripeSession('cs_cup_late'));
+  assert.equal(await enrolled('cup-late@example.test'), 1);
+  assert.equal(await uses('VENCE'), 1);
+  // Sin cobro el tope sí es estricto: una sola inscripción, y repetirla no gasta otro uso ni falla.
+  const free = (email: string) => grantAccess({ kind: 'curso', itemId: 'rec-main', name: 'Gratis', email, amountCents: 0, couponCode: 'GRATIS' });
+  const guests = ['cup-free-a@example.test', 'cup-free-b@example.test'];
+  const results = await Promise.all(guests.map(free));
+  assert.deepEqual(results.map((item) => item.path).sort(), ['/academia/rec-main?error=cupon-agotado', '/academia/rec-main?ok=1']);
+  const winner = results.findIndex((item) => item.path.endsWith('?ok=1'));
+  assert.equal(await enrolled(guests[winner]), 1);
+  assert.equal(await enrolled(guests[1 - winner]), 0);
+  assert.equal((await free(guests[winner])).path, '/academia/rec-main?ok=1');
+  assert.equal(await uses('GRATIS'), 1);
+  console.log('OK cupón: un uso por pago, ningún pago confirmado sin curso y tope estricto sin cobro');
 }
 
 main().catch((error) => { console.error(error); process.exitCode = 1; });

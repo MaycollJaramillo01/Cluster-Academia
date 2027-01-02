@@ -144,7 +144,10 @@ export async function grantAccess(input: {
   const paidAt = input.paidAt ?? new Date();
   // La venta, la entrega y el aviso se confirman en una sola sentencia. Una venta anterior
   // sin marca puede completar su entrega una vez; las ventas devueltas quedan excluidas.
-  const couponCode = cleanCode(input.couponCode || '');
+  // El cupón cuenta un uso por venta nueva y nunca frena un pago ya confirmado, aunque se haya
+  // agotado o vencido entretanto. Solo una inscripción sin cobro exige que quede cupo.
+  // ponytail: dos pagos simultáneos pueden superar el tope; evitarlo requiere reservar al iniciar el pago (AC-208).
+  const couponCode = input.kind === 'curso' ? cleanCode(input.couponCode || '') : '';
   const lockKeys = [
     ...orderRefs.map((id) => `pago:${id}`),
     ...(courseId ? [`curso:${courseId}:${personId}`] : []),
@@ -155,15 +158,9 @@ export async function grantAccess(input: {
     ), revoked AS (
       SELECT FROM valux_revoked_orders WHERE order_id = ANY(${orderRefs}::text[])
       UNION ALL SELECT FROM valux_sales WHERE paypal_order_id = ANY(${orderRefs}::text[]) AND refunded_at IS NOT NULL
-    ), reserved_coupon AS (
-      UPDATE valux_coupons SET uses = uses + 1
-      WHERE code = ${couponCode} AND ${couponCode} <> '' AND ${input.kind}::text = 'curso'
-        AND active
-        AND (expires_at IS NULL OR expires_at > now())
-        AND (max_uses IS NULL OR uses < max_uses)
-        AND (course_id IS NULL OR course_id = ${courseId})
-        AND NOT EXISTS (SELECT FROM revoked)
-      RETURNING code
+    ), owned AS (
+      SELECT FROM lms_enrollments WHERE course_id = ${courseId} AND person_id = ${personId}
+        AND (manual_access OR access_until IS NULL OR access_until > now())
     ), sale AS (
       INSERT INTO valux_sales (
         id, kind, buyer_id, seller_id, course_id, product_id, amount_cents, fee_cents, seller_cents,
@@ -172,18 +169,27 @@ export async function grantAccess(input: {
       SELECT ${saleId}, ${input.kind}, ${personId}, ${sellerId}, ${courseId}, ${productId},
         ${split.amount}, ${split.fee}, ${split.seller}, ${orderId || null}, ${periodYm(paidAt)}, ${couponCode || null}, ${paidAt.toISOString()}, now()
       WHERE ${recordSale}::boolean AND NOT EXISTS (SELECT FROM revoked)
-        AND (${couponCode} = '' OR EXISTS (SELECT FROM reserved_coupon))
       ON CONFLICT (paypal_order_id) DO UPDATE SET entitlement_applied_at = now()
       WHERE valux_sales.entitlement_applied_at IS NULL AND valux_sales.refunded_at IS NULL
         AND valux_sales.kind = EXCLUDED.kind AND valux_sales.buyer_id = EXCLUDED.buyer_id
         AND valux_sales.course_id IS NOT DISTINCT FROM EXCLUDED.course_id
         AND valux_sales.product_id IS NOT DISTINCT FROM EXCLUDED.product_id
       RETURNING id
+    ), coupon AS (
+      UPDATE valux_coupons SET uses = uses + 1
+      WHERE code = ${couponCode} AND ${couponCode} <> '' AND (
+        EXISTS (SELECT FROM sale WHERE id = ${saleId})
+        OR (NOT ${recordSale}::boolean AND NOT EXISTS (SELECT FROM owned)
+          AND active AND (expires_at IS NULL OR expires_at > now())
+          AND (max_uses IS NULL OR uses < max_uses)
+          AND (course_id IS NULL OR course_id = ${courseId}))
+      )
+      RETURNING code
     ), enrollment AS (
       INSERT INTO lms_enrollments (id, course_id, person_id, access_until)
       SELECT ${crypto.randomUUID()}, ${courseId}, ${personId}, ${paidAt.toISOString()}::timestamptz + interval '12 months'
-      WHERE ${courseId}::text IS NOT NULL AND (NOT ${recordSale}::boolean OR EXISTS (SELECT FROM sale))
-        AND (${couponCode} = '' OR EXISTS (SELECT FROM reserved_coupon))
+      WHERE ${courseId}::text IS NOT NULL AND (EXISTS (SELECT FROM sale)
+        OR (NOT ${recordSale}::boolean AND (${couponCode} = '' OR EXISTS (SELECT FROM coupon))))
       ON CONFLICT (course_id, person_id) WHERE person_id IS NOT NULL DO UPDATE
       SET access_until = GREATEST(lms_enrollments.access_until, EXCLUDED.access_until)
       WHERE lms_enrollments.access_until IS NOT NULL AND NOT lms_enrollments.manual_access
@@ -205,7 +211,7 @@ export async function grantAccess(input: {
         OR EXISTS (SELECT FROM enrollment) OR EXISTS (SELECT FROM membership WHERE status = 'activa')
       RETURNING id
     )
-    SELECT (${couponCode} = '' OR EXISTS (SELECT FROM reserved_coupon)) AS coupon_ok,
+    SELECT (${couponCode} = '' OR ${recordSale}::boolean OR EXISTS (SELECT FROM coupon) OR EXISTS (SELECT FROM owned)) AS coupon_ok,
       EXISTS (SELECT FROM sale WHERE id = ${saleId}) AS new_sale,
       EXISTS (SELECT FROM mail) AS notified,
       EXISTS (SELECT FROM revoked) AS revoked,
@@ -213,7 +219,7 @@ export async function grantAccess(input: {
         AND course_id IS NOT DISTINCT FROM ${courseId}::text AND product_id IS NOT DISTINCT FROM ${productId}::text) AS matched_sale
   `]);
   if (result.revoked) return { personId: '', path: path.replace('?ok=1', '?error=reembolso') };
-  if (input.kind === 'curso' && couponCode && !result.coupon_ok) throw new Error('Ese cupón ya no tiene usos');
+  if (!result.coupon_ok) return { personId, path: path.replace('?ok=1', '?error=cupon-agotado') };
   if (recordSale && !result.matched_sale) throw new Error('La orden ya está vinculada a otra compra');
   if (result.new_sale && split.amount > 0) {
     await trackEvent('payment_succeeded', {
