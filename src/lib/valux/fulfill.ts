@@ -18,6 +18,18 @@ function deliveryLocks(sql: NeonQueryFunctionInTransaction<false, false>, keys: 
   `;
 }
 
+// Primero se bloquean las órdenes y después se descubre el acceso que pudieron crear.
+function saleCourseLocks(sql: NeonQueryFunctionInTransaction<false, false>, refs: string[]) {
+  return sql`
+    SELECT pg_advisory_xact_lock(hashtextextended('academia:' || item.key, 0))
+    FROM (
+      SELECT DISTINCT 'curso:' || course_id || ':' || buyer_id AS key FROM valux_sales
+      WHERE (id = ANY(${refs}::text[]) OR paypal_order_id = ANY(${refs}::text[])) AND course_id IS NOT NULL AND buyer_id IS NOT NULL
+      ORDER BY key DESC
+    ) AS item
+  `;
+}
+
 async function settings() {
   const sql = await crm();
   await sql`
@@ -576,19 +588,12 @@ export async function revokeSales(refs: string[], reason: string) {
   for (const ref of refs.filter(Boolean)) {
     const matches = await sql`SELECT paypal_order_id FROM valux_sales WHERE id = ${ref}`;
     const orderIds = [...new Set([ref, `${ref}:bump`, ...matches.flatMap((row) => row.paypal_order_id ? [String(row.paypal_order_id)] : [])])];
-    // Primero se bloquean las órdenes y después se descubre el acceso que pudieron crear.
-    const [, , [result]] = await sql.transaction((tx) => [deliveryLocks(tx, orderIds.map((id) => `pago:${id}`)), tx`
-      SELECT pg_advisory_xact_lock(hashtextextended('academia:' || item.key, 0))
-      FROM (
-        SELECT DISTINCT 'curso:' || course_id || ':' || buyer_id AS key FROM valux_sales
-        WHERE (id = ${ref} OR paypal_order_id = ANY(${orderIds}::text[])) AND course_id IS NOT NULL AND buyer_id IS NOT NULL
-        ORDER BY key DESC
-      ) AS item
-    `, tx`
+    const [, , [result]] = await sql.transaction((tx) => [deliveryLocks(tx, orderIds.map((id) => `pago:${id}`)), saleCourseLocks(tx, orderIds), tx`
       WITH revoked_order AS (
         INSERT INTO valux_revoked_orders (order_id, reason)
         SELECT order_id, ${reason} FROM unnest(${orderIds}::text[]) AS orders(order_id)
-        ON CONFLICT (order_id) DO NOTHING
+        -- Un reembolso posterior a la disputa es definitivo: ganarla ya no devuelve el acceso.
+        ON CONFLICT (order_id) DO UPDATE SET reason = EXCLUDED.reason WHERE valux_revoked_orders.reason = 'disputa'
       ), sales AS (
         UPDATE valux_sales SET refunded_at = now(), refund_reason = ${reason}
         WHERE (id = ${ref} OR paypal_order_id = ANY(${orderIds}::text[])) AND refunded_at IS NULL
@@ -626,4 +631,50 @@ export async function revokeSales(refs: string[], reason: string) {
     for (const row of result.cut as { id: string; person_id: string }[]) await subscriptionCanceled(row.id, row.person_id, reason);
   }
   return revoked;
+}
+
+// Disputa cerrada a favor: deshace lo que revokeSales quitó por ella y conserva la vigencia original de la compra.
+// La membresía ya se canceló en Stripe y una liquidación cerrada no se recalcula: eso lo decide el equipo, con aviso.
+export async function restoreDisputedSales(refs: string[]) {
+  const sql = await crm();
+  const orderIds = refs.filter(Boolean).flatMap((ref) => [ref, `${ref}:bump`]);
+  if (!orderIds.length) return 0;
+  const mailId = crypto.randomUUID();
+  const [, , [result]] = await sql.transaction((tx) => [deliveryLocks(tx, orderIds.map((id) => `pago:${id}`)), saleCourseLocks(tx, orderIds), tx`
+    WITH reopened AS (
+      DELETE FROM valux_revoked_orders WHERE order_id = ANY(${orderIds}::text[]) AND reason = 'disputa'
+      RETURNING order_id
+    ), sales AS (
+      UPDATE valux_sales SET refunded_at = NULL, refund_reason = NULL
+      WHERE paypal_order_id IN (SELECT order_id FROM reopened) AND refund_reason = 'disputa'
+      RETURNING id, kind, buyer_id, seller_id, course_id, seller_cents, period_ym, created_at
+    ), enrollment AS (
+      INSERT INTO lms_enrollments (id, course_id, person_id, access_until)
+      SELECT gen_random_uuid()::text, course_id, buyer_id, max(created_at) + interval '12 months'
+      FROM sales WHERE course_id IS NOT NULL AND buyer_id IS NOT NULL GROUP BY course_id, buyer_id
+      ON CONFLICT (course_id, person_id) WHERE person_id IS NOT NULL DO UPDATE
+      SET access_until = GREATEST(lms_enrollments.access_until, EXCLUDED.access_until)
+      WHERE lms_enrollments.access_until IS NOT NULL AND NOT lms_enrollments.manual_access
+    ), gifts AS (
+      UPDATE valux_donations SET status = 'pagada'
+      WHERE paypal_order_id IN (SELECT order_id FROM reopened) AND status = 'reembolsada'
+    ), pending AS (
+      SELECT DISTINCT CASE WHEN kind = 'suscripcion'
+        THEN '- La membresía sigue cancelada en Stripe. Decidan si le devuelven el acceso. Otra venta a mano contaría el cobro dos veces.'
+        ELSE '- La liquidación del vendedor ya estaba cerrada. Comprueben si falta pagarle su parte de esta venta.' END AS task
+      FROM sales s WHERE kind = 'suscripcion' OR (seller_cents > 0 AND EXISTS (
+        SELECT FROM valux_payouts y WHERE y.seller_id = s.seller_id AND y.period_ym >= s.period_ym
+          AND y.status NOT IN ('pendiente', 'sin saldo')
+      ))
+    ), mail AS (
+      INSERT INTO academia_mail_queue (id, email, subject, body)
+      SELECT ${mailId}, ${process.env.ALERT_EMAIL?.trim() || site.email}, 'Disputa ganada: falta una revisión a mano',
+        ${`Stripe cerró a favor de la Academia la disputa del pago ${refs.filter(Boolean)[0]}. La venta vuelve a contar.\n\nFalta revisar:\n`}::text || string_agg(task, E'\\n')
+      FROM pending HAVING count(*) > 0
+      RETURNING id
+    )
+    SELECT (SELECT count(*)::integer FROM sales) AS restored, EXISTS (SELECT FROM mail) AS notified
+  `]);
+  if (result.notified) await sendQueuedAcademiaMail(mailId).catch((error) => console.error('[academia] aviso pendiente:', error));
+  return Number(result.restored);
 }

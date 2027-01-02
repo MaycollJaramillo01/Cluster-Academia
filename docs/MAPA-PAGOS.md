@@ -152,14 +152,14 @@ stateDiagram-v2
 | Campo | Comportamiento vigente |
 |---|---|
 | Actor | El titular de la tarjeta, mediante su banco; Stripe avisa. |
-| Inicio y webhook | `charge.dispute.created` ([route.ts:118](../src/app/api/academia/stripe/route.ts#L118)). |
+| Inicio y webhook | `charge.dispute.created` y `charge.dispute.closed` ([route.ts:118](../src/app/api/academia/stripe/route.ts#L118)). |
 | Objeto e ID | Disputa sobre un `payment_intent`, traducido como en 3.5. |
 | Idempotencia propia | La de 3.5. |
 | Datos firmados | Firma del webhook. |
-| Validación | Al abrirse la disputa, sin esperar su resultado. |
+| Validación | Quita el acceso al abrirse la disputa, sin esperar su resultado. Lo devuelve si cierra como `won` o `warning_closed`. |
 | Cambios locales | Los de 3.5 con motivo `disputa`; Ventas la muestra como "Disputa". |
 | Reintentos | Los del webhook. |
-| Compensaciones | El cierre de la disputa no se procesa: si se gana, el acceso no vuelve solo y la orden queda bloqueada; restaurarlo exige una venta o un acceso manual. |
+| Compensaciones | Si se gana, `restoreDisputedSales` desbloquea la orden y su `:bump`, la venta vuelve a contar y el curso se abre con su vencimiento original. Un reembolso posterior a la disputa lo impide. La membresía sigue cancelada; el equipo recibe un correo por ella y por una liquidación del vendedor ya cerrada. |
 | Política de acceso | N04. |
 | Conciliación | Ninguna. |
 
@@ -299,7 +299,7 @@ Comportamiento vigente que no se cambia sin decisión:
 
 1. La devolución manual solo actúa en la base. La de una venta principal revoca también su *bump*. La de una venta de membresía con Stripe, PayPal o registrada a mano no cancela la membresía ni el cobro recurrente; solo la de transferencia lo hace, porque venta y membresía comparten `tr_<referencia>` (N04, AC-205, AC-210).
 2. Una devolución parcial de Stripe no cambia el acceso ni registra el importe devuelto; la venta sigue contando completa en las liquidaciones (N04, AC-303).
-3. Una disputa revoca al abrirse y su cierre no se procesa (N04).
+3. Una disputa revoca al abrirse y se restituye si se gana, salvo la membresía, que queda a decisión del equipo (N04).
 4. Stripe acepta un pago hasta un centavo menor que la intención o cualquier importe mayor; PayPal y la tienda exigen el importe exacto.
 5. Sin sesión no se comprueba si el correo ya tiene el curso, y la sesión de Stripe se crea sin `Idempotency-Key`: dos pagos del mismo curso dejan dos ventas y una matrícula (AC-205).
 6. La conciliación solo cubre Stripe. Hasta AC-209 tenía un tope de páginas sin cursor y 100 intenciones por noche sin continuación, y daba el día por terminado igual; ahora sigue por cursor y no lo cierra sin agotar la ventana. Renovaciones, devoluciones, PayPal, banco, liquidaciones y sesiones pagadas sin intención quedan fuera (D4).

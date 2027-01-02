@@ -20,7 +20,7 @@ async function main() {
     if (String(url).includes('api.stripe.com/v1/invoices/in_refund_')) {
       const owned = String(url).endsWith('_owned');
       return Response.json({ parent: { subscription_details: {
-        subscription: owned ? 'sub_refund_owned' : String(url).endsWith('_known') ? 'sub_refund_known' : 'sub_refund_external',
+        subscription: owned ? 'sub_refund_owned' : String(url).endsWith('_known') ? 'sub_refund_known' : String(url).endsWith('_dispute') ? 'sub_refund_dispute' : 'sub_refund_external',
         metadata: owned ? { kind: 'suscripcion', buyer_email: 'refund-fase1@example.test' } : {},
       } } });
     }
@@ -38,7 +38,11 @@ async function main() {
     if (String(url).includes('api.stripe.com/v1/checkout/sessions?payment_intent=pi_refund_intent')) {
       return Response.json({ data: [{ id: 'cs_refund_intent' }] });
     }
-    if (String(url).includes('api.stripe.com/v1/invoice_payments?')) return Response.json({ data: [] });
+    const disputed = String(url).match(/checkout\/sessions\?payment_intent=pi_(dispute_\w+)/)?.[1];
+    if (disputed) return Response.json({ data: disputed === 'dispute_member' ? [] : [{ id: `cs_${disputed}` }] });
+    if (String(url).includes('api.stripe.com/v1/invoice_payments?')) {
+      return Response.json({ data: String(url).includes('pi_dispute_member') ? [{ invoice: 'in_refund_dispute' }] : [] });
+    }
     if (String(url) === 'https://api.stripe.com/v1/checkout/sessions/cs_fase1') {
       return Response.json({ payment_status: 'paid', currency: 'hnl', amount_total: 10000 });
     }
@@ -124,6 +128,23 @@ async function main() {
   await sql`UPDATE valux_subscriptions SET current_period_end=now()-interval '1 day' WHERE id='phase1-plan'`;
   assert.equal((await myCourses('phase1-member')).some((course) => course.slug === 'phase1-paid'), false);
   console.log('OK La biblioteca respeta los niveles y el vencimiento de la membresía');
+
+  await sql`INSERT INTO lms_enrollments(id,course_id,person_id,access_until)
+    VALUES ('phase1-lapsed','phase1-paid','phase1-member',now()+interval '1 day')`;
+  const lapsed = async () => {
+    const course = (await myCourses('phase1-member')).find((item) => item.slug === 'phase1-paid');
+    const readable = await canReadCourse('phase1-member', { id: 'phase1-paid', price_cents: 10000, teacher_id: '', plan_level: 2 });
+    assert.equal(course?.available, readable);
+    return [course?.enrolled, course?.availability];
+  };
+  assert.deepEqual(await lapsed(), [true, '']);
+  await sql`UPDATE lms_enrollments SET access_until=now()-interval '1 second' WHERE id='phase1-lapsed'`;
+  assert.deepEqual(await lapsed(), [false, 'Acceso vencido']);
+  await sql`UPDATE valux_subscriptions SET current_period_end=now()+interval '1 day' WHERE id='phase1-plan'`;
+  assert.deepEqual(await lapsed(), [false, '']);
+  await sql`UPDATE valux_subscriptions SET current_period_end=now()-interval '1 day' WHERE id='phase1-plan'`;
+  await sql`DELETE FROM lms_enrollments WHERE id='phase1-lapsed'`;
+  console.log('OK La biblioteca marca vencida una compra de más de 12 meses salvo que la membresía la cubra');
 
   process.env.STRIPE_SECRET_KEY = 'sk_test_local_simulado';
   process.env.STRIPE_WEBHOOK_SECRET = 'whsec_fase1_simulado';
@@ -232,6 +253,59 @@ async function main() {
   assert.equal((await sendEvent('evt_refund_intent', 'charge.refunded', { refunded: true, payment_intent: 'pi_refund_intent' })).status, 200);
   assert.equal((await sql`SELECT order_id FROM valux_revoked_orders WHERE order_id='cs_refund_intent'`).length, 1);
   console.log('OK Reembolsos y disputas ajenos no cancelan suscripciones; el reembolso propio anterior al alta impide reactivarla');
+
+  // Disputas: se suspende al abrir y se devuelve al ganar, con el vencimiento original.
+  await sql`INSERT INTO valux_people(id,name,email,role) VALUES ('dispute-teacher','Docente','dispute-teacher@example.test','profesor')`;
+  await sql`INSERT INTO lms_courses(id,slug,title,price_cents,published,teacher_id) VALUES
+    ('dispute-course','dispute-course','Curso en disputa',10000,true,'dispute-teacher')`;
+  const dispute = async (payment: string, step: string, status = '') => {
+    const response = await sendEvent(`evt_${payment}_${step}_${status}`, `charge.dispute.${step}`, { payment_intent: `pi_${payment}`, status });
+    assert.equal(response.status, 200);
+  };
+  const teamMail = async (payment: string) => (await sql`SELECT body FROM academia_mail_queue WHERE subject LIKE 'Disputa ganada%' AND body LIKE ${`%_${payment}.%`}`).map((row) => String(row.body));
+  const disputeBuy = (payment: string, itemId: string, suffix = '') => grantAccess({ kind: 'curso', itemId, email: `${payment}@example.test`, name: 'Disputa',
+    paypalOrderId: `cs_${payment}${suffix}`, paidAt: new Date(Date.now() - 40 * 86400_000) });
+  const rights = async (payment: string) => (await sql`SELECT e.course_id, e.access_until::text AS until FROM lms_enrollments e
+    JOIN valux_people v ON v.id = e.person_id WHERE v.email = ${`${payment}@example.test`} ORDER BY e.course_id`);
+  await disputeBuy('dispute_won', 'dispute-course');
+  await disputeBuy('dispute_won', 'phase1-other', ':bump');
+  const original = await rights('dispute_won');
+  assert.equal(original.length, 2);
+  await dispute('dispute_won', 'created', 'needs_response');
+  assert.deepEqual(await rights('dispute_won'), []);
+  await dispute('dispute_won', 'closed', 'lost');
+  assert.deepEqual(await rights('dispute_won'), []);
+  await dispute('dispute_won', 'closed', 'won');
+  assert.deepEqual(await rights('dispute_won'), original);
+  assert.equal((await sql`SELECT id FROM valux_sales WHERE paypal_order_id LIKE 'cs_dispute_won%' AND refunded_at IS NULL AND refund_reason IS NULL`).length, 2);
+  assert.deepEqual(await teamMail('dispute_won'), []);
+  // Un reembolso posterior a la disputa es definitivo.
+  await disputeBuy('dispute_refunded', 'dispute-course');
+  await dispute('dispute_refunded', 'created', 'warning_needs_response');
+  assert.equal((await sendEvent('evt_dispute_then_refund', 'charge.refunded', { refunded: true, payment_intent: 'pi_dispute_refunded' })).status, 200);
+  await dispute('dispute_refunded', 'closed', 'warning_closed');
+  assert.deepEqual(await rights('dispute_refunded'), []);
+  // Con la liquidación del docente cerrada, el equipo recibe un aviso.
+  await disputeBuy('dispute_settled', 'dispute-course');
+  await dispute('dispute_settled', 'created', 'needs_response');
+  await sql`INSERT INTO valux_payouts(id,seller_id,period_ym,amount_cents,status,due_at)
+    SELECT 'dispute-payout', 'dispute-teacher', period_ym, 100, 'transferida', now() FROM valux_sales WHERE paypal_order_id='cs_dispute_settled'`;
+  await dispute('dispute_settled', 'closed', 'won');
+  assert.equal((await rights('dispute_settled')).length, 1);
+  assert.match((await teamMail('dispute_settled')).join(), /liquidación/);
+  // La membresía no revive: la venta vuelve a contar y decide el equipo.
+  await activateSubscription({ gatewayId: 'sub_refund_dispute', email: 'dispute_member@example.test', name: 'Miembro', planId: 'pro', periodEnd: null });
+  await sql`INSERT INTO valux_sales(id,kind,buyer_id,amount_cents,paypal_order_id,period_ym)
+    SELECT 'dispute-member-sale','suscripcion',person_id,35000,'in_refund_dispute','2026-12' FROM valux_subscriptions WHERE gateway_id='sub_refund_dispute'`;
+  await dispute('dispute_member', 'created', 'needs_response');
+  const membership = async () => (await sql`SELECT s.status, v.refunded_at IS NULL AS counts, EXISTS (SELECT FROM valux_revoked_orders WHERE order_id='sub_refund_dispute') AS blocked
+    FROM valux_subscriptions s, valux_sales v WHERE s.gateway_id='sub_refund_dispute' AND v.id='dispute-member-sale'`)[0];
+  assert.deepEqual(await membership(), { status: 'cancelada', counts: false, blocked: true });
+  assert.match(canceledSubscriptions.join(), /sub_refund_dispute/);
+  await dispute('dispute_member', 'closed', 'won');
+  assert.deepEqual(await membership(), { status: 'cancelada', counts: true, blocked: true });
+  assert.equal((await sql`SELECT id FROM academia_mail_queue WHERE subject LIKE 'Disputa ganada%' AND body LIKE '%in_refund_dispute%membresía%'`).length, 1);
+  console.log('OK Ganar una disputa devuelve el curso con su vencimiento; un reembolso es definitivo y la membresía la decide el equipo');
 
   await sql`INSERT INTO valux_intents(id,paypal_order_id,kind,item_id,buyer_name,buyer_email,amount_cents)
     VALUES ('phase1-expired','cs_fase1_expired','suscripcion','pro','Anterior','expired-fase1@example.test',35000)`;
