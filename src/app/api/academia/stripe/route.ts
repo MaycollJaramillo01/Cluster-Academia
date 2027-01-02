@@ -3,7 +3,7 @@ import { crm } from '@/lib/crm/db';
 import { fulfillCrmOrder } from '@/lib/crm/order-payment';
 import { alertTeam } from '@/lib/valux/alerts';
 import { sendPaymentFailed } from '@/lib/valux/followups';
-import { fulfillStripeSession, recordSubscriptionPayment, revokeSales } from '@/lib/valux/fulfill';
+import { fulfillStripeSession, recordSubscriptionPayment, restoreDisputedSales, revokeSales } from '@/lib/valux/fulfill';
 import { queueMissingSubscription, syncStripeSubscription } from '@/lib/valux/subscription-sync';
 import { cancelStripeSubscription, stripePaymentRefs, verifyStripeEvent } from '@/lib/valux/stripe';
 import { CURRENCY } from '@/lib/valux/money';
@@ -117,6 +117,14 @@ export async function POST(request: Request) {
         break;
       case 'charge.dispute.created':
         await revokeCharge(ref(item.payment_intent), '', 'disputa');
+        break;
+      case 'charge.dispute.closed':
+        // warning_closed: la consulta del banco terminó sin convertirse en disputa.
+        if (['won', 'warning_closed'].includes(String(item.status))) {
+          const { refs, subscriptionId } = await stripePaymentRefs(ref(item.payment_intent));
+          // La suscripción sigue bloqueada: Stripe ya la canceló y no puede volver a activarse.
+          await restoreDisputedSales(refs.filter((id) => id !== subscriptionId));
+        }
         break;
     }
   } catch (error) {

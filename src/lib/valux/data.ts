@@ -639,7 +639,8 @@ export async function myCourses(personId: string) {
   const level = person.is_active ? await planLevel(personId, person.role) : 0;
   const sql = await crm();
   const rows = await sql`
-    SELECT c.slug, c.title, c.cover_url, c.published, c.price_cents, e.id IS NOT NULL AS enrolled, v.name AS teacher_name, access.paused,
+    SELECT c.slug, c.title, c.cover_url, c.published, c.price_cents, c.plan_level, c.teacher_id, v.name AS teacher_name, access.paused,
+      e.id IS NOT NULL AND (c.price_cents <= 0 OR e.manual_access OR e.access_until IS NULL OR e.access_until > now()) AS enrolled,
       study.lessons, study.done, study.activity, study.next_slug, study.next_title
     FROM lms_courses c
     LEFT JOIN lms_enrollments e ON e.course_id = c.id AND e.person_id = ${personId}
@@ -663,14 +664,23 @@ export async function myCourses(personId: string) {
   `;
   return rows.map((row) => {
     const entry = row as Record<string, unknown>;
+    const plan = num(entry.plan_level);
+    // Mismas fuentes de acceso que canReadCourse.
+    const open = bool(entry.enrolled) || (plan > 0 && plan <= level) || person.role === 'junta'
+      || (person.role === 'profesor' && text(entry.teacher_id) === person.id);
+    const availability = !bool(entry.published) ? 'Curso no disponible'
+      : bool(entry.paused) ? 'Acceso al curso pausado'
+      : num(entry.price_cents) <= 0 ? ''
+      : !person.is_active ? 'Acceso suspendido'
+      : open ? '' : 'Acceso vencido';
     return {
       slug: text(entry.slug),
       title: text(entry.title),
       cover_url: text(entry.cover_url),
       teacher_name: text(entry.teacher_name),
       enrolled: bool(entry.enrolled),
-      available: bool(entry.published) && !bool(entry.paused) && (num(entry.price_cents) <= 0 || person.is_active),
-      availability: !bool(entry.published) ? 'Curso no disponible' : bool(entry.paused) ? 'Acceso al curso pausado' : !person.is_active && num(entry.price_cents) > 0 ? 'Acceso suspendido' : '',
+      available: !availability,
+      availability,
       lessons: num(entry.lessons),
       done: num(entry.done),
       started: Boolean(entry.activity),

@@ -259,6 +259,10 @@ async function main() {
     assert.match(await redirected(() => submitMission(form({ lesson_id: firstLessonId, q0: '0' }))), /mision=0-1/);
     assert.equal(await redirected(() => submitMission(form({ lesson_id: firstLessonId, q0: '1' }))), `${quizUrl}?mision=ok#mision`);
     assert.match(await redirected(() => submitMission(form({ lesson_id: secondLessonId, item0: '1' }))), /mision=1-2/);
+    // La nota mínima es la del curso, no siempre 80 %.
+    await sql`UPDATE lms_courses SET pass_percent = 50 WHERE id = ${courseId}`;
+    assert.equal(await redirected(() => submitMission(form({ lesson_id: secondLessonId, item0: '1' }))), `${checklistUrl}?mision=ok#mision`);
+    await sql`UPDATE lms_courses SET pass_percent = 80 WHERE id = ${courseId}`;
     assert.equal(await redirected(() => submitMission(form({ lesson_id: secondLessonId, item0: '1', item1: '1' }))), `${checklistUrl}?mision=ok#mision`);
     assert.equal(await redirected(() => turnIn('0', 'Mi plan de práctica inicial.')), `${assignmentUrl}#mision`);
     assert.equal((await getAssignmentSubmission(assignmentId, learnerId))?.status, 'pendiente');

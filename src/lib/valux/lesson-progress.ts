@@ -5,7 +5,7 @@ import { parseMission } from './mission';
 export async function lessonContext(lessonId: string, personId: string) {
   const sql = await crm();
   const [row] = await sql`
-    SELECT l.slug AS lesson_slug, l.points, l.mission, c.slug AS course_slug
+    SELECT l.slug AS lesson_slug, l.points, l.mission, c.slug AS course_slug, c.pass_percent
     FROM lms_lessons l JOIN lms_courses c ON c.id = l.course_id
     WHERE l.id = ${lessonId}
   `;
@@ -24,6 +24,7 @@ export async function lessonContext(lessonId: string, personId: string) {
     allowed: open && access.unlocked.has(lessonId),
     active: access.person?.is_active === true,
     done: access.done.has(lessonId),
+    passPercent: Number(row.pass_percent),
     points: Math.max(0, Number(row.points) || 0),
     mission: parseMission(String(row.mission || '')).mission,
     rawMission: String(row.mission || ''),

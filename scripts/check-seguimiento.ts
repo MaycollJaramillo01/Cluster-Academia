@@ -89,7 +89,10 @@ async function main() {
     check('abandono: nada a quien no aceptó', sent(quiet) === 0);
 
     // Recordatorio: compró hace 10 días y no avanza.
-    await sql`UPDATE lms_enrollments SET created_at = now() - interval '10 days' WHERE person_id = ${buyerId}`;
+    await sql`UPDATE lms_enrollments SET created_at = now() - interval '10 days', access_until = now() - interval '1 day' WHERE person_id = ${buyerId}`;
+    await sendStalledReminders();
+    check('acceso vencido: sin recordatorio', !mails.some((m) => m.to === buyer && m.subject.startsWith('Sigue')));
+    await sql`UPDATE lms_enrollments SET access_until = now() + interval '1 year' WHERE person_id = ${buyerId}`;
     await sendStalledReminders();
     await sendStalledReminders();
     const reminders = mails.filter((m) => m.to === buyer && m.subject.startsWith('Sigue')).length;

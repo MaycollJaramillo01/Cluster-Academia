@@ -124,7 +124,7 @@ El retorno del navegador no inicia sesión: pagar con un correo no prueba ser su
 
 | Pasarela | URL | Eventos |
 | --- | --- | --- |
-| Stripe | `/api/academia/stripe` | `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `invoice.paid`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.payment_failed`, `charge.refunded`, `charge.dispute.created` |
+| Stripe | `/api/academia/stripe` | `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `invoice.paid`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.payment_failed`, `charge.refunded`, `charge.dispute.created`, `charge.dispute.closed` |
 | PayPal | `/api/academia/paypal` | `CHECKOUT.ORDER.APPROVED`, `BILLING.SUBSCRIPTION.ACTIVATED`, `PAYMENT.SALE.COMPLETED`, `BILLING.SUBSCRIPTION.CANCELLED`, `BILLING.SUBSCRIPTION.SUSPENDED`, `BILLING.SUBSCRIPTION.EXPIRED` |
 
 Cada cobro mensual es una venta `suscripcion` sin vendedor y mueve el vencimiento.
@@ -146,7 +146,8 @@ El resultado queda en `crm_meta.academia_reconcile`.
 - Corta la membresía en el acto, también en Stripe.
 - La venta deja de contar en las liquidaciones.
 - Un reembolso parcial no quita nada. En Ventas, el botón **Reembolsar** hace lo mismo a mano, por ejemplo para una transferencia devuelta.
-- Si una disputa se gana, el acceso se devuelve con una venta a mano.
+- Si una disputa se gana (`charge.dispute.closed`, `restoreDisputedSales`), la venta vuelve a contar y el curso se abre de nuevo con su vencimiento original. Si además hubo un reembolso, no vuelve.
+- La membresía de una disputa ganada sigue cancelada, porque Stripe ya la cortó. El equipo recibe un correo para decidir qué hacer. También lo recibe si la liquidación del vendedor ya estaba cerrada.
 
 ## Qué pasa cuando el pago cierra
 

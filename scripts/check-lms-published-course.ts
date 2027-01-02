@@ -228,6 +228,21 @@ async function main() {
   assert.equal((await getCourseReviews('versiones-curso', 'versiones-b')).eligible, true);
   await sql`UPDATE valux_people SET role = 'usuario' WHERE id = 'versiones-b'`;
   console.log('OK Reseñas por membresía vigente sin convertirla en compra permanente');
+
+  const beforeExpiry = (await getCourseReviews('versiones-curso', '')).count;
+  await sql`UPDATE lms_courses SET plan_level = 0 WHERE id = 'versiones-curso'`;
+  await sql`INSERT INTO lms_enrollments (id, course_id, person_id, access_until)
+    VALUES ('review-purchase', 'versiones-curso', 'versiones-b', now() + interval '1 day')`;
+  assert.equal((await getCourseReviews('versiones-curso', 'versiones-b')).eligible, true);
+  const withPurchase = (await getCourseReviews('versiones-curso', '')).count;
+  await sql`UPDATE lms_enrollments SET access_until = now() - interval '1 second' WHERE id = 'review-purchase'`;
+  assert.equal((await getCourseReviews('versiones-curso', 'versiones-b')).eligible, false);
+  assert.match(await redirected(() => saveCourseReview(review)), /resena=acceso/);
+  assert.equal((await getCourseReviews('versiones-curso', '')).count, withPurchase);
+  assert.ok(withPurchase > beforeExpiry);
+  await sql`DELETE FROM lms_enrollments WHERE id = 'review-purchase'`;
+  await sql`UPDATE lms_courses SET plan_level = 1 WHERE id = 'versiones-curso'`;
+  console.log('OK Una compra vencida no permite reseñas nuevas y conserva la publicada');
   await sql`INSERT INTO valux_people (id, name, email)
     SELECT 'moderation-person-' || i, 'Prueba', 'moderation-' || i || '@example.test' FROM generate_series(1, 201) i`;
   await sql`INSERT INTO lms_course_reviews (course_id, person_id, rating, updated_at)

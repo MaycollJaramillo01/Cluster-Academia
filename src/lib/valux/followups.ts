@@ -1,13 +1,14 @@
 import { crm } from '@/lib/crm/db';
 import { site } from '@/lib/site';
 import { alertTeam } from './alerts';
+import { courseAccessSql } from './course-community';
 import { deliverAcademiaMail } from './mail';
 import { academyMoney } from './money';
 
 // Correos de seguimiento de la academia. Corren en la tarea programada (cada 5 minutos) y cada uno
 // se manda una sola vez por su llave en academia_followups.
 // - abandono: empezó un pago hace entre 1 y 48 h y no compró. Solo con consentimiento de correo (es marketing).
-// - recordatorio: compró un curso y lleva 7 días sin completar clases. Hasta 3, cada 14 días, salvo que lo apague en Perfil.
+// - recordatorio: compró un curso y lleva 7 días sin completar clases, si todavía puede abrirlo. Hasta 3, cada 14 días, salvo que lo apague en Perfil.
 // - vence: la membresía no se renueva sola y vence en 3 días o menos.
 // - cobro: Stripe no pudo cobrar la renovación (lo dispara el webhook).
 
@@ -109,21 +110,22 @@ export async function sendAbandonedCheckouts() {
 
 export async function sendStalledReminders() {
   const sql = await crm();
-  const rows = (await sql`
+  const rows = (await sql.query(`
     WITH enrolled AS (
-      SELECT e.id, e.created_at, c.slug, c.title, p.email, p.name, p.id AS person_id, c.id AS course_id,
+      SELECT e.id, e.created_at, c.slug, c.title, v.email, v.name, v.id AS person_id, c.id AS course_id,
         (SELECT count(*) FROM lms_lessons l WHERE l.course_id = c.id) AS lessons,
         (SELECT count(*) FROM lms_progress g JOIN lms_lessons l ON l.id = g.lesson_id
-          WHERE g.person_id = p.id AND l.course_id = c.id AND g.completed_at IS NOT NULL) AS done,
+          WHERE g.person_id = v.id AND l.course_id = c.id AND g.completed_at IS NOT NULL) AS done,
         (SELECT max(g.completed_at) FROM lms_progress g JOIN lms_lessons l ON l.id = g.lesson_id
-          WHERE g.person_id = p.id AND l.course_id = c.id) AS last_done,
+          WHERE g.person_id = v.id AND l.course_id = c.id) AS last_done,
         (SELECT count(*) FROM academia_followups f WHERE f.key LIKE 'recordatorio:' || e.id || ':%'
           AND (f.delivered OR f.sent_at > now() - interval '5 minutes')) AS reminders,
         (SELECT max(f.sent_at) FROM academia_followups f WHERE f.key LIKE 'recordatorio:' || e.id || ':%'
           AND (f.delivered OR f.sent_at > now() - interval '5 minutes')) AS last_reminder
       FROM lms_enrollments e
       JOIN lms_courses c ON c.id = e.course_id AND c.published
-      JOIN valux_people p ON p.id = e.person_id AND p.is_active AND NOT p.reminders_off
+      JOIN valux_people v ON v.id = e.person_id AND v.is_active AND NOT v.reminders_off
+      WHERE ${courseAccessSql}
     )
     SELECT * FROM enrolled
     WHERE lessons > 0 AND done < lessons
@@ -131,7 +133,7 @@ export async function sendStalledReminders() {
       AND reminders < 3
       AND (last_reminder IS NULL OR last_reminder < now() - interval '14 days')
     LIMIT ${BATCH}
-  `) as { id: string; slug: string; title: string; email: string; name: string; lessons: unknown; done: unknown; reminders: unknown }[];
+  `)) as { id: string; slug: string; title: string; email: string; name: string; lessons: unknown; done: unknown; reminders: unknown }[];
   let sent = 0;
   for (const row of rows) {
     if (await inBatch(sendFollowup(`recordatorio:${row.id}:${Number(row.reminders) + 1}`, row.email, 'recordatorio',

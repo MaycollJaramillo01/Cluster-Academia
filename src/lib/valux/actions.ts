@@ -8,7 +8,7 @@ import { crm } from '@/lib/crm/db';
 import { requireDashboard } from '@/lib/crm/session';
 import { site } from '@/lib/site';
 import { getPersonByEmail, getPerson, getPlan, ownsCourse, publishedCourse, getProduct, canReadCourse } from './data';
-import { coursePassPercent, gradeMission } from './mission';
+import { gradeMission } from './mission';
 import { lessonContext } from './lesson-progress';
 import { courseAccessPaused } from '@/lib/crm/course-access-requests';
 import { challengeProgress, getChallenge } from './challenges';
@@ -841,7 +841,7 @@ export async function submitMission(formData: FormData) {
   if (!lesson?.mission) redirect(lesson?.url || '/academia');
   if (!lesson.allowed || !lesson.active) redirect(lesson.url);
   if (lesson.mission.kind === 'assignment') redirect(`${lesson.url}#mision`);
-  const result = gradeMission(lesson.mission, (key) => field(formData, key));
+  const result = gradeMission(lesson.mission, (key) => field(formData, key), lesson.passPercent);
   await trackEvent('mission_submitted', { personId, data: { lesson: lessonId, kind: lesson.mission.kind, correct: result.correct, total: result.total } });
   if (!result.passed) {
     // Lo que marcó vuelve a la página para no hacerle responder todo de nuevo.
