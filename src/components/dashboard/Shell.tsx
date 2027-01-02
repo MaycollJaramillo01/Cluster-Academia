@@ -5,7 +5,7 @@ import Link from '@/components/dashboard/CrmLink';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useRef, type ReactNode } from 'react';
 import { HStack } from '@astryxdesign/core/HStack';
-import { Bell, LayoutDashboard, Users, Columns3, CalendarDays, MessagesSquare, Store, GraduationCap, PanelsTopLeft, PencilRuler, UsersRound, Settings2, LogOut, Menu, X, Search, ArrowUpRight, type LucideIcon } from 'lucide-react';
+import { Bell, ChartNoAxesCombined, LayoutDashboard, Users, Columns3, CalendarDays, MessagesSquare, Store, GraduationCap, PanelsTopLeft, PencilRuler, UsersRound, Settings2, LogOut, Menu, X, Search, ArrowUpRight, type LucideIcon } from 'lucide-react';
 import { logout } from '@/lib/crm/access';
 import type { SidebarCounts } from '@/lib/crm/types';
 import { allowedHref, itemsFor, sectionFor, sectionsFor, type NavItem } from './nav';
@@ -48,12 +48,12 @@ function itemActive(item: NavItem, pathname: string, params: URLSearchParams) {
 }
 
 const icons: Record<string, LucideIcon> = {
-  inicio: LayoutDashboard, contactos: Users, embudo: Columns3, citas: CalendarDays,
+  inicio: LayoutDashboard, medicion: ChartNoAxesCombined, contactos: Users, embudo: Columns3, citas: CalendarDays,
   mensajes: MessagesSquare, tienda: Store, cursos: GraduationCap, sitios: PanelsTopLeft,
   editor: PencilRuler, comunidad: UsersRound, equipo: Settings2,
 };
 const groups = [
-  { label: 'Ventas', ids: ['inicio', 'contactos', 'embudo', 'citas', 'mensajes'] },
+  { label: 'Ventas', ids: ['inicio', 'contactos', 'embudo', 'citas', 'mensajes', 'medicion'] },
   { label: 'Negocio', ids: ['cursos', 'tienda', 'comunidad', 'sitios', 'editor'] },
   { label: 'Administración', ids: ['equipo'] },
 ];

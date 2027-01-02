@@ -23,6 +23,12 @@ export const sections: Section[] = [
     title: 'Operación',
   },
   {
+    id: 'medicion',
+    href: '/dashboard/medicion',
+    label: 'Medición',
+    title: 'Medición',
+  },
+  {
     id: 'sitios',
     href: '/dashboard/sitios',
     label: 'Sitios',
@@ -115,6 +121,7 @@ export function itemsFor(id: string, counts: SidebarCounts): NavItem[] {
       { href: '/dashboard/mensajes/bandeja', label: 'Bandeja', match: 'prefix' },
     ];
   }
+  if (id === 'medicion') return [];
   if (id === 'sitios') {
     return [
       { href: '/dashboard/sitios', label: 'Todos', match: 'exact' },
